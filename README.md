@@ -35,7 +35,9 @@ npm ci
 npm run dev
 ```
 
-`npm test` runs the unit tests, `npm run build` then `npm run e2e` runs the browser tests, and `npm run check` checks types. Every pull request does all of that. Nothing in this repository publishes the site or changes the live Firebase project yet.
+`npm test` runs the unit tests, `npm run build` then `npm run e2e` runs the browser tests, and `npm run check` checks types. Every pull request does all of that.
+
+Merging to `main` runs the tests again, then puts the app at <https://rstevenson1237.github.io/osr-vtt/> and the rules in `firebase/` on the live Firebase project.
 
 Rooms are tested with several browsers against the Firebase emulators, which need Java 25:
 

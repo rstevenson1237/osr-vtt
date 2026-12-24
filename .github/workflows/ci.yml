@@ -1,8 +1,9 @@
-# Tests only. Nothing here publishes the site or touches the live Firebase project.
+# Tests only. publish.yml runs these again before it puts anything live.
 name: Test
 on:
   pull_request:
     branches: [main]
+  workflow_call:
 permissions:
   contents: read
 concurrency:
