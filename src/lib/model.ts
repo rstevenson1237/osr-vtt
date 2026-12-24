@@ -17,11 +17,12 @@ export interface Met { name: string; count: string }
 /** A creature from a setting's Bestiary, or one of its Named Creatures. */
 export interface Creature { name: string; ad: string; ma: number; special: string; numbers: string; note: string; named?: boolean }
 export interface Line { id: string; t: 'road' | 'river'; pts: Pt[] }
-export type Item = Shape | Wall | Door | Sym | Text | Pen | Key | Line;
+/** `o` is a thing's place among the others. Only rooms use it, where lists are put together from pieces that arrive in any order. */
+export type Item = (Shape | Wall | Door | Sym | Text | Pen | Key | Line) & { o?: number };
 
 export interface Hex { t?: string; c?: string }
 export interface GameMap {
-  id: string; name: string; kind: MapKind;
+  id: string; name: string; kind: MapKind; o?: number;
   scale: { per: number; unit: string };
   /** The book this map came from and its name there, as setting/id, so that opening it again finds this one. */
   source?: string;
@@ -43,7 +44,7 @@ export interface Field { id: string; label: string; type: FieldType; start: stri
   /** Only this side's sheets have it. */
   on?: Side }
 export interface Actor {
-  id: string; name: string; letter: string; color: string; side: Side;
+  id: string; name: string; letter: string; color: string; side: Side; o?: number;
   fields: Record<string, string>; note: string;
   mapId?: string; x: number; y: number; init?: number; down?: boolean;
   /** A square portrait, as a data URL. */

@@ -3,7 +3,7 @@
   import { LOOKS } from '../lib/content';
   import { newMap, uid } from '../lib/model';
   import { rect } from '../lib/geo';
-  import { decode, packed, readAsUrl } from '../lib/pictures';
+  import { decode, fitted, packed, readAsUrl, ROOM_PICTURE } from '../lib/pictures';
   import { backup, takeFile } from '../lib/files';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
@@ -20,11 +20,12 @@
   function dropImage() {
     app.editMap((m) => { const i = m.image!; if (i.ground) m.items.unshift({ id: uid(), t: 'shape', form: 'rect', pts: rect([i.x, i.y], [i.x + i.w, i.y + i.h]) }); delete m.image; });
   }
+  async function copyLink() { try { await navigator.clipboard.writeText(app.roomLink); app.say('Link copied.'); } catch { app.say('This browser would not copy it. Pick the link and copy it by hand.'); } }
   async function image(e: Event) {
     const f = (e.currentTarget as HTMLInputElement).files?.[0]; (e.currentTarget as HTMLInputElement).value = '';
     if (!f) return;
     try {
-      const src = await packed(await readAsUrl(f)), i = await decode(src);
+      const whole = await packed(await readAsUrl(f)), src = app.room ? await fitted(whole, ROOM_PICTURE) : whole, i = await decode(src);
       const w = 30, h = (30 * i.naturalHeight) / i.naturalWidth;
       app.editMap((m) => { m.image = { src, x: 0, y: 0, w, h, opacity: .6, locked: false }; });
       app.fit(); app.say('Drag the picture to line it up, then lock it in the map menu.');
@@ -38,6 +39,7 @@
     {#snippet children(close)}
       <label class="field"><span>Campaign name</span><input value={app.doc.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.edit((d) => { d.name = v; }); }} /></label>
       <button class="btn plain item" onclick={() => { close(); app.dialog = 'start'; }}><Icon name="file" />New or open…</button>
+      {#if !app.room && app.open && !app.demo}<button class="btn plain item" onclick={() => { close(); app.online = true; app.dialog = 'start'; }}><Icon name="party" />Play this with others…</button>{/if}
       <button class="btn plain item" onclick={() => { close(); backup(); }}><Icon name="export" />Download a backup</button>
       <button class="btn plain item" onclick={() => picker.click()}><Icon name="copy" />Open a backup file…</button>
       <button class="btn plain item" onclick={() => { close(); app.dialog = 'export'; }}><Icon name="image" />Save or print the map…</button>
@@ -72,7 +74,7 @@
       <div class="row"><label class="field grow"><span>One {map.kind === 'hex' ? 'hex' : 'square'} is</span><input type="number" min="0" step="any" value={map.scale.per} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) app.editMap((m) => { m.scale.per = v; }); }} /></label>
         <label class="field grow"><span>Unit</span><input value={map.scale.unit} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.editMap((m) => { m.scale.unit = v; }); }} /></label></div>
       <label class="check"><input type="checkbox" bind:checked={app.set.grid} />Show the grid</label>
-      <label class="check"><input type="checkbox" checked={map.fog.on} onchange={(e) => { const on = e.currentTarget.checked; app.editMap((m) => { m.fog.on = on; }); }} />Hide what is not explored</label>
+      {#if app.referee}<label class="check"><input type="checkbox" checked={map.fog.on} onchange={(e) => { const on = e.currentTarget.checked; app.editMap((m) => { m.fog.on = on; }); }} />Hide what is not explored</label>{/if}
       {#if map.image}
         <label class="field"><span>Picture strength</span><input type="range" min=".1" max="1" step=".05" value={map.image.opacity} oninput={(e) => { const v = +e.currentTarget.value; app.editMap((m) => { m.image!.opacity = v; }, 'opacity'); }} /></label>
         <label class="field"><span>Picture width in {map.kind === 'hex' ? 'hexes' : 'squares'}</span><input type="number" min="1" value={Math.round(map.image.w * 10) / 10} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) app.editMap((m) => { m.image!.h *= v / m.image!.w; m.image!.w = v; }); }} /></label>
@@ -85,9 +87,17 @@
   </Menu>
 
   <span class="grow"></span>
-  <span class="small dim hide status" role="status" data-testid="status">{app.demo ? 'A demo: changes are not kept' : !app.open ? '' : app.status === 'saved' ? 'Saved in this browser' : app.status === 'saving' ? 'Saving…' : ''}</span>
+  <span class="small dim hide status" role="status" data-testid="status">{app.demo ? 'A demo: changes are not kept' : !app.open ? '' : app.entering ? 'Opening the room…' : app.status === 'saved' ? (app.room ? 'Saved in the room' : 'Saved in this browser') : app.status === 'saving' ? 'Saving…' : ''}</span>
   {#if app.status === 'failed'}<button class="btn" onclick={backup}>Not saved. Download a backup</button>{/if}
-  <button class="icon" title="Undo (Ctrl+Z)" aria-label="Undo" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" /></button>
+  {#if app.room}<Menu label="People in this room" cls="btn plain" right>
+    {#snippet button()}<Icon name="party" /><span class="num" data-testid="people">{app.people.length}</span>{/snippet}
+    {#snippet children()}
+      <ul class="people">{#each app.people as p (p.id)}<li class="cut">{p.name}{#if p.referee}<span class="small dim"> Referee</span>{/if}</li>{/each}</ul>
+      <label class="field"><span>Anybody with this link can join</span><input readonly value={app.roomLink} data-testid="room-link" onfocus={(e) => e.currentTarget.select()} /></label>
+      <button class="btn" onclick={copyLink}><Icon name="link" size={17} />Copy the link</button>
+    {/snippet}
+  </Menu>{/if}
+  <button class="icon" title={app.room ? 'Undo what you drew (Ctrl+Z)' : 'Undo (Ctrl+Z)'} aria-label="Undo" disabled={!app.canUndo} onclick={() => app.undo()}><Icon name="undo" /></button>
   <button class="icon" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" disabled={!app.canRedo} onclick={() => app.redo()}><Icon name="redo" /></button>
   <button class="icon" title="Find anything (Ctrl+K)" aria-label="Find anything" onclick={() => (app.dialog = 'find')}><Icon name="find" /></button>
   <button class="icon hide" title="Save or print the map" aria-label="Save or print the map" onclick={() => (app.dialog = 'export')}><Icon name="image" /></button>
@@ -104,6 +114,6 @@
   a.item { color: inherit; text-decoration: none; }
   hr { border: 0; border-top: 1px solid var(--line); margin: 0 -10px; width: calc(100% + 20px); } fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 2px; }
   .swatch { width: 26px; height: 18px; border: 2px solid; border-radius: 3px; display: grid; place-items: center; } .swatch i { width: 10px; height: 8px; }
-  .status { padding: 0 8px; }
+  .status { padding: 0 8px; } .people { list-style: none; display: grid; gap: 4px; }
   @media (max-width: 719px) { .hide { display: none; } .camp { display: none; } .mapname { max-width: 36vw; } }
 </style>

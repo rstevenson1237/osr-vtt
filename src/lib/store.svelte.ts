@@ -1,7 +1,7 @@
 // The app's state: the open campaign, undo, saving to this browser, and what the interface is showing.
 import { produce, type Draft } from 'immer';
 import { createStore, del, get, keys, getMany, setMany } from 'idb-keyval';
-import { LOOKS, TERRAIN, type Look, type Table, type ToolId } from './content';
+import { LOOKS, TERRAIN, toolsFor, type Look, type Table, type ToolId } from './content';
 import {
   clockText, COLOURS, isWide, newCampaign, newMap, uid, type Actor, type Campaign, type Entry, type GameMap, type Item, type Passing, type Place, type Pt, TURN, WATCH,
 } from './model';
@@ -12,6 +12,9 @@ import { joinRegion, wayIn, type Region } from './region';
 import { bumped, diceText, readDice, startFields, usesActionDice } from './rules';
 import { dueIn, entering, harder, moved, passingIn, placeOf, rolled, stepOf as stepOn, unitOf, type Due } from './passing';
 import { march, nearestFloor, standing } from './walk';
+import { changesIn, joined, ordered, takenBack, undoable, withChanges, type Change } from './parts';
+import { fitForRoom } from './pictures';
+import type { Person, Room, Table as RoomTable } from './room';
 import { D6, emptyPool, roll, rollTable, type Part, type Pool, type Result, type Throw } from './dice';
 
 const db = createStore('solo-vtt', 'campaigns');
@@ -21,12 +24,15 @@ export interface Summary { id: string; name: string; changed: number; maps: numb
 type Step = Pick<Campaign, 'maps' | 'mapId' | 'actors' | 'tables' | 'clock' | 'timers' | 'fight' | 'fields' | 'name' | 'rules' | 'passing'>;
 const stepOf = (c: Campaign): Step => ({ maps: c.maps, mapId: c.mapId, actors: c.actors, tables: c.tables, clock: c.clock, timers: c.timers, fight: c.fight, fields: c.fields, name: c.name, rules: c.rules, passing: c.passing });
 
+/** A room this browser has been in. */
+export interface RoomSeen { id: string; name: string; referee: boolean; at: number }
+
 const saved = <T extends object>(key: string, start: T): T => {
   try { return { ...start, ...JSON.parse(localStorage.getItem(key) ?? '{}') }; } catch { return start; }
 };
 const dark = typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches;
 export type Tab = 'keys' | 'party' | 'tables' | 'journal';
-export type Dialog = '' | 'start' | 'export' | 'generate' | 'find' | 'help' | 'fields';
+export type Dialog = '' | 'start' | 'export' | 'generate' | 'find' | 'help' | 'fields' | 'join';
 
 export const partyToken = (c: Campaign): Actor => ({ id: uid(), name: 'Party', letter: 'P', color: COLOURS[3]!, side: 'party', fields: startFields(c.fields, 'party'), note: '', x: 0, y: 0 });
 
@@ -77,6 +83,25 @@ class App {
   }));
   pool = $state.raw<Pool>(emptyPool());
 
+  // ---- a room on the network ----
+  /** The room this campaign is played in, or null when it is only here. */
+  room = $state.raw<Room | null>(null);
+  people = $state.raw<Person[]>([]);
+  /** Tokens other people are holding, and where. */
+  held = $state.raw<Record<string, Pt>>({});
+  /** The next campaign started is for a room. */
+  online = $state(false);
+  /** The room a link asks for. */
+  asked = '';
+  /** What this person drew in the room, step by step. Rooms undo only that. */
+  #drawn: Change[][] = $state.raw([]);
+  #redrawn: Change[][] = $state.raw([]);
+  /** Whether the last change can be undone in a room. */
+  #drew = false;
+  /** A room is being opened or joined; the number tells a late answer from a current one. */
+  #going = $state(0);
+  #goes = 0;
+
   #undo: Step[] = $state.raw([]);
   #redo: Step[] = $state.raw([]);
   #group = '';
@@ -101,8 +126,14 @@ class App {
   get here(): Actor[] { return this.doc.actors.filter((a) => a.mapId === this.map.id); }
   /** Everybody a fight here can reach: foes set waiting out of sight stay out of it until the party finds them. */
   get facing(): Actor[] { return this.here.filter((a) => !a.waiting || isSeen(this.map, a.x, a.y)); }
-  get canUndo() { return this.#undo.length > 0; }
-  get canRedo() { return this.#redo.length > 0; }
+  get canUndo() { return (this.room ? this.#drawn : this.#undo).length > 0; }
+  get canRedo() { return (this.room ? this.#redrawn : this.#redo).length > 0; }
+  /** Whether this person may see what the party has not found. Alone, you are the referee. */
+  get referee() { return !this.room || this.room.referee; }
+  get entering() { return this.#going > 0; }
+  get tools() { return toolsFor(this.map.kind).map((g) => g.filter((t) => t.id !== 'fog' || this.referee)); }
+  /** Whether this person knows somebody is there: a player does not see foes the party has not found. */
+  known(a: Actor) { return this.referee || a.side === 'party' || (a.mapId === this.map.id && isSeen(this.map, a.x, a.y)); }
   get items(): Item[] { return this.map.items.filter((i) => this.selected.includes(i.id)); }
 
   keepSettings() { const now = JSON.stringify(this.set); if (this.demo) return; try { localStorage.setItem('solo-vtt:settings', now); } catch { /* storage is off; settings last for this visit */ } }
@@ -114,6 +145,12 @@ class App {
     if (next === this.doc) return;
     if (now - this.#groupAt > 1500) this.#group = '';
     this.#groupAt = now; this.#stale();
+    if (this.room) {
+      const step = undoable(this.#put(next), this.tool === 'fog'), goesOn = !!group && group === this.#group && this.#drew;
+      if (step.length) { this.#drawn = goesOn ? [...this.#drawn.slice(0, -1), joined(this.#drawn[this.#drawn.length - 1]!, step)] : [...this.#drawn.slice(-199), step]; this.#redrawn = []; }
+      this.#drew = step.length > 0; this.#group = group;
+      return;
+    }
     if (!group || group !== this.#group) this.#undo = [...this.#undo.slice(-199), stepOf(this.doc)];
     this.#group = group; this.#redo = [];
     this.#put(next);
@@ -125,8 +162,27 @@ class App {
   /** An offer to undo is only good until the next change. */
   #stale() { if (this.toast?.act?.label === 'Undo') this.toast = null; }
   endGroup() { this.#group = ''; }
-  undo() { this.#step('#undo'); }
-  redo() { this.#step('#redo'); }
+  undo() { if (this.room) this.#stepDrawn(true); else this.#step('#undo'); }
+  redo() { if (this.room) this.#stepDrawn(false); else this.#step('#redo'); }
+  /** Undo in a room takes back what this person drew. Moves, turns and sheets stay, and so does what others have changed since. */
+  #stepDrawn(back: boolean) {
+    const from = back ? this.#drawn : this.#redrawn, step = from[from.length - 1];
+    if (!step) return;
+    const changes = takenBack(this.doc, step);
+    if (back) this.#drawn = from.slice(0, -1); else this.#redrawn = from.slice(0, -1);
+    this.#group = ''; this.#stale(); this.#drew = false;
+    if (!changes.length) { this.say('Somebody has changed that since, so it stays as it is.'); return; }
+    this.#put(withChanges(this.doc, changes));
+    if (back) this.#redrawn = [...this.#redrawn, changes]; else this.#drawn = [...this.#drawn, changes];
+    this.#tidy();
+    const on = new Set(changes.flatMap((c) => (c.kind === 'actor' ? [] : [c.at[0]])));
+    if (on.size && !on.has(this.map.id)) this.say(`${back ? 'Undone' : 'Done again'} on ${this.doc.maps.find((m) => on.has(m.id))?.name ?? 'a map that is gone'}.`);
+  }
+  /** Lets go of picked things that are no longer there. */
+  #tidy() {
+    if (this.selected.length) { const there = new Set(this.map.items.map((i) => i.id)); if (!this.selected.every((id) => there.has(id))) this.selected = this.selected.filter((id) => there.has(id)); }
+    if (this.actorId && !this.doc.actors.some((a) => a.id === this.actorId)) this.actorId = '';
+  }
   #step(which: '#undo' | '#redo') {
     const from = which === '#undo' ? this.#undo : this.#redo, step = from[from.length - 1];
     if (!step) return;
@@ -138,12 +194,20 @@ class App {
     if (this.doc.mapId !== was) { this.tool = 'select'; this.peek = false; this.fit(); }
     this.selected = this.selected.filter((id) => this.map.items.some((i) => i.id === id));
   }
-  #put(doc: Campaign) {
+  /** Takes a new state of the campaign and keeps it. In a room that means telling the others; `quiet` keeps to yourself which map is open. */
+  #put(doc: Campaign, quiet = false): Change[] {
+    if (this.room) {
+      const next = ordered(doc), changes = changesIn(this.doc, next);
+      this.doc = { ...next, changed: Date.now() };
+      this.room.send(quiet ? changes.filter((c) => c.kind !== 'state' || c.at[0] !== 'open') : changes);
+      return changes;
+    }
     this.doc = { ...doc, changed: Date.now() };
-    if (!this.open || this.demo) return;
+    if (!this.open || this.demo || this.#going) return [];
     this.status = 'saving';
     clearTimeout(this.#timer);
     this.#timer = window.setTimeout(() => this.save(), 500);
+    return [];
   }
   /** New things on the map. Whatever you draw yourself you have seen, so it is never hidden from you. */
   add(...items: Item[]) {
@@ -167,6 +231,8 @@ class App {
   unlog(id: string) { this.#put(produce(this.doc, (d) => { d.log = d.log.filter((e) => e.id !== id); })); }
 
   say(text: string, act?: { label: string; run: () => void }) {
+    // What a room does not undo is not offered.
+    if (this.room && act?.label === 'Undo' && !this.#drew) act = undefined;
     this.toast = { text, act };
     clearTimeout(this.#toastTimer);
     this.#toastTimer = window.setTimeout(() => { this.toast = null; }, act ? 8000 : 4000);
@@ -175,7 +241,8 @@ class App {
   // ---- storage ----
   async save() {
     clearTimeout(this.#timer);
-    if (!this.open || this.demo) return;
+    if (this.room) { await this.room.flush(); return; }
+    if (!this.open || this.demo || this.#going) return;
     let c = this.doc;
     try {
       // Another tab saved a newer copy since this one was read: keep both rather than write over it.
@@ -219,6 +286,7 @@ class App {
   }
   load(c: Campaign) {
     if (this.open && this.status !== 'saved') void this.save();
+    this.#going = 0; this.#leave();
     clearTimeout(this.#timer); this.status = 'saved'; this.#base = 0; this.toast = null;
     this.doc = c; this.open = true; this.#undo = []; this.#redo = []; this.#group = '';
     this.selected = []; this.actorId = ''; this.tool = 'select'; this.dialog = ''; this.throws = []; this.land(); this.peek = false;
@@ -230,6 +298,7 @@ class App {
   begin(c: Campaign) {
     this.#own();
     this.load(c);
+    if (this.online) { this.online = false; void this.goOnline(false); return; }
     void this.save();
     void navigator.storage?.persist?.();
   }
@@ -242,6 +311,92 @@ class App {
   async forget(id: string) {
     await del(id, db); await del(`meta:${id}`, db);
     if (id === this.doc.id) { this.open = false; this.doc = newCampaign('Untitled campaign', newMap('square', 'Level 1')); this.dialog = 'start'; }
+  }
+
+  // ---- rooms ----
+  /** The rooms this browser has been in, the latest first. */
+  roomsSeen(): RoomSeen[] { try { const all = JSON.parse(localStorage.getItem('solo-vtt:rooms') ?? '[]'); return Array.isArray(all) ? all.filter((r) => typeof r?.id === 'string' && typeof r.name === 'string') : []; } catch { return []; } }
+  #sawRoom(r: RoomSeen) { try { localStorage.setItem('solo-vtt:rooms', JSON.stringify([r, ...this.roomsSeen().filter((x) => x.id !== r.id)].slice(0, 30))); } catch { /* storage is off */ } }
+  forgetRoom(id: string) { try { localStorage.setItem('solo-vtt:rooms', JSON.stringify(this.roomsSeen().filter((x) => x.id !== id))); } catch { /* storage is off */ } }
+  /** What the others call this person. */
+  get myName() { try { return localStorage.getItem('solo-vtt:name') ?? ''; } catch { return ''; } }
+  set myName(name: string) { try { localStorage.setItem('solo-vtt:name', name); } catch { /* storage is off */ } }
+  /** Where the others join. */
+  get roomLink() { return this.room ? `${location.origin}${location.pathname}?room=${this.room.id}` : ''; }
+
+  /** What a room tells this page. Nothing it says counts once the page has moved on to something else. */
+  #table(go: number): RoomTable {
+    const now = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (this.#goes === go) f(...a); };
+    return {
+      changed: now((changes: Change[]) => {
+        const next = withChanges(this.doc, changes), map = this.doc.mapId;
+        if (next === this.doc) return;
+        this.doc = next;
+        if (next.mapId !== map) { this.selected = []; this.tool = 'select'; this.fit(); }
+        this.#tidy();
+      }),
+      people: now((all: Person[]) => { this.people = all; }),
+      dragged: now((held: Record<string, Pt>) => { this.held = held; }),
+      status: now((to: 'saved' | 'saving' | 'failed', why?: string) => { this.status = to; if (why) this.say(why); }),
+    };
+  }
+  #enter({ room, doc }: { room: Room; doc: Campaign }) {
+    this.room = room; this.doc = doc; this.open = true; this.#going = 0; this.status = 'saved'; this.dialog = '';
+    this.#undo = []; this.#redo = []; this.#drawn = []; this.#redrawn = []; this.#group = ''; this.peek = false; this.#base = 0;
+    if (!room.referee && this.tool === 'fog') this.tool = 'select';
+    this.#sawRoom({ id: room.id, name: doc.name, referee: room.referee, at: Date.now() });
+    history.replaceState(null, '', `${location.pathname}?room=${room.id}`);
+  }
+  #leave() {
+    this.#goes++;
+    if (!this.room) return;
+    this.room.leave(); this.room = null; this.people = []; this.held = {}; this.#drawn = []; this.#redrawn = [];
+    history.replaceState(null, '', location.pathname);
+  }
+  /** Puts the open campaign in a room. `kept` says that this browser has a copy of its own, which stays as it is. */
+  async goOnline(kept = true) {
+    if (this.room || this.#going || this.demo) return;
+    if (kept) await this.save();
+    const go = this.#going = ++this.#goes, id = this.doc.id;
+    this.dialog = ''; this.status = 'saving';
+    try {
+      const { Room } = await import('./room'), sent = ordered(await fitForRoom({ ...this.doc, log: this.doc.log.slice(-200) }));
+      if (this.#goes !== go) return;
+      const start = this.doc, got = await Room.host(sent, this.myName || 'Referee', this.#table(go));
+      if (this.#goes !== go || this.doc.id !== id) { got.room.leave(); return; }
+      // Whatever was done here while the room was being set up goes in after it.
+      const late = changesIn(ordered(start), ordered(this.doc));
+      this.#enter(got);
+      if (late.length) this.#put(withChanges(this.doc, late));
+      this.say('The room is open. Send the others its link from the people menu.');
+    } catch (e) {
+      if (this.#goes !== go) return;
+      this.#going = 0; this.status = 'saving'; void this.save();
+      this.say(`${e instanceof Error && !('code' in e) ? e.message : 'The room could not be opened. Check the connection and try again.'} The campaign is kept in this browser.`);
+    }
+  }
+  /** Joins a room, and says what is wrong when that fails. */
+  async joinRoom(id: string, name: string) {
+    if (this.open && this.status !== 'saved') await this.save();
+    this.#leave(); const go = this.#going = this.#goes;
+    try {
+      const { Room } = await import('./room'), got = await Room.join(id, name, this.#table(go));
+      if (this.#goes !== go) { got.room.leave(); return; }
+      this.myName = name;
+      this.selected = []; this.actorId = ''; this.tool = 'select'; this.throws = []; this.land(); this.toast = null;
+      this.#enter(got); this.fit();
+    } catch (e) {
+      if (this.#goes !== go) return;
+      this.#going = 0;
+      throw e instanceof Error && !('code' in e) ? e : new Error('The room could not be reached. Check the connection and try again.');
+    }
+  }
+  /** Rooms do not undo play. Instead the referee can clear the table: no fight, nobody's initiative, and the party back at the way in. */
+  resetPlay() {
+    if (!this.referee) return;
+    this.edit((d) => { delete d.fight; for (const a of d.actors) { delete a.init; delete a.rolls; } });
+    if (this.doc.actors.some((a) => a.side === 'party')) this.bring();
+    this.log('fight', 'The table was reset', 'No fight, and the party is back at the way in.');
   }
 
   // ---- looking round ----
@@ -270,7 +425,8 @@ class App {
   goTo(mapId: string) {
     if (mapId === this.doc.mapId) return;
     this.#group = '';
-    this.#put({ ...this.doc, mapId });
+    // The referee takes everybody along. A player only looks for themselves.
+    this.#put({ ...this.doc, mapId }, !this.referee);
     this.selected = []; this.tool = 'select'; this.peek = false; this.fit();
   }
   /** Adds a generated map and walks the party in. With nobody to walk, one token stands for everyone. */

@@ -1,7 +1,6 @@
 <script lang="ts">
   import { app } from '../lib/store.svelte';
   import { openLinked } from '../lib/files';
-  import { toolsFor } from '../lib/content';
   import { scene } from '../lib/scenes';
   import TopBar from './TopBar.svelte';
   import Dock from './Dock.svelte';
@@ -10,6 +9,7 @@
   import PlayBar from './PlayBar.svelte';
   import Panel from './Panel.svelte';
   import Start from './Start.svelte';
+  import Join from './Join.svelte';
   import Generate from './Generate.svelte';
   import Export from './Export.svelte';
   import Find from './Find.svelte';
@@ -28,8 +28,10 @@
     s.setProperty('--font', l.font); s.colorScheme = l.scheme;
   });
   $effect(() => { app.keepSettings(); });
-  const query = new URLSearchParams(location.search), asked = query.get('scene'), linked = query.get('open');
-  if (asked) scene(asked); else void app.start().then(() => (linked ? openLinked(linked) : undefined));
+  const query = new URLSearchParams(location.search), asked = query.get('scene'), linked = query.get('open'), room = query.get('room');
+  if (asked) scene(asked);
+  else if (room) { app.asked = room; app.dialog = 'join'; app.ready = true; }
+  else void app.start().then(() => (linked ? openLinked(linked) : undefined));
 
   /** Whether the field in use has been typed in. Until then Ctrl+Z belongs to the map. */
   let edited = false;
@@ -47,7 +49,7 @@
     if (typing || mod) return;
     if (view?.key(e)) { e.preventDefault(); return; }
     if (e.altKey) return;
-    const tool = toolsFor(app.map.kind).flat().find((t) => t.key.toLowerCase() === k);
+    const tool = app.tools.flat().find((t) => t.key.toLowerCase() === k);
     if (tool) app.pick(tool.id);
     else if (k === 'n') app.panel = !app.panel;
     else if ('1234'.includes(k)) app.show((['keys', 'party', 'tables', 'journal'] as const)[+k - 1]!);
@@ -82,7 +84,7 @@
     </div>
     {#if app.panel}<div class="side"><Panel /></div>{/if}
   </main>
-  {#if app.dialog === 'start'}<Start />{:else if app.dialog === 'generate'}<Generate />{:else if app.dialog === 'export'}<Export />{:else if app.dialog === 'find'}<Find />{:else if app.dialog === 'help'}<Help />{:else if app.dialog === 'fields'}<Fields />{/if}
+  {#if app.dialog === 'start'}<Start />{:else if app.dialog === 'join'}<Join />{:else if app.dialog === 'generate'}<Generate />{:else if app.dialog === 'export'}<Export />{:else if app.dialog === 'find'}<Find />{:else if app.dialog === 'help'}<Help />{:else if app.dialog === 'fields'}<Fields />{/if}
 </div>
 
 <style>

@@ -1,8 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/store.svelte';
-  import { toolsFor } from '../lib/content';
   import Icon from './Icon.svelte';
-  const groups = $derived(toolsFor(app.map.kind));
+  const groups = $derived(app.tools);
 </script>
 <nav class="dock float" aria-label="Drawing tools">
   {#each groups as g, i}

@@ -8,7 +8,7 @@
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
   const fresh = app.genNew;
-  onDestroy(() => { app.genNew = false; });
+  onDestroy(() => { app.genNew = false; app.online = false; });
   const rand = () => Math.floor(Math.random() * 99999) + 1;
   let kind = $state<'square' | 'hex'>(untrack(() => (fresh ? 'square' : app.map.kind))), seed = $state(rand()), rooms = $state(9), caves = $state(.15), loops = $state(.3), doors = $state(.6), radius = $state(6), hide = $state(true), look = $state(false);
   let canvas = $state<HTMLCanvasElement>();

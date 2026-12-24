@@ -254,3 +254,9 @@ test('a region opens from its setting\'s page, keyed, and its keys lead to the r
   await saved(page); await page.goto('/?open=/book/E.json'); await expect(toast).toContainText('was already here, as you left it'); await maps.click(); await expect(page.locator('.list button')).toHaveCount(2); await page.keyboard.press('Escape');
   await saved(page); await page.goto('/?open=https://example.com/x.json'); await expect(toast).toContainText('leads to another site'); await expect(maps).toContainText('E The Jungle');
 });
+
+test('playing alone never fetches anything for rooms', async ({ page }) => {
+  const asked: string[] = []; page.on('request', (r) => asked.push(r.url()));
+  await page.goto('/'); await page.getByTestId('start-sample').click(); await saved(page); await page.reload(); await saved(page);
+  expect(asked.filter((u) => /room-|firebase|google/i.test(u))).toEqual([]); expect(asked.every((u) => u.startsWith('http://localhost:4174') || /^(data|blob):/.test(u))).toBe(true);
+});

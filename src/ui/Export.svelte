@@ -71,7 +71,7 @@
         <label class="field"><span>Paper</span><select bind:value={paper}>{#each PAPERS as p}<option value={p.id}>{p.label}</option>{/each}</select></label></div>
     {/if}
     <label class="field"><span>Look</span><select bind:value={look}>{#each LOOKS as l}<option value={l.id}>{l.label}</option>{/each}</select></label>
-    <div class="two"><label class="check"><input type="checkbox" bind:checked={grid} />Grid</label><label class="check"><input type="checkbox" bind:checked={keys} />Keys</label><label class="check"><input type="checkbox" bind:checked={tokens} />Tokens</label><label class="check"><input type="checkbox" bind:checked={explored} disabled={!map.fog.on} />Only what is explored</label></div>
+    <div class="two"><label class="check"><input type="checkbox" bind:checked={grid} />Grid</label><label class="check"><input type="checkbox" bind:checked={keys} />Keys</label><label class="check"><input type="checkbox" bind:checked={tokens} />Tokens</label><label class="check"><input type="checkbox" bind:checked={explored} disabled={!map.fog.on || !app.referee} />Only what is explored</label></div>
     {#if how === 'picture'}
       <div class="row"><span class="small dim num grow">{w} × {h} pixels, PNG</span><button class="btn main" disabled={!!busy} onclick={go}>{busy || 'Save picture'}</button></div>
     {:else}

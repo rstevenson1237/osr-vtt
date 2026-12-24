@@ -14,13 +14,13 @@
   import Menu from './Menu.svelte';
   import Notes from './Notes.svelte';
   if (app.set.dice3d) warmDice();
-  let open = $state(''), openAt = $state(0), many = $state(1), foe = $state(''), hp = $state(''), picker: HTMLInputElement, picFor = '', fresh = $state.raw<string[]>([]);
+  let open = $state(''), openAt = $state(0), many = $state(1), foe = $state(''), hp = $state(''), picker: HTMLInputElement, picFor = '', fresh = $state.raw<string[]>([]), sure = $state(false);
   const action = $derived(app.action);
   /** Shown as numbered dots, as on the Party page's sheet. */
   const DOTTED = ['level', 'wounds', 'madness', 'luck'];
   /** While initiative is in the air the panel keeps quiet about who goes first. */
-  const fight = $derived(app.doc.fight), hush = $derived(app.throwing), party = $derived(app.doc.actors.filter((a) => a.side === 'party')), foes = $derived(app.doc.actors.filter((a) => a.side === 'foe'));
-  const order = $derived<Partial<Turn>[] & { a: Actor }[]>(fight?.mode !== 'each' ? [] : hush || fight.declaring ? app.facing.map((a) => ({ a })) : action ? [...roundTurns(app.doc), ...app.facing.filter((a) => a.init === undefined).map((a) => ({ a }))] : turnOrder(app.doc).map((a) => ({ a }))), counter = $derived(vital(app.doc.fields, 'foe'));
+  const fight = $derived(app.doc.fight), hush = $derived(app.throwing), party = $derived(app.doc.actors.filter((a) => a.side === 'party')), foes = $derived(app.doc.actors.filter((a) => a.side === 'foe' && app.known(a)));
+  const order = $derived<Partial<Turn>[] & { a: Actor }[]>((fight?.mode !== 'each' ? [] : hush || fight.declaring ? app.facing.map((a) => ({ a })) : action ? [...roundTurns(app.doc), ...app.facing.filter((a) => a.init === undefined).map((a) => ({ a }))] : turnOrder(app.doc).map((a) => ({ a }))).filter((t) => app.known(t.a))), counter = $derived(vital(app.doc.fields, 'foe'));
   /** Encounter Initiative: everybody declares a die, all roll at once, and the round runs from the highest roll down. */
   const declaring = $derived(!!fight?.declaring);
   let edge = $state<Record<string, Pool['edge']>>({}), sheetPicker: HTMLInputElement, adder = $state<HTMLButtonElement>();
@@ -183,14 +183,14 @@
 {#snippet bestiary()}{#if action && app.doc.creatures?.length}<Menu label="Choose a creature" title="From the setting's Bestiary and Named Creatures" cls="btn plain" right>{#snippet button()}Bestiary…{/snippet}{#snippet children(close)}
   {#each [['Bestiary', false], ['Named Creatures', true]] as [title, named]}{@const some = app.doc.creatures!.filter((c) => !!c.named === named)}{#if some.length}<span class="small dim">{title}</span>{#each some as c}<button class="btn plain two" onclick={() => { close(); choose(c); }}><strong>{c.name}</strong><span class="small dim">{c.ad}{c.ma > 1 ? `, Multiple Attack ${c.ma}` : ''}</span></button>{/each}{/if}{/each}{/snippet}</Menu>{/if}{/snippet}
 {#if fight}
-  <section class="fight"><div class="row"><Icon name="swords" /><strong class="grow">Round {fight.round}{#if sideUp}: {sideUp === 'party' ? 'the party' : 'the foes'}{#if rolls}<span class="small dim rolls">Rolled: {rolls}</span>{/if}{:else if nowId}: {app.doc.actors.find((a) => a.id === nowId)?.name}{:else if hush}: rolling…{:else if declaring}: declare{/if}</strong><button class="btn plain" onclick={end}>End</button><button class="btn main" disabled={hush} onclick={next}>{declaring ? 'Roll' : 'Next'}</button></div>
+  <section class="fight"><div class="row"><Icon name="swords" /><strong class="grow">Round {fight.round}{#if sideUp}: {sideUp === 'party' ? 'the party' : 'the foes'}{#if rolls}<span class="small dim rolls">Rolled: {rolls}</span>{/if}{:else if nowId}: {app.doc.actors.find((a) => a.id === nowId && app.known(a))?.name ?? 'somebody unseen'}{:else if hush}: rolling…{:else if declaring}: declare{/if}</strong><button class="btn plain" onclick={end}>End</button><button class="btn main" disabled={hush} onclick={next}>{declaring ? 'Roll' : 'Next'}</button></div>
     {#if action && !hush}<p class="small dim">{declaring ? 'Choose the die each one uses, then all roll at once.' : 'Highest first. In a clash the lower roll loses its die, and a tie costs both.'}</p>{/if}</section>
 {/if}
 {#if fight?.mode === 'each'}<section><h3>{declaring ? 'Who is fighting' : 'In order'}</h3><ul>{#each order as t (`${t.a.id}-${t.nth ?? 0}`)}{@render card(t.a, t.nth, t.roll)}{/each}</ul></section>
 {:else}
 <section><div class="row"><h3 class="grow">Party</h3>{#if action}<Menu label="Bring in a character" title="From setting_builder's Party page" cls="btn plain" right bind:open={bringing}>{#snippet button()}Bring in…{/snippet}{#snippet children(close)}<span class="small dim">From the Party page</span>{#each sheets as s}<button class="btn plain two" onclick={() => { takeSheets([s]); close(); }}><strong>{s.name}</strong><span class="small dim">{tokenOf(app.doc.actors, s) ? 'Bring up to date' : `Level ${s.fields.level}`}</span></button>{/each}{#if sheets.length > 1}<button class="btn plain" onclick={() => { takeSheets(sheets); close(); }}>All of them</button>{/if}<button class="btn plain" onclick={() => { sheetPicker.click(); close(); }}>An exported character…</button>{/snippet}</Menu>{/if}<button class="btn" onclick={() => add('party', 'New hero')}><Icon name="plus" size={16} />Character</button></div>
   <ul>{#each party as a (a.id)}{@render card(a)}{:else}<p class="empty">Nobody yet. Add a character and a token lands on the map.</p>{/each}</ul></section>
-<section><div class="row"><h3 class="grow">Foes</h3>{#if foes.length > 1}<button class="btn plain small" onclick={() => { app.edit((d) => { d.actors = d.actors.filter((a) => a.side !== 'foe'); }); app.say('Foes cleared.', { label: 'Undo', run: () => app.undo() }); }}>Clear</button>{/if}{@render bestiary()}</div>
+<section><div class="row"><h3 class="grow">Foes</h3>{#if foes.length > 1 && app.referee}<button class="btn plain small" onclick={() => { app.edit((d) => { d.actors = d.actors.filter((a) => a.side !== 'foe'); }); app.say('Foes cleared.', { label: 'Undo', run: () => app.undo() }); }}>Clear</button>{/if}{@render bestiary()}</div>
   <ul>{#each foes as a (a.id)}{@render card(a)}{/each}</ul></section>
 {/if}
 <section>{#if fight?.mode === 'each'}<div class="row"><h3 class="grow">Foes join in</h3>{@render bestiary()}</div>{/if}
@@ -199,7 +199,9 @@
 <input class="sr" type="file" accept="image/*" tabindex="-1" aria-hidden="true" data-testid="token-file" bind:this={picker} onchange={(e) => picture(e.currentTarget)} />
 <div class="row wrap">
   {#if !fight && action}<button class="btn" title="Encounter Initiative: everybody declares a die and all roll at once" disabled={!app.facing.length} onclick={encounter}><Icon name="swords" size={17} />Start a fight</button>{:else if !fight}<Menu label="Start a fight" up>{#snippet button()}<Icon name="swords" size={17} />Start a fight{/snippet}{#snippet children(close)}<button class="btn plain two" onclick={() => { start('side'); close(); }}><strong>By side</strong><span class="small dim">One d6 for the party, one for the foes</span></button><button class="btn plain two" onclick={() => { start('each'); close(); }}><strong>One by one</strong><span class="small dim">Everyone on this map rolls initiative</span></button>{/snippet}</Menu>{/if}
-  <button class="btn plain" onclick={() => (app.dialog = 'fields')}>Sheet fields…</button></div>
+  <button class="btn plain" onclick={() => (app.dialog = 'fields')}>Sheet fields…</button>
+  {#if app.room?.referee}{#if sure}<span class="small">End any fight and stand the party at the way in?</span><button class="btn main" onclick={() => { sure = false; app.resetPlay(); }}>Reset</button><button class="btn" onclick={() => (sure = false)}>Keep</button>
+    {:else}<button class="btn plain" title="Rooms do not undo play. This ends any fight and puts the party back at the way in." onclick={() => (sure = true)}>Reset the table…</button>{/if}{/if}</div>
 
 <style>
   section { display: grid; gap: 6px; } section + section { margin-top: 8px; } ul { list-style: none; } li { border-top: 1px solid var(--line); } li.open { background: var(--inset); margin: 0 -12px; padding: 0 12px; } li.now { box-shadow: inset 4px 0 var(--accent); margin: 0 -12px; padding: 0 12px; } li.down .name { text-decoration: line-through; opacity: .6; }

@@ -1,9 +1,9 @@
-# Solo VTT
+# OSR VTT
 
-Draw a dungeon in the browser, then play it alone. One page, no account, no server: everything is kept in your browser.
+Draw a dungeon in the browser, then play it, alone or with others. It is one app with two ways to play:
 
-- **App:** https://rstevenson1237.github.io/solo_vtt/
-- **Design tour, with pictures:** https://rstevenson1237.github.io/solo_vtt/tour.html
+- **On this device.** No account and no server: everything is kept in your browser. This is [solo_vtt](https://github.com/rstevenson1237/solo_vtt), brought in at 6fa208d.
+- **In a room with others.** The same screen, kept on the network. The referee signs in with Google to open a room; everybody else joins by its link with only a name.
 
 This is a working prototype of the interface. Expect it to change, and keep backups of anything you care about (campaign menu, "Download a backup").
 
@@ -35,7 +35,22 @@ npm ci
 npm run dev
 ```
 
-`npm test` runs the unit tests, `npm run build` then `npm run e2e` runs the browser tests, and `npm run check` checks types. Every push to `main` does all of that and publishes to GitHub Pages.
+`npm test` runs the unit tests, `npm run build` then `npm run e2e` runs the browser tests, and `npm run check` checks types. Every pull request does all of that. Nothing in this repository publishes the site or changes the live Firebase project yet.
+
+Rooms are tested with several browsers against the Firebase emulators, which need Java 25:
+
+```bash
+npm run build:emulators && npm run e2e:room
+```
+
+## Rooms
+
+- **What is kept apart.** Tokens, map items, hexes and explored cells are stored separately, so two people can change different things at once. When two people change the same thing, the last one holds.
+- **Undo** takes back what you drew yourself, and people you removed. It never moves a token or changes a turn, a sheet or the time. What somebody else has changed since is left as it is.
+- **Reset the table**, on the referee's Party page, stands in for undo in play: it ends any fight and puts the party back at the way in.
+- **The referee** alone sees unexplored ground, key notes and foes not yet found. They are only left off the players' screens, so somebody who digs through the page's data could find them.
+- **Map pictures** are packed to about 900 KB each, because Firestore holds 1 MiB in one document.
+- **Where it is served.** Saved campaigns, the Party page's characters and setting_builder's region links all belong to `rstevenson1237.github.io`. Served from another address, the app would not find them.
 
 ## Where things are
 
@@ -47,6 +62,9 @@ npm run dev
 | `src/lib/muster.ts` | Puts newcomers on the map: heroes, foes and a setting's creatures |
 | `src/lib/passing.ts` | What time rolls in a setting's region, by the same rules as setting_builder's `tools/site_assets/time.js` |
 | `src/lib/region.ts` | Opens a region's map file from a setting_builder site. Its format is set by setting_builder's `tools/tabletop.py`. |
+| `src/lib/parts.ts` | Takes a campaign apart into the pieces a room keeps, puts them together, and works out undo in a room |
+| `src/lib/room.ts` | The room itself. The only file that uses Firebase, fetched only when somebody opens or joins a room |
+| `firebase/` | Who may read and change what in a room |
 | `src/lib` | The model, geometry, dice, drawing and storage |
 | `src/ui` | The screen |
 | `scripts/shots.mjs` | Retakes the tour's pictures (`npm run shots` while `npm run preview` is running) |

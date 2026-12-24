@@ -3,7 +3,7 @@ import { app, booksOf } from './store.svelte';
 import { isRegion, joinRegion, readRegion } from './region';
 import { readBackup } from './backup';
 import { COLOURS, newCampaign, nextLetter, uid, type Actor } from './model';
-import { packed } from './pictures';
+import { fitted, packed, ROOM_PICTURE } from './pictures';
 import { isSheetFile, readSheet, tokenOf, type Sheet } from './sheets';
 import { setRules, startFields } from './rules';
 import { nearestFloor, standing } from './walk';
@@ -57,6 +57,7 @@ export async function takeFile(input: HTMLInputElement, add = false) {
     if (isUvtt(j)) {
       const got = readUvtt(j, f.name.replace(/\.\w+$/, '').replace(/_/g, ' '));
       if (got.map.image) got.map.image.src = await packed(got.map.image.src).catch(() => { throw new Error('The picture inside that map file is damaged.'); });
+      if (add && app.room && got.map.image) got.map.image.src = await fitted(got.map.image.src, ROOM_PICTURE);
       if (add) app.addMap(got.map); else app.begin(newCampaign(got.map.name, got.map, app.set.rules));
       arrived(got); return;
     }

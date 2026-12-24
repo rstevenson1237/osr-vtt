@@ -1,5 +1,5 @@
 // Pictures people bring: token portraits, traced maps and imported ones. All are kept inside the campaign as data.
-import type { Actor, GameMap } from './model';
+import type { Actor, Campaign, GameMap } from './model';
 
 export const readAsUrl = (f: File) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = no; r.readAsDataURL(f); });
 export async function decode(src: string): Promise<HTMLImageElement> { const i = new Image(); i.src = src; await i.decode(); return i; }
@@ -22,6 +22,26 @@ export async function packed(src: string): Promise<string> {
   x.drawImage(i, 0, 0, c.width, c.height);
   const out = c.toDataURL('image/webp', 0.9);
   return out.length > 1000 && out.length < src.length ? out : src;
+}
+/** The most a picture may take in a room, where each has to fit in one document. */
+export const ROOM_PICTURE = 900_000;
+/** Packs a picture smaller and smaller until it takes no more than `most`. */
+export async function fitted(src: string, most: number): Promise<string> {
+  if (src.length <= most) return src;
+  const i = await decode(src);
+  for (let side = Math.min(4000, Math.max(i.naturalWidth, i.naturalHeight)); side > 200; side *= 0.75) {
+    const k = side / Math.max(i.naturalWidth, i.naturalHeight), c = document.createElement('canvas');
+    c.width = Math.round(i.naturalWidth * k); c.height = Math.round(i.naturalHeight * k);
+    c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height);
+    const out = c.toDataURL('image/webp', 0.8); if (out.length > 1000 && out.length <= most) return out;
+  }
+  throw new Error('That picture is too large for a room.');
+}
+/** The campaign with every picture small enough for a room. */
+export async function fitForRoom(c: Campaign): Promise<Campaign> {
+  const maps = await Promise.all(c.maps.map(async (m) => (m.image ? { ...m, image: { ...m.image, src: await fitted(m.image.src, ROOM_PICTURE) } } : m)));
+  const actors = await Promise.all(c.actors.map(async (a) => (a.pic ? { ...a, pic: await fitted(a.pic, 200_000) } : a)));
+  return { ...c, maps, actors };
 }
 /** Loads everything a finished picture of the map will show, and hands back a way to look each one up. */
 export async function loadPictures(map: GameMap, tokens: Actor[]): Promise<(src: string) => HTMLImageElement | null> {

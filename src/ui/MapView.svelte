@@ -146,7 +146,7 @@
     if (!down.moved && dist(s, down.s) < (touch ? 8 : 4)) return;
     down.moved = true;
     if (act === 'pan' || act === 'pick') { app.view = { ...startView, x: startView.x + s[0] - down.s[0], y: startView.y + s[1] - down.s[1] }; return; }
-    if (act === 'token' && ghost) { ghost = { ...ghost, at: e.altKey ? w : middle(w) }; return; }
+    if (act === 'token' && ghost) { ghost = { ...ghost, at: e.altKey ? w : middle(w) }; app.room?.drag(ghost.id, ghost.at); return; }
     if (act === 'move') { drag(w); return; }
     if (act === 'handle') { pull(w); return; }
     if (act === 'image') { const f = imageFrom, d0 = down.w; app.editMap((m) => { m.image!.x = f[0] + w[0] - d0[0]; m.image!.y = f[1] + w[1] - d0[1]; }, 'image'); return; }
@@ -179,7 +179,7 @@
     const was = act; act = ''; down = null; panning = false;
     if (was === 'pan') { if (!moved && app.tool === 'select') { app.selected = []; app.actorId = ''; } return; }
     if (was === 'pick') { if (!moved) app.selected = [orig[0]!.id]; return; }
-    if (was === 'token' && ghost) { const g = ghost; ghost = null; if (moved) app.walk(g.id, g.at); else if (twice) app.show('party'); return; }
+    if (was === 'token' && ghost) { const g = ghost; ghost = null; if (moved) { app.walk(g.id, g.at); void app.room?.drop(g.at); } else if (twice) app.show('party'); return; }
     if (was === 'move' || was === 'handle' || was === 'image') { app.endGroup(); if (twice && single) openItem(single); return; }
     if (was === 'marquee' && draft) {
       const b = boxOf(draft.pts); draft = null;
@@ -240,7 +240,7 @@
     else if (t === 'wall') app.add({ id: uid(), t: 'wall', pts });
     else if (t === 'road' || t === 'river') app.add({ id: uid(), t, pts });
   }
-  function cancel() { draft = null; ghost = null; act = ''; down = null; panning = false; app.endGroup(); }
+  function cancel() { draft = null; if (ghost) void app.room?.drop(); ghost = null; act = ''; down = null; panning = false; app.endGroup(); }
 
   function drag(w: Pt) {
     const from = down!.w, one = orig.length === 1 ? orig[0]! : undefined;
@@ -386,7 +386,7 @@
   let frame = 0;
   $effect(() => {
     const o = { look: app.look, w: app.size.w, h: app.size.h, view: app.view, grid: app.set.grid, walls, selected: app.selected, actorId: app.actorId, turnIds,
-      tokens: ghost ? app.here.map((a) => (a.id === ghost!.id ? { ...a, x: ghost!.at[0], y: ghost!.at[1] } : a)) : app.here, fog: app.peek ? 0.55 : 1, images: image, onImage: () => { pics++; } };
+      tokens: app.here.map((a) => { const p = a.id === ghost?.id ? ghost.at : app.held[a.id]; return p ? { ...a, x: p[0], y: p[1] } : a; }), fog: app.peek ? 0.55 : 1, images: image, onImage: () => { pics++; } };
     const state = { map, draft, hover, alt, ghost, handles, tool: app.tool, set: { ...app.set }, pics, touching: touch };
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
