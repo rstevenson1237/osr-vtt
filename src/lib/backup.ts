@@ -77,9 +77,9 @@ export function readFight(f: any, actors?: Actor[]): Fight | undefined {
 
 export function readBackup(text: string): Campaign {
   let c: any;
-  try { c = JSON.parse(text); } catch { throw new Error('That file is not a Solo VTT backup.'); }
-  if (c?.format !== 'solo-vtt' || !list(c.maps).length) throw new Error('That file is not a Solo VTT backup.');
-  if (c.version > 1) throw new Error('That backup was made by a newer version of Solo VTT. Reload this page and try again.');
+  try { c = JSON.parse(text); } catch { throw new Error('That file is not an OSR VTT backup.'); }
+  if (c?.format !== 'solo-vtt' || !list(c.maps).length) throw new Error('That file is not an OSR VTT backup.');
+  if (c.version > 1) throw new Error('That backup was made by a newer version of OSR VTT. Reload this page and try again.');
   const mapId = ids(), maps = list(c.maps, 500).map((m) => map(m, mapId(m.id))), base = newCampaign(str(c.name, 'Campaign', 200) || 'Campaign', maps[0]!, str(c.rules, '', 60));
   const own = ids(), has = new Set(maps.map((m) => m.id));
   const tables = Array.isArray(c.tables) ? readTables(c.tables, own) : base.tables, fields = Array.isArray(c.fields) ? readFields(c.fields, own) : base.fields;

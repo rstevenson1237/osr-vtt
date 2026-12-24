@@ -17,7 +17,7 @@ export function download(name: string, data: Blob | string, type = 'application/
 export const fileName = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'campaign';
 export function backup() {
   app.markBackedUp();
-  download(`${fileName(app.doc.name)}.solovtt.json`, JSON.stringify(app.doc));
+  download(`${fileName(app.doc.name)}.osrvtt.json`, JSON.stringify(app.doc));
   app.say('Backup downloaded. Keep it somewhere safe.');
 }
 /** What came in, and the one thing to do next. */
@@ -52,7 +52,7 @@ export async function takeFile(input: HTMLInputElement, add = false) {
   if (!f) return;
   try {
     const text = await f.text();
-    let j: unknown; try { j = JSON.parse(text); } catch { throw new Error(add ? 'That file is not a map.' : 'That file is not a Solo VTT backup or a map.'); }
+    let j: unknown; try { j = JSON.parse(text); } catch { throw new Error(add ? 'That file is not a map.' : 'That file is not an OSR VTT backup or a map.'); }
     if (isRegion(j)) { await takeRegion(j, add); return; }
     if (isUvtt(j)) {
       const got = readUvtt(j, f.name.replace(/\.\w+$/, '').replace(/_/g, ' '));
