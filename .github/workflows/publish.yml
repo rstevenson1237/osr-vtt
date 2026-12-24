@@ -1,0 +1,46 @@
+# Everything merged to main goes live: the app to https://rstevenson1237.github.io/osr-vtt/ and the room rules to the
+# live Firebase project. Neither happens unless every test passes.
+name: Publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  tests:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+  # First, so that the published app never meets rules that do not know it. Replaces whatever rules are live; touches no data.
+  rules:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GOOGLE_APPLICATION_CREDENTIALS_JSON }}
+      - run: npx firebase deploy --only firestore:rules,database --project osr-vtt --non-interactive
+  # Playing alone needs no rules, so the app is published even when the rules could not be.
+  site:
+    needs: [tests, rules]
+    if: ${{ !cancelled() && needs.tests.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.out.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: out
+        uses: actions/deploy-pages@v4

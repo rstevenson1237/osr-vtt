@@ -1,0 +1,116 @@
+// The interface of OSR VTT. The tools and their hints are in content/tools.kdl, the only place that lists them.
+app "osr-vtt" {
+    play "on this device" users=1 storage="indexeddb" server=#false
+    play "in a room" users="several" storage="firestore" server="firebase"
+    rule "one-screen"  "The map never leaves the screen. There are no modes to switch between."
+    rule "one-bar"     "Options show in one place: for the tool in hand, or for the thing picked."
+    rule "undo"        "On this device, everything done to a map can be undone, so nothing asks 'are you sure'. Deleting a whole campaign does."
+    rule "no-referee"  "The app keeps numbers and rolls dice. It never decides what they mean."
+    rule "escape"      "Esc steps back one thing at a time: cancel, let go, then Select."
+}
+
+layout "desktop" min-width=1000 {
+    region "top" edge="top" height=48 {
+        item "campaign-menu" holds="rename, new or open, backup, open backup, look, dice, help"
+        item "map-menu"      holds="every map, add square or hex, generate, bring in a setting's region or a Universal VTT map, picture under the map, rename, delete"
+        item "status"        shows="Saved in this browser | Saving | Not saved"
+        item "undo"; item "redo"; item "find" key="Ctrl K"; item "save or print" holds="PNG | PDF to scale, with a sketch of where the sheets are cut"; item "notebook" key="N"
+    }
+    region "dock" edge="left" { from "content/tools.kdl"; varies-by "map kind" }
+    region "options" edge="top-center" {
+        when "a tool is in hand" shows="that tool's options"
+        when "something is picked" shows="its name and what can be done with it"
+        when "otherwise" shows="nothing"
+        hint "one line under the bar, from the tool"
+    }
+    region "play" edge="bottom-center" {
+        item "dice" sides="4 6 8 10 12 20 100" click="add to the pool" double-click="roll at once"
+        item "roll"
+        item "pool" when="dice are gathered" holds="bonus, Sum or Ind; DL and DH for a sum, ADV and DIS for dice read alone; clear"
+        item "result" when="the dice have landed" for="7s" over="the notebook too, where that covers the map"
+        item "timers" show=2
+        item "clock" holds="turn, hour, watch, day, timers"
+        item "region" when="Action Dice, on a map from a setting" holds="Difficulty die, Danger die or the region's tables; the one that is due stands beside it" clock="days in SAFE, watches in WILD, turns in DANGEROUS"
+        item "pass" square="1 turn, 10 minutes" hex="1 watch, 4 hours" key="."
+    }
+    region "view" edge="bottom-left" holds="zoom out, whole map, zoom in"
+    region "notebook" edge="right" width=344 closable=#true {
+        tab "keys" key="1"; tab "party" key="2"; tab "tables" key="3"; tab "journal" key="4"
+    }
+}
+layout "tablet" max-width=999 { region "notebook" over="map"; region "dock" labels=#false }
+layout "phone" max-width=719 {
+    region "bottom" switches="dock and options | dice and time"
+    region "notebook" over="everything below the top bar"
+}
+
+map {
+    drag "empty space" does="move the map"
+    drag "a thing" does="move it; a room takes what stands in it and its doors along"
+    drag "shift" does="pick several"
+    hold "Alt" does="rock in place of floor; hide in place of reveal"
+    hold "Space" does="move the map with any tool"
+    double-click "a door" does="open or shut it"; double-click "a key or a token" does="open its page"
+    wheel "zoom"; two-fingers "move and zoom"; arrows "walk the picked character; walls stop it and an ordinary door opens"
+}
+rooms {
+    rule "one app"     "A room looks and works as playing alone does, except for what is listed here."
+    open "from the start dialog, or the campaign menu" needs="Google sign-in"
+    join "by link" needs="a name"
+    item "people" region="top" holds="who is here, the link"
+    undo "what you drew yourself, and people you removed" never="moves, turns, sheets, time"
+    reset "the referee's, on the Party page" does="ends the fight, puts the party at the way in"
+    referee-only "Reveal, Peek, hiding the unexplored, notes on keys, foes not yet found"
+    maps "the referee takes everybody along; a player only looks for themselves"
+}
+party {
+    moves "together, one behind another" unless="Party together is off, or there is a fight"
+    enters "by the key that leads back, or by the stairs"
+    newcomers "stand on floor that has been found; foes a few steps off"
+    down "when the first counter reaches nothing"
+}
+rules "content/rules.kdl" {
+    choose "when a campaign starts, or in Sheet fields"; default "D&D"
+    change "swaps the fields, keeps your own, and remembers the old numbers"
+    action-dice "setting_builder's rules" {
+        sheet "Level, Action Dice and Status as numbered dots, as on setting_builder's Party page"
+        fight "everybody declares a die, all roll at once, highest first; then declare again"
+        multiple-attack "each die is a turn of its own, with its own action and its own die to lose"
+        lost-dice "yours to take off; a roll that is not a SUCCESS offers to"
+        down "a creature with no dice; a character with more Wounds than Level"
+        creatures from="the open region's setting: a list by the foes, and a button on each key where some are met"
+        characters from="a file from the Party page, or its records in this browser" writes-back=#false
+    }
+}
+rolls {
+    rule "one roller"  "Every die the app rolls is thrown on the map: initiative, checks, foes' hit points, tables that fit a die, dice inside a table's rows."
+    rule "together"    "Everybody who rolls at the same moment throws at once, each in their own colour with their letters beside the dice."
+    rule "ties"        "Sides that tie throw again, and the tie is shown."
+    rule "no spoilers" "The panel, the turn marker and the journal wait until the dice lie still. The result is saved before that."
+}
+imported "Universal VTT" {
+    picture "is the floor"; line-of-sight "walls, drawn only while drawing walls"; portals "doors"; lights "left out"
+}
+paper { cuts "on grid lines"; foot "sheet name and a ruler"; blank "sheets left out" }
+tokens { picture "in the ring of the token's colour, letters in the corner"; offers "the same picture for the rest of its kind" }
+checks { chance "so many in six"; hit "offers its table"; miss "goes in the journal" }
+explore {
+    unseen "plain paper"; blocks "walls, shut doors"; through "windows, portcullises, arches, open doors"
+    keys "stay out of the notebook until seen"; peek "whole map for now, without marking it seen"
+}
+
+// What became of OSR VTT.
+from "osr-vtt" {
+    merged "main views (map, battle, log, characters)" into="one screen and the notebook"
+    merged "tool rail, drawer, inspector" into="dock and options bar"
+    merged "log, notes, shared notes" into="journal and key notes"
+    merged "profiles, creatures, quick sheets" into="one sheet with fields you choose"
+    merged "battle maps" into="a picture under any map"
+    kept "doors, dungeon symbols, hex terrain, dice, tables, fields, fog brush"
+    added "sight that follows the party, clock and timers, generator, find, backups"
+    cut "edit and view lock" why="undo does the job for one person"
+    kept "rooms, presence, live dragging, Google sign-in for the referee" for="play in a room"
+    cut "pings, cursors, handouts, seats" why="not needed yet"
+    added "Universal VTT maps, printing to scale, token pictures"
+    later "drawing by keyboard alone"
+}

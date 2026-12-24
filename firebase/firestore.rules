@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// Who may do what in a room. The players are friends: everybody in a room may change what is on the table, and what the
+// referee hides is only left off the screen. A room's id is long and random, and knowing it is what lets somebody in.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isReferee(id) { return signedIn() && get(/databases/$(database)/documents/rooms/$(id)).data.gmUid == request.auth.uid; }
+    function isIn(id) { return signedIn() && exists(/databases/$(database)/documents/rooms/$(id)/players/$(request.auth.uid)); }
+
+    match /rooms/{roomId} {
+      // One at a time: nobody may list the rooms there are.
+      allow get: if signedIn();
+      // Making a room takes a Google account. Joining one does not.
+      allow create: if signedIn()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && request.resource.data.gmUid == request.auth.uid
+        && request.resource.data.schemaVersion == 1;
+      allow update: if isReferee(roomId)
+        && request.resource.data.gmUid == resource.data.gmUid
+        && request.resource.data.schemaVersion == resource.data.schemaVersion;
+
+      match /players/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && request.auth.uid == uid;
+        allow delete: if signedIn() && (request.auth.uid == uid || isReferee(roomId));
+      }
+
+      match /state/{name}            { allow read: if signedIn(); allow write: if isIn(roomId); }
+      match /actors/{id}             { allow read: if signedIn(); allow write: if isIn(roomId); }
+      match /log/{id}                { allow read: if signedIn(); allow write: if isIn(roomId); }
+      match /pictures/{id}           { allow read: if signedIn(); allow write: if isIn(roomId); }
+      match /maps/{id}               { allow read: if signedIn(); allow write: if isIn(roomId); }
+      match /maps/{id}/items/{part}  { allow read: if signedIn(); allow write: if isIn(roomId); }
+      match /maps/{id}/ground/{part} { allow read: if signedIn(); allow write: if isIn(roomId); }
+    }
+  }
+}

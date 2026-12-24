@@ -1,0 +1,80 @@
+# OSR VTT
+
+Draw a dungeon in the browser, then play it, alone or with others. It is one app with two ways to play:
+
+- **On this device.** No account and no server: everything is kept in your browser. This is [solo_vtt](https://github.com/rstevenson1237/solo_vtt), brought in at 6fa208d.
+- **In a room with others.** The same screen, kept on the network. The referee signs in with Google to open a room; everybody else joins by its link with only a name.
+
+This is a working prototype of the interface. Expect it to change, and keep backups of anything you care about (campaign menu, "Download a backup").
+
+## What it does
+
+- Rooms, corridors, caves, walls, nine kinds of door, dungeon symbols, text and freehand, on squares
+- Terrain, roads, rivers and sites, on hexes
+- Room keys with notes, which can lead from one map to another
+- Unexplored ground that opens up as the party walks, with walls and shut doors blocking the view and the way
+- Party, foes and initiative by side or one by one, with sheet fields you choose
+- Two sets of rules: D&D, or the Action Dice rules of setting_builder, with characters brought in from its Party page
+- Maps from Dungeondraft, Dungeon Alchemist and others (`.dd2vtt`, `.df2vtt`, `.uvtt`), with their walls and doors
+- A setting's regions, opened from its setting_builder site with every location keyed and its write-up in the notes; keys lead on to the regions next door
+- The region's own time, under Action Dice: its Difficulty die, the Danger die, and its Events, Weather and Encounter tables, in days, watches or turns
+- The setting's Bestiary and Named Creatures, picked from a list or stood on the map from the key that speaks of them
+- Pictures on tokens
+- 3D dice for everything the app rolls, thrown together when several people roll at once; random tables, a clock, torches and repeating checks, and a journal that collects all of it
+- Random dungeons and regions, hidden until explored
+- PNG pictures of a map, PDFs to print at a true scale such as one inch to a square, and backup files
+
+## Run it
+
+Needs Node 22.
+
+```bash
+npm ci
+```
+```bash
+npm run dev
+```
+
+`npm test` runs the unit tests, `npm run build` then `npm run e2e` runs the browser tests, and `npm run check` checks types. Every pull request does all of that.
+
+Merging to `main` runs the tests again, then puts the app at <https://rstevenson1237.github.io/osr-vtt/> and the rules in `firebase/` on the live Firebase project.
+
+Rooms are tested with several browsers against the Firebase emulators, which need Java 25:
+
+```bash
+npm run build:emulators && npm run e2e:room
+```
+
+## Rooms
+
+- **What is kept apart.** Tokens, map items, hexes and explored cells are stored separately, so two people can change different things at once. When two people change the same thing, the last one holds.
+- **Undo** takes back what you drew yourself, and people you removed. It never moves a token or changes a turn, a sheet or the time. What somebody else has changed since is left as it is.
+- **Reset the table**, on the referee's Party page, stands in for undo in play: it ends any fight and puts the party back at the way in.
+- **The referee** alone sees unexplored ground, key notes and foes not yet found. They are only left off the players' screens, so somebody who digs through the page's data could find them.
+- **Map pictures** are packed to about 900 KB each, because Firestore holds 1 MiB in one document.
+- **Where it is served.** Saved campaigns, the Party page's characters and setting_builder's region links all belong to `rstevenson1237.github.io`. Served from another address, the app would not find them.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `docs/ui.kdl` | The interface as a spec: regions, what each shows and when, and what was kept or cut from OSR VTT |
+| `content/rules.kdl` | The rules a campaign can use, and their sheets. Action Dice follow setting_builder's `campaign/Designer_Notes.md`. |
+| `content/*.kdl` | Tools, doors, symbols, sites, terrain, looks and starter tables. Edit these to change the app's content. |
+| `src/lib/muster.ts` | Puts newcomers on the map: heroes, foes and a setting's creatures |
+| `src/lib/passing.ts` | What time rolls in a setting's region, by the same rules as setting_builder's `tools/site_assets/time.js` |
+| `src/lib/region.ts` | Opens a region's map file from a setting_builder site. Its format is set by setting_builder's `tools/tabletop.py`. |
+| `src/lib/parts.ts` | Takes a campaign apart into the pieces a room keeps, puts them together, and works out undo in a room |
+| `src/lib/room.ts` | The room itself. The only file that uses Firebase, fetched only when somebody opens or joins a room |
+| `firebase/` | Who may read and change what in a room |
+| `src/lib` | The model, geometry, dice, drawing and storage |
+| `src/ui` | The screen |
+| `scripts/shots.mjs` | Retakes the tour's pictures (`npm run shots` while `npm run preview` is running) |
+
+## What comes from where
+
+- [display_engine](https://github.com/rstevenson1237/display_engine): the random numbers, the physics behind the 3D dice and the contrast checks on each look. It is a 3D engine with no surface for editing 2D line art, so the map itself is drawn by `src/lib/draw.ts`.
+- artgen-mapgen, from the same family: generated dungeons, and the art for symbols and sites.
+- [setting_builder](https://github.com/rstevenson1237/setting_builder): the model for the dice bar, tables and turn keeping.
+
+See [NOTICES.md](NOTICES.md) for licences.
