@@ -17,6 +17,7 @@ import { fitForRoom } from './pictures';
 import type { Person, Room, Table as RoomTable } from './room';
 import { D6, emptyPool, roll, rollTable, type Part, type Pool, type Result, type Throw } from './dice';
 
+// Everything kept under the name solo-vtt keeps it, and so do backup files: campaigns made before the app was renamed open by it.
 const db = createStore('solo-vtt', 'campaigns');
 export interface Summary { id: string; name: string; changed: number; maps: number; backedUp?: number;
   /** The books its maps came from. */

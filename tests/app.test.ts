@@ -56,7 +56,7 @@ describe('campaigns', () => {
     for (const bad of ['https://example.com/a.png', 'data:image/svg+xml;base64,AAAA', 'data:image/png;base64,AA");background:url(x']) { c.actors[0]!.pic = bad; expect(readBackup(JSON.stringify(c)).actors[0]!.pic).toBeUndefined(); }
   });
   test('a wrong or newer file is refused in plain words', () => {
-    for (const s of ['', '{}', 'not json', '{"format":"solo-vtt","maps":[]}']) expect(() => readBackup(s)).toThrow('not a Solo VTT backup');
+    for (const s of ['', '{}', 'not json', '{"format":"solo-vtt","maps":[]}']) expect(() => readBackup(s)).toThrow('not an OSR VTT backup');
     expect(() => readBackup(JSON.stringify({ ...newCampaign('x', newMap('square', 'y')), version: 99 }))).toThrow('newer version');
   });
   test('a backup cannot make the browser fetch a picture from elsewhere', () => {

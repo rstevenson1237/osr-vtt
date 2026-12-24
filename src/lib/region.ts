@@ -30,7 +30,7 @@ const svgUrl = (svg: string) => `data:image/svg+xml;base64,${btoa(Array.from(new
 
 export function readRegion(j: any): Region {
   if (!isRegion(j)) throw new Error('That file does not hold a region.');
-  if (j.version > 1) throw new Error('That region was made for a newer version of Solo VTT. Reload this page and try again.');
+  if (j.version > 1) throw new Error('That region was made for a newer version of OSR VTT. Reload this page and try again.');
   const book = slug(j.setting) || 'setting', code = String(j.region ?? ''), leads: Region['leads'] = new Map(), maps: GameMap[] = [];
   const here = place({ ...j, id: `${book}/${slug(code)}`, die: Number(/^d(\d+)$/.exec(String(j.die))?.[1]) });
   for (const m of list(j.maps).slice(0, 50)) {
