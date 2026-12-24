@@ -260,3 +260,20 @@ test('playing alone never fetches anything for rooms', async ({ page }) => {
   await page.goto('/'); await page.getByTestId('start-sample').click(); await saved(page); await page.reload(); await saved(page);
   expect(asked.filter((u) => /room-|firebase|google/i.test(u))).toEqual([]); expect(asked.every((u) => u.startsWith('http://localhost:4174') || /^(data|blob):/.test(u))).toBe(true);
 });
+
+test('a new campaign is not called saved before it is stored', async ({ page }) => {
+  await page.goto('/'); await expect(page.getByTestId('start-sample')).toBeEnabled();
+  // Something else keeps the store busy, as a slow disk would.
+  await page.evaluate(() => new Promise<void>((ready) => {
+    const open = indexedDB.open('solo-vtt'), w = window as unknown as { free: boolean };
+    open.onsuccess = () => {
+      const store = open.result.transaction('campaigns', 'readwrite').objectStore('campaigns');
+      const hold = () => { store.get('none').onsuccess = () => { ready(); if (!w.free) hold(); }; };
+      hold();
+    };
+  }));
+  await page.getByTestId('start-sample').click();
+  await expect(page.getByTestId('status')).toHaveText('Saving…');
+  await page.evaluate(() => { (window as unknown as { free: boolean }).free = true; });
+  await saved(page); await page.reload(); await saved(page);
+});

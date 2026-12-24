@@ -299,7 +299,7 @@ class App {
     this.#own();
     this.load(c);
     if (this.online) { this.online = false; void this.goOnline(false); return; }
-    void this.save();
+    this.status = 'saving'; void this.save();
     void navigator.storage?.persist?.();
   }
   async openSaved(id: string) {
