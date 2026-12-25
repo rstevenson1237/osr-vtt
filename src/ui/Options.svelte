@@ -96,7 +96,7 @@
     {:else if app.tool === 'fog'}
       <label class="check"><input type="checkbox" checked={app.map.fog.on} onchange={(e) => { const on = e.currentTarget.checked; app.editMap((m) => { m.fog.on = on; }); }} />Hide unexplored</label>
       {#if app.map.fog.on}{@render sizes(brushes, app.set.brush, (n) => (app.set.brush = n), 'Brush size')}
-        <label class="check" title="How far the party sees as it moves">Sight<input class="sight" type="number" min="0" max="30" value={app.map.fog.radius} onchange={(e) => { const v = Math.max(0, Math.min(30, +e.currentTarget.value || 0)); app.editMap((m) => { m.fog.radius = v; }); }} /></label>
+        <label class="check" title="How far the party sees as it moves">Sight<input class="sight" type="number" min="0" max="30" value={app.map.fog.radius} onchange={(e) => { const v = Math.max(0, Math.min(30, +e.currentTarget.value || 0)); app.editMap((m) => { m.fog.radius = v; }); }} />{app.map.kind === 'hex' ? (app.map.fog.radius === 1 ? 'hex' : 'hexes') : 'sq'}, {+(app.map.fog.radius * app.map.scale.per).toFixed(2)} {app.map.scale.unit}</label>
         <button class="btn" onclick={() => { app.editMap((m) => { m.fog.seen = {}; }); app.say('Everything is hidden again.', { label: 'Undo', run: () => app.undo() }); }}>Hide all</button>{/if}
     {/if}
   {/if}

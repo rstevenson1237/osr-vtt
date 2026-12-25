@@ -7,12 +7,13 @@
   import { paint } from '../lib/draw';
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
+  import { measured } from '../lib/scale';
   const fresh = app.genNew;
   onDestroy(() => { app.genNew = false; app.online = false; });
   const rand = () => Math.floor(Math.random() * 99999) + 1;
   let kind = $state<'square' | 'hex'>(untrack(() => (fresh ? 'square' : app.map.kind))), seed = $state(rand()), rooms = $state(9), caves = $state(.15), loops = $state(.3), doors = $state(.6), radius = $state(6), hide = $state(true), look = $state(false);
   let canvas = $state<HTMLCanvasElement>();
-  const map = $derived.by((): GameMap | null => { try { return kind === 'hex' ? makeRegion(seed || 1, radius) : makeDungeon({ seed: seed || 1, rooms, caves, loops, doors }, fresh ? 'Level 1' : `Level ${app.doc.maps.filter((m) => m.kind === 'square').length + 1}`); } catch { return null; } });
+  const map = $derived.by((): GameMap | null => { try { return measured(kind === 'hex' ? makeRegion(seed || 1, radius) : makeDungeon({ seed: seed || 1, rooms, caves, loops, doors }, fresh ? 'Level 1' : `Level ${app.doc.maps.filter((m) => m.kind === 'square').length + 1}`), fresh ? undefined : app.doc.scales?.[kind]); } catch { return null; } });
   $effect(() => {
     if (!canvas || !map) return;
     const w = 420, h = 280, dpr = 2, b = mapBox(map)!, k = Math.min(w / (b[2] - b[0] + 2.4), h / (b[3] - b[1] + 2.4)), c = canvas.getContext('2d')!;

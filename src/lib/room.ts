@@ -10,7 +10,7 @@ import {
   collection, connectFirestoreEmulator, deleteField, doc, FieldPath, getDoc, initializeFirestore, limitToLast, onSnapshot, orderBy, query, setDoc, writeBatch,
   type DocumentData, type DocumentReference, type Query,
 } from 'firebase/firestore';
-import { actor, creatures, entry, item, map as readMap, passing, place, readFields, readFight, readTables, readTimers } from './backup';
+import { actor, creatures, entry, item, map as readMap, passing, place, readFields, readFight, readTables, readTimers, scales } from './backup';
 import type { Actor, Campaign, GameMap, Item, Place, Pt } from './model';
 import { changesIn, emptyCampaign, keyOf, same, STATES, withChanges, type Change, type MapHead, type State, type StateName } from './parts';
 
@@ -122,7 +122,7 @@ function readState(name: StateName, j: any): State {
     case 'time': return { clock: Math.max(0, n(j.clock, 480)), timers: readTimers(j.timers, (Array.isArray(j.timers) ? j.timers : []).flatMap((t: any) => (typeof t?.table === 'string' ? [{ id: t.table, name: '', rows: [] }] : []))), ...(j.passing && typeof j.passing === 'object' ? { passing: passing(j.passing) } : {}) };
     case 'fight': { const fight = readFight(j.fight); return fight ? { fight } : {}; }
     case 'tables': return { tables: readTables(j.tables) };
-    case 'setting': return { ...(j.creatures ? { creatures: creatures(j.creatures) } : {}), ...(Array.isArray(j.places) ? { places: j.places.map(place).filter((p: Place | null): p is Place => !!p) } : {}) };
+    case 'setting': return { ...(j.creatures ? { creatures: creatures(j.creatures) } : {}), ...(Array.isArray(j.places) ? { places: j.places.map(place).filter((p: Place | null): p is Place => !!p) } : {}), ...(j.scales ? { scales: scales(j.scales) } : {}) };
   }
 }
 function readHead(j: any, src: string | undefined): MapHead | undefined {

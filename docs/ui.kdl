@@ -44,6 +44,11 @@ layout "phone" max-width=719 {
     region "notebook" over="everything below the top bar"
 }
 
+scale "in the map menu" {
+    drawn-here "the same squares, called another size; new maps start from it"
+    from-a-setting "other squares, every distance kept; opened again, it takes the setting's scale" hexes="the setting's own, not changed here"
+    sight "a distance: 40 feet, or a mile on squares of miles; one hex"
+}
 map {
     drag "empty space" does="move the map"
     drag "a thing" does="move it; a room takes what stands in it and its doors along"

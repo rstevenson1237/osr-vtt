@@ -255,6 +255,21 @@ test('a region opens from its setting\'s page, keyed, and its keys lead to the r
   await saved(page); await page.goto('/?open=https://example.com/x.json'); await expect(toast).toContainText('leads to another site'); await expect(maps).toContainText('E The Jungle');
 });
 
+test('a setting\'s map goes on squares of another size and back, and a new map starts from the setting\'s scale', async ({ page }) => {
+  const room = (id: string, x: number) => ({ id, shape: 'rect', x, y: 2, w: 6, h: 6, number: false, label: id });
+  const vault = (per: number) => ({ format: 'setting-tabletop', version: 2, setting: 'the-isle', title: 'The Isle', region: 'HA', name: 'The Vault', scales: { square: { per, unit: 'feet' } }, maps: [{ id: 'HA', name: 'The Vault', cols: 100 / per, rows: 60 / per, scale: { per, unit: 'feet' }, keys: [{ code: 'HA.1', name: 'The Gate Room', note: 'x', x: 25 / per, y: 25 / per, to: ['E.1'] }],
+    dungeon: { id: 'HA', version: 2, seed: 1, cols: 20, rows: 12, grid: { show: true }, style: { wall: 1.5 }, scale: { perCell: 5, unit: 'ft' }, rooms: [room('HA-1', 2), room('HA-2', 8)], corridors: [], connections: [{ a: 'HA-1', b: 'HA-2', at: [8, 5], kind: 'door' }], overlay: { labels: [], symbols: [] } } }] });
+  let per = 10; await page.route((u) => u.pathname.startsWith('/book/'), (r) => r.fulfill({ json: vault(per) }));
+  const maps = page.getByRole('button', { name: 'Maps' }), one = page.getByLabel('One square is'), toast = page.getByTestId('toast');
+  await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('new campaign'); await maps.click(); await expect(one).toHaveValue('10'); await expect(page.getByLabel('Unit')).toBeDisabled();
+  await one.fill('5'); await one.press('Tab'); await expect(one).toHaveValue('5'); await page.keyboard.press('Escape'); await saved(page);
+  await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('Its squares are now 10 feet, as in the setting.'); await maps.click(); await expect(one).toHaveValue('10'); await page.keyboard.press('Escape');
+  per = 5; await saved(page); await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('Its squares are now 5 feet');
+  await maps.click(); await page.getByRole('button', { name: 'Dungeon', exact: true }).click(); await maps.click(); await expect(one).toHaveValue('5'); await expect(page.getByLabel('Unit')).toBeEnabled();
+  // One drawn here is only called another size, and the next starts from it.
+  await one.fill('20'); await one.press('Tab'); await page.getByRole('button', { name: 'Dungeon', exact: true }).click(); await maps.click(); await expect(one).toHaveValue('20');
+});
+
 test('playing alone never fetches anything for rooms', async ({ page }) => {
   const asked: string[] = []; page.on('request', (r) => asked.push(r.url()));
   await page.goto('/'); await page.getByTestId('start-sample').click(); await saved(page); await page.reload(); await saved(page);
