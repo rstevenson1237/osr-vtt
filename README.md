@@ -63,6 +63,7 @@ npm run build:emulators && npm run e2e:room
 | `content/*.kdl` | Tools, doors, symbols, sites, terrain, looks and starter tables. Edit these to change the app's content. |
 | `src/lib/muster.ts` | Puts newcomers on the map: heroes, foes and a setting's creatures |
 | `src/lib/passing.ts` | What time rolls in a setting's region, by the same rules as setting_builder's `tools/site_assets/time.js` |
+| `src/lib/scale.ts` | What a square or hex measures, and putting a map on squares of another size. A setting's maps keep the scale its `Maps.md` states. |
 | `src/lib/region.ts` | Opens a region's map file from a setting_builder site. Its format is set by setting_builder's `tools/tabletop.py`. |
 | `src/lib/parts.ts` | Takes a campaign apart into the pieces a room keeps, puts them together, and works out undo in a room |
 | `src/lib/room.ts` | The room itself. The only file that uses Firebase, fetched only when somebody opens or joins a room |

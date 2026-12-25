@@ -3,6 +3,7 @@
   import { LOOKS } from '../lib/content';
   import { newMap, uid } from '../lib/model';
   import { rect } from '../lib/geo';
+  import { measured } from '../lib/scale';
   import { decode, fitted, packed, readAsUrl, ROOM_PICTURE } from '../lib/pictures';
   import { backup, takeFile } from '../lib/files';
   import Icon from './Icon.svelte';
@@ -10,7 +11,7 @@
   let picker: HTMLInputElement, imagePicker: HTMLInputElement, mapPicker: HTMLInputElement;
   const map = $derived(app.map);
   const others = (kind: string) => app.doc.maps.filter((m) => m.kind === kind).length + 1;
-  function addBlank(kind: 'square' | 'hex') { app.addMap(newMap(kind, kind === 'hex' ? `Region ${others('hex')}` : `Level ${others('square')}`)); }
+  function addBlank(kind: 'square' | 'hex') { app.addMap(measured(newMap(kind, kind === 'hex' ? `Region ${others('hex')}` : `Level ${others('square')}`), app.doc.scales?.[kind])); }
   function removeMap() {
     const id = map.id, name = map.name;
     app.edit((d) => { d.maps = d.maps.filter((m) => m.id !== id); d.mapId = d.maps[0]!.id; for (const a of d.actors) if (a.mapId === id) delete a.mapId; });
@@ -71,8 +72,8 @@
       <hr />
       <span class="small dim">This map</span>
       <label class="field"><span>Name</span><input value={map.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.editMap((m) => { m.name = v; }); }} /></label>
-      <div class="row"><label class="field grow"><span>One {map.kind === 'hex' ? 'hex' : 'square'} is</span><input type="number" min="0" step="any" value={map.scale.per} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) app.editMap((m) => { m.scale.per = v; }); }} /></label>
-        <label class="field grow"><span>Unit</span><input value={map.scale.unit} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.editMap((m) => { m.scale.unit = v; }); }} /></label></div>
+      <div class="row" title={!map.source ? 'New maps start at this scale too' : map.kind === 'hex' ? "The setting's own scale, from its Maps.md" : "The map goes on squares of this size, and every distance stays. Opening it from the setting again brings back the setting's own."}><label class="field grow"><span>One {map.kind === 'hex' ? 'hex' : 'square'} is</span><input type="number" min="0" step="any" value={map.scale.per} disabled={!!map.source && map.kind === 'hex'} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) app.setScale({ ...map.scale, per: v }); e.currentTarget.value = String(app.map.scale.per); }} /></label>
+        <label class="field grow"><span>Unit</span><input value={map.scale.unit} disabled={!!map.source} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.setScale({ ...map.scale, unit: v }); }} /></label></div>
       <label class="check"><input type="checkbox" bind:checked={app.set.grid} />Show the grid</label>
       {#if app.referee}<label class="check"><input type="checkbox" checked={map.fog.on} onchange={(e) => { const on = e.currentTarget.checked; app.editMap((m) => { m.fog.on = on; }); }} />Hide what is not explored</label>{/if}
       {#if map.image}

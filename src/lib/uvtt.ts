@@ -1,6 +1,7 @@
 // Reads Universal VTT files (.dd2vtt, .df2vtt, .uvtt), as made by Dungeondraft, Dungeon Alchemist and others.
 // The picture becomes the floor, sight lines become walls, and portals become doors. Lights are left out.
 import { dist, rect } from './geo';
+import { measured } from './scale';
 import { newMap, uid, type GameMap, type Item, type Pt } from './model';
 
 export interface Imported { map: GameMap; walls: number; doors: number; lights: number }
@@ -18,8 +19,7 @@ export function readUvtt(j: any, name: string): Imported {
   if (!(w > 0 && h > 0 && w <= 1000 && h <= 1000)) throw wrong('its size is not between 1 and 1,000 squares');
   // Places are in squares, counted from the file's own origin.
   const point = (p: any): Pt | null => { const x = num(p?.x) - ox, y = num(p?.y) - oy; return Number.isNaN(x + y) || Math.abs(x) > 1e4 || Math.abs(y) > 1e4 ? null : [x, y]; };
-  const map = newMap('square', name.slice(0, 200) || 'Imported map'), walls: Item[] = [], doors: Item[] = [];
-  map.scale = { per: 5, unit: 'feet' };
+  const map = measured(newMap('square', name.slice(0, 200) || 'Imported map'), { per: 5, unit: 'feet' }), walls: Item[] = [], doors: Item[] = [];
   for (const line of [...list(j.line_of_sight), ...list(j.objects_line_of_sight)].slice(0, MOST)) {
     const pts = list(line).map(point).filter((p): p is Pt => !!p).filter((p, i, a) => !i || dist(p, a[i - 1]!) > 1e-3);
     if (pts.length > 1) walls.push({ id: uid(), t: 'wall', pts });

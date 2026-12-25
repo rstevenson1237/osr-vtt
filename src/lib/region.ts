@@ -1,10 +1,11 @@
 // Reads a region from a setting's own site: its maps, with every location keyed by its code and its write-up.
 // setting_builder writes the file in tools/tabletop.py; a change to the format is a change to both.
 import type { DungeonSpec } from 'artgen-mapgen/dungeon/spec.js';
-import { creatures, map as clean, place } from './backup';
+import { creatures, map as clean, place, scales } from './backup';
 import { SYMBOLS } from './content';
 import { dungeonItems, entranceOf } from './generate';
-import { newMap, uid, type Campaign, type Creature, type GameMap, type Item, type Key, type Place, type Pt } from './model';
+import { newMap, uid, type Campaign, type Creature, type GameMap, type Item, type Key, type Place, type Pt, type Scales } from './model';
+import { ratio, regrid, resized, sightOf } from './scale';
 
 export interface Region { book: string; title: string; name: string;
   /** Each map, and by key id the maps and locations beyond it that a key leads to. */
@@ -12,7 +13,9 @@ export interface Region { book: string; title: string; name: string;
   /** Every creature of the setting, not only this region's. */
   creatures: Creature[];
   /** Its die and the tables time rolls there. */
-  place: Place | null }
+  place: Place | null;
+  /** What a new map starts from in its campaign. */
+  scales: Scales }
 const FORMAT = 'setting-tabletop', MOST = 1000;
 const list = (v: unknown): any[] => (Array.isArray(v) ? v.slice(0, 5000).filter((x) => x && typeof x === 'object') : []);
 const slug = (v: unknown) => String(v ?? '').replace(/[^\w.-]+/g, '-').slice(0, 90);
@@ -30,7 +33,7 @@ const svgUrl = (svg: string) => `data:image/svg+xml;base64,${btoa(Array.from(new
 
 export function readRegion(j: any): Region {
   if (!isRegion(j)) throw new Error('That file does not hold a region.');
-  if (j.version > 1) throw new Error('That region was made for a newer version of OSR VTT. Reload this page and try again.');
+  if (j.version > 2) throw new Error('That region was made for a newer version of OSR VTT. Reload this page and try again.');
   const book = slug(j.setting) || 'setting', code = String(j.region ?? ''), leads: Region['leads'] = new Map(), maps: GameMap[] = [];
   const here = place({ ...j, id: `${book}/${slug(code)}`, die: Number(/^d(\d+)$/.exec(String(j.die))?.[1]) });
   for (const m of list(j.maps).slice(0, 50)) {
@@ -43,7 +46,10 @@ export function readRegion(j: any): Region {
       const lines = (t: 'river' | 'road' | 'pen', v: unknown) => { for (const pts of Array.isArray(v) ? v.slice(0, 500) : []) items.push({ id: uid(), t, pts }); };
       lines('river', m.rivers); lines('road', m.roads); lines('pen', [m.border]);
     } else if (m.dungeon) {
-      try { items.push(...dungeonItems(m.dungeon as DungeonSpec).items, ...marks(m.dungeon)); } catch { continue; }
+      // artgen's cells are its own: the map's squares are what the setting's scale says.
+      const size = ratio({ per: Number(m.dungeon.scale?.perCell), unit: String(m.dungeon.scale?.unit) }, { per: Number(m.scale?.per), unit: String(m.scale?.unit) });
+      if (!(size > 0)) continue;
+      try { items.push(...dungeonItems(m.dungeon as DungeonSpec, size).items, ...marks(m.dungeon).map((i) => resized(i, size))); } catch { continue; }
       base.fog.on = true;
     } else if (typeof m.picture === 'string' && m.picture.startsWith('<svg ')) base.image = { src: svgUrl(m.picture), x: 0, y: 0, w: m.cols, h: m.rows, opacity: 1, locked: true, ground: true };
     else continue;
@@ -52,21 +58,38 @@ export function readRegion(j: any): Region {
       items.push({ id, t: 'key', n: k.code, name: k.name, note: k.note, x: k.x, y: k.y, who: k.creatures });
       if (to.length) leads.set(id, to);
     }
-    maps.push(clean({ ...base, scale: m.scale, items, source: `${book}/${slug(m.id)}`, ...(here ? { region: here.id } : {}) }, base.id));
+    const made = clean({ ...base, scale: m.scale, items, source: `${book}/${slug(m.id)}`, ...(here ? { region: here.id } : {}) }, base.id);
+    made.fog.radius = sightOf(made.kind, made.scale); maps.push(made);
   }
   if (!maps.length) throw new Error('That region holds no map that can be drawn.');
-  return { book, title: String(j.title ?? '').slice(0, 200) || 'Untitled campaign', name: [code, j.name].filter(Boolean).join(' ').slice(0, 200), maps, leads, creatures: creatures(j.creatures), place: here };
+  return { book, title: String(j.title ?? '').slice(0, 200) || 'Untitled campaign', name: [code, j.name].filter(Boolean).join(' ').slice(0, 200), maps, leads, creatures: creatures(j.creatures), place: here, scales: scales(j.scales) };
 }
 
 const keysOf = (m: GameMap) => m.items.filter((i): i is Key => i.t === 'key');
 /** Where the way into a map is: its first key that leads off it, or else what the map itself shows. */
 export function wayIn(m: GameMap): Pt { const k = keysOf(m).find((x) => x.link) ?? keysOf(m)[0]; return k ? [k.x, k.y] : entranceOf(m); }
 
-/** Adds the maps a campaign does not have yet, takes the setting's creatures as they are now, and joins keys to the maps they lead to, both ways. Returns the region's first map and how many came in. */
-export function joinRegion(c: Campaign, r: Region): { first: string; added: number } {
+/** How far a setting has moved a whole map on its sheet since it came in, when every key it still has says the same. */
+function movedBy(old: GameMap, now: GameMap, f: number): Pt {
+  const by = keysOf(now).flatMap((k): Pt[] => { const was = keysOf(old).find((x) => x.n === k.n); return was ? [[k.x - was.x * f, k.y - was.y * f]] : []; }), [x, y] = by[0] ?? [0, 0];
+  return by.every((p) => Math.hypot(p[0] - x, p[1] - y) < 0.05) ? [Math.round(x * 100) / 100, Math.round(y * 100) / 100] : [0, 0];
+}
+
+/** Adds the maps a campaign does not have yet, takes the setting's creatures as they are now, and joins keys to the maps they lead to, both ways. A map already here is put on the squares the setting has now.
+ * Returns the region's first map, how many came in, and the maps whose squares changed or whose hexes could not. */
+export function joinRegion(c: Campaign, r: Region): { first: string; added: number; regridded: GameMap[]; stale: GameMap[] } {
   const fresh = r.maps.filter((m) => !c.maps.some((x) => x.source === m.source));
   // A map already here stays as it was left; its keys only learn who is met there now, and it which region it is in.
   for (const m of r.maps) { const old = c.maps.find((x) => x.source === m.source); if (old && m.region) old.region = m.region; }
+  const regridded: GameMap[] = [], stale: GameMap[] = [];
+  for (const m of r.maps) {
+    const old = c.maps.find((x) => x.source === m.source), f = old ? ratio(old.scale, m.scale) : 1;
+    if (!old || (old.kind === m.kind && Math.abs(f - 1) < 1e-6)) continue;
+    // Painted hexes have no other size to go to.
+    if (old.kind === 'hex' || m.kind === 'hex' || !(f > 0)) { stale.push(old); continue; }
+    regrid(old, m.scale, c.actors, movedBy(old, m, f)); regridded.push(old);
+  }
+  c.scales = { ...c.scales, ...r.scales };
   if (r.place) c.places = [...(c.places ?? []).filter((p) => p.id !== r.place!.id), r.place];
   for (const m of r.maps) for (const k of keysOf(m)) { const old = c.maps.find((x) => x.source === m.source)?.items.find((i): i is Key => i.t === 'key' && i.n === k.n); if (old && k.who) old.who = k.who; }
   c.maps.push(...fresh);
@@ -79,5 +102,5 @@ export function joinRegion(c: Campaign, r: Region): { first: string; added: numb
     const back = keysOf(there).find((y) => y.n === to);
     if (back) back.link ??= m.id;
   }
-  return { first: c.maps.find((m) => m.source === r.maps[0]!.source)!.id, added: fresh.length };
+  return { first: c.maps.find((m) => m.source === r.maps[0]!.source)!.id, added: fresh.length, regridded, stale };
 }

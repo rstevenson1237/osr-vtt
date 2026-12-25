@@ -1,7 +1,7 @@
 // Reads a backup file. Nothing in it is trusted: each part is rebuilt piece by piece, so a damaged file opens with
 // what can be saved of it and can never stop the app from starting.
 import { DOORS, doorKind, RULES, TERRAIN, type Table } from './content';
-import { newCampaign, newMap, uid, type Actor, type Campaign, type Creature, type Entry, type Field, type Fight, type GameMap, type Item, type Passing, type Place, type Pt, type Timer } from './model';
+import { newCampaign, newMap, uid, type Actor, type Campaign, type Creature, type Entry, type Field, type Fight, type GameMap, type Item, type Passing, type Place, type Pt, type Scale, type Scales, type Timer } from './model';
 
 const num = (v: unknown, or = 0, lo = -1e5, hi = 1e5) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or);
 const str = (v: unknown, or = '', most = 20_000) => (typeof v === 'string' ? v.slice(0, most) : typeof v === 'number' ? String(v) : or);
@@ -35,6 +35,9 @@ export function creatures(v: unknown): Creature[] {
   const all = list(v, 1000).map((c): Creature => ({ name: str(c.name, '', 200).trim(), ad: str(c.ad, '1d6', 20), ma: Math.floor(num(c.ma, 1, 1, 40)), special: str(c.special, '', 2000), numbers: str(c.numbers, '1', 20), note: str(c.note), ...(c.named ? { named: true } : {}) }));
   return all.filter((c, i) => c.name && all.findIndex((x) => x.name === c.name) === i);
 }
+const scale = (v: any, or: Scale): Scale => ({ per: num(v?.per, or.per, 0.01), unit: str(v?.unit, or.unit, 30) });
+/** What new maps start from, by kind. */
+export const scales = (v: any): Scales => Object.fromEntries((['square', 'hex'] as const).filter((k) => v?.[k] && typeof v[k] === 'object').map((k) => [k, scale(v[k], newMap(k, '').scale)]));
 const rows = (v: any): Record<string, string> => Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, str(v?.[n], '', 2000)]));
 /** A setting's region, or null when its rating or its die is not one there is. */
 export function place(p: any): Place | null {
@@ -51,7 +54,7 @@ export function map(m: any, id: string): GameMap {
   const im = m.image;
   return {
     ...base, id, ...(m.source ? { source: str(m.source, '', 200) } : {}), ...(m.region ? { region: str(m.region, '', 200) } : {}), hexes, items: list(m.items).map((i) => item(i, own(i.id))).filter((i): i is Item => !!i),
-    scale: { per: num(m.scale?.per, base.scale.per, 0.01), unit: str(m.scale?.unit, base.scale.unit, 30) },
+    scale: scale(m.scale, base.scale),
     fog: { on: !!m.fog?.on, radius: num(m.fog?.radius, base.fog.radius, 0, 30), seen },
     // A picture travels inside the file. A link to somewhere else is never followed.
     ...(im && typeof im === 'object' && /^data:image\//.test(String(im.src)) ? { image: { src: String(im.src), x: num(im.x), y: num(im.y), w: num(im.w, 30, 0.1), h: num(im.h, 30, 0.1), opacity: num(im.opacity, 0.6, 0, 1), locked: !!im.locked, ...(im.ground ? { ground: true } : {}), ...(im.lines ? { lines: true } : {}) } } : {}),
@@ -86,5 +89,5 @@ export function readBackup(text: string): Campaign {
   const actors = list(c.actors, 2000).map((a) => { const x = actor(a, own(a.id)); if (x.mapId && !has.has(x.mapId)) delete x.mapId; return x; });
   const timers = readTimers(c.timers, tables, own), log = list(c.log, 100_000).map((e) => entry(e, own(e.id))), fight = readFight(c.fight, actors);
   return { ...base, id: str(c.id, '', 60) || base.id, made: num(c.made, base.made, 0, 1e14), changed: num(c.changed, base.changed, 0, 1e14), ...(RULES.some((r) => r.id === c.rules) ? { rules: c.rules } : {}), ...(Number.isFinite(c.backedUp) ? { backedUp: c.backedUp } : {}),
-    maps, mapId: has.has(c.mapId) ? c.mapId : maps[0]!.id, tables, fields, actors, ...(list(c.creatures).length ? { creatures: creatures(c.creatures) } : {}), ...(list(c.places).length ? { places: list(c.places, 500).map(place).filter((p): p is Place => !!p) } : {}), ...(c.passing && typeof c.passing === 'object' ? { passing: passing(c.passing) } : {}), timers, log, clock: num(c.clock, 480, 0, 1e9), ...(fight ? { fight } : {}) };
+    maps, mapId: has.has(c.mapId) ? c.mapId : maps[0]!.id, tables, fields, actors, ...(list(c.creatures).length ? { creatures: creatures(c.creatures) } : {}), ...(list(c.places).length ? { places: list(c.places, 500).map(place).filter((p): p is Place => !!p) } : {}), ...(c.scales && typeof c.scales === 'object' ? { scales: scales(c.scales) } : {}), ...(c.passing && typeof c.passing === 'object' ? { passing: passing(c.passing) } : {}), timers, log, clock: num(c.clock, 480, 0, 1e9), ...(fight ? { fight } : {}) };
 }

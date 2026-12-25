@@ -6,14 +6,15 @@ import { generateMap, hexMap, isSeaTile, newMap as newTerrain } from 'artgen-map
 import { Random } from 'display-engine/core';
 import { SITES } from './content';
 import { band, dist, floorOf, groundOf, hexAt, hexCentre, hexesWithin, hexKey, hexOf, inFloor } from './geo';
+import { resized } from './scale';
 import { newMap, uid, type GameMap, type Item, type Pt } from './model';
 
 export interface DungeonAsk { seed: number; rooms: number; caves: number; loops: number; doors: number }
 const pairs = (n: number[]): Pt[] => Array.from({ length: n.length / 2 }, (_, i) => [n[2 * i]!, n[2 * i + 1]!]);
 const DOOR: Record<string, string> = { door: 'door', secret: 'secret', locked: 'locked', portcullis: 'portcullis', arch: 'arch', double: 'double' };
 
-/** Turns an artgen dungeon into rooms, passages, inner walls and doors to draw and walk. */
-export function dungeonItems(spec: DungeonSpec): { items: Item[]; at: DungeonLayout } {
+/** Turns an artgen dungeon into rooms, passages, inner walls and doors to draw and walk, each of its cells `size` squares across. */
+export function dungeonItems(spec: DungeonSpec, size = 1): { items: Item[]; at: DungeonLayout } {
   const at = layoutDungeon(spec), items: Item[] = [];
   for (const c of at.corridors) {
     const line = pairs(c.pts).filter((p, i, a) => !i || p[0] !== a[i - 1]![0] || p[1] !== a[i - 1]![1]);
@@ -26,7 +27,7 @@ export function dungeonItems(spec: DungeonSpec): { items: Item[]; at: DungeonLay
   // Two floors that touch are one floor here, so the wall between them is drawn as one.
   for (const p of at.partitions) items.push({ id: uid(), t: 'wall', pts: pairs(p) });
   for (const d of at.doors) items.push({ id: uid(), t: 'door', x: d.x, y: d.y, a: d.angle + 90, kind: DOOR[d.kind] ?? 'door', w: Math.min(d.width, 1) });
-  return { items, at };
+  return { items: size === 1 ? items : items.map((i) => resized(i, size)), at };
 }
 
 export function makeDungeon(ask: DungeonAsk, name = 'Level 1'): GameMap {

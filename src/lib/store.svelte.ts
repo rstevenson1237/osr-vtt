@@ -1,14 +1,15 @@
 // The app's state: the open campaign, undo, saving to this browser, and what the interface is showing.
-import { produce, type Draft } from 'immer';
+import { current, produce, type Draft } from 'immer';
 import { createStore, del, get, keys, getMany, setMany } from 'idb-keyval';
 import { LOOKS, TERRAIN, toolsFor, type Look, type Table, type ToolId } from './content';
 import {
-  clockText, COLOURS, isWide, newCampaign, newMap, uid, type Actor, type Campaign, type Entry, type GameMap, type Item, type Passing, type Place, type Pt, TURN, WATCH,
+  clockText, COLOURS, isWide, newCampaign, newMap, uid, type Actor, type Campaign, type Entry, type GameMap, type Item, type Passing, type Place, type Pt, type Scale, TURN, WATCH,
 } from './model';
 import { cellsBetween, hexAt, hexesWithin, hexKey, inRing, itemBox, seenFrom } from './geo';
 import { isSeen } from './draw';
 import { entranceOf } from './generate';
 import { joinRegion, wayIn, type Region } from './region';
+import { ratio, regrid } from './scale';
 import { bumped, diceText, readDice, startFields, usesActionDice } from './rules';
 import { dueIn, entering, harder, moved, passingIn, placeOf, rolled, stepOf as stepOn, unitOf, type Due } from './passing';
 import { march, nearestFloor, standing } from './walk';
@@ -22,8 +23,8 @@ const db = createStore('solo-vtt', 'campaigns');
 export interface Summary { id: string; name: string; changed: number; maps: number; backedUp?: number;
   /** The books its maps came from. */
   books?: string[] }
-type Step = Pick<Campaign, 'maps' | 'mapId' | 'actors' | 'tables' | 'clock' | 'timers' | 'fight' | 'fields' | 'name' | 'rules' | 'passing'>;
-const stepOf = (c: Campaign): Step => ({ maps: c.maps, mapId: c.mapId, actors: c.actors, tables: c.tables, clock: c.clock, timers: c.timers, fight: c.fight, fields: c.fields, name: c.name, rules: c.rules, passing: c.passing });
+type Step = Pick<Campaign, 'maps' | 'mapId' | 'actors' | 'tables' | 'clock' | 'timers' | 'fight' | 'fields' | 'name' | 'rules' | 'passing' | 'scales'>;
+const stepOf = (c: Campaign): Step => ({ maps: c.maps, mapId: c.mapId, actors: c.actors, tables: c.tables, clock: c.clock, timers: c.timers, fight: c.fight, fields: c.fields, name: c.name, rules: c.rules, passing: c.passing, scales: c.scales });
 
 /** A room this browser has been in. */
 export interface RoomSeen { id: string; name: string; referee: boolean; at: number }
@@ -447,14 +448,29 @@ class App {
   }
   /** Opens a region in this campaign, bringing in the maps it does not have yet. A party that stands somewhere stays there until asked. */
   openRegion(r: Region) {
-    let got = { first: '', added: 0 };
-    const joined = produce(this.doc, (d) => { got = joinRegion(d as Campaign, r); });
-    if (got.added) this.edit((d) => { d.maps = joined.maps as Draft<GameMap>[]; d.mapId = got.first; }, 'arrive');
-    this.#put({ ...this.doc, maps: joined.maps, creatures: joined.creatures, places: joined.places });
+    let got: ReturnType<typeof joinRegion> = { first: '', added: 0, regridded: [], stale: [] };
+    const joined = produce(this.doc, (d) => { const { first, added, regridded, stale } = joinRegion(d as Campaign, r); got = { first, added, regridded: regridded.map((m) => current(m as Draft<GameMap>) as GameMap), stale: stale.map((m) => current(m as Draft<GameMap>) as GameMap) }; });
+    if (got.added) this.edit((d) => { d.maps = joined.maps as Draft<GameMap>[]; d.actors = joined.actors as Draft<Actor>[]; d.mapId = got.first; }, 'arrive');
+    this.#put({ ...this.doc, maps: joined.maps, actors: joined.actors, creatures: joined.creatures, places: joined.places, scales: joined.scales });
     this.goTo(got.first); this.selected = []; this.tool = 'select'; this.show('keys'); this.fit();
     const party = this.doc.actors.filter((a) => a.side === 'party'), away = party.some((a) => a.mapId) && !party.some((a) => a.mapId && r.maps.some((m) => m.source === this.doc.maps.find((x) => x.id === a.mapId)?.source));
     if (!party.some((a) => a.mapId)) this.bring(); else this.endGroup();
-    this.say(`${r.name} ${got.added ? 'is in' : 'was already here, as you left it'}.${this.map.fog.on ? ' Its rooms show as the party explores.' : ''}`, away ? { label: 'Bring the party in', run: () => this.bring() } : undefined);
+    this.say(`${r.name} ${got.added ? 'is in' : 'was already here, as you left it'}.${this.map.fog.on ? ' Its rooms show as the party explores.' : ''}${got.regridded[0] ? ` Its squares are now ${got.regridded[0].scale.per} ${got.regridded[0].scale.unit}, as in the setting.` : ''}${got.stale[0] ? ` The setting now draws ${got.stale[0].name} at another scale: delete it here and open it again to match.` : ''}`, away ? { label: 'Bring the party in', run: () => this.bring() } : undefined);
+  }
+  /** What a square or hex of the open map measures. A map from a setting goes on squares of that size and keeps every distance;
+   * on any other the same squares are called that size, and new maps start from it. */
+  setScale(scale: Scale) {
+    const map = this.map, f = ratio(map.scale, scale);
+    if (map.source) {
+      if (map.kind === 'hex' || !(f > 0)) return;
+      const most = Math.max(map.image?.w ?? 0, map.image?.h ?? 0, ...map.items.flatMap((i) => itemBox(i).map(Math.abs))) * f;
+      if (most > 1000) { this.say('That would make the map more than 1,000 squares across.'); return; }
+      this.edit((d) => { regrid(d.maps.find((m) => m.id === d.mapId)! as GameMap, scale, d.actors as Actor[]); }); this.selected = []; this.fit();
+    } else this.edit((d) => {
+      const m = d.maps.find((x) => x.id === d.mapId)!; m.scale = scale;
+      if (m.kind === 'square' && f > 0) m.fog.radius = Math.min(30, Math.max(m.fog.radius ? 1 : 0, Math.round(m.fog.radius * f)));
+      if (!m.image) d.scales = { ...d.scales, [m.kind]: scale };
+    });
   }
   addMap(m: GameMap) { this.edit((d) => { d.maps.push(m as Draft<GameMap>); d.mapId = m.id; }); this.selected = []; this.tool = 'select'; this.fit(); }
 

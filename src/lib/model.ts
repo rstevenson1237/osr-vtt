@@ -20,10 +20,13 @@ export interface Line { id: string; t: 'road' | 'river'; pts: Pt[] }
 /** `o` is a thing's place among the others. Only rooms use it, where lists are put together from pieces that arrive in any order. */
 export type Item = (Shape | Wall | Door | Sym | Text | Pen | Key | Line) & { o?: number };
 
+export interface Scale { per: number; unit: string }
+/** What a new map of each kind starts from. */
+export type Scales = Partial<Record<MapKind, Scale>>;
 export interface Hex { t?: string; c?: string }
 export interface GameMap {
   id: string; name: string; kind: MapKind; o?: number;
-  scale: { per: number; unit: string };
+  scale: Scale;
   /** The book this map came from and its name there, as setting/id, so that opening it again finds this one. */
   source?: string;
   /** The setting's region it lies in, as setting/code. */
@@ -87,6 +90,8 @@ export interface Campaign {
   /** The creatures of the setting its regions came from. */
   creatures?: Creature[];
   places?: Place[];
+  /** Its setting's scales, or the last ones chosen here. */
+  scales?: Scales;
   passing?: Passing;
   /** Minutes since the campaign began. */
   clock: number; timers: Timer[];
