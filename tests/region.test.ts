@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { readBackup } from '../src/lib/backup';
+import { hexAt, hexKey } from '../src/lib/geo';
 import { newCampaign, type Key } from '../src/lib/model';
 import { isRegion, joinRegion, readRegion, wayIn } from '../src/lib/region';
 import { stepTo } from '../src/lib/walk';
@@ -29,6 +30,17 @@ describe('regions from a setting', () => {
     const m = readRegion(jungle()).maps[0]!;
     expect(m.fog.on).toBe(false); expect(m.scale).toEqual({ per: .25, unit: 'miles' });
     expect(m.image).toMatchObject({ x: 0, y: 0, w: 40, h: 20, ground: true, locked: true }); expect(atob(m.image!.src.split(',')[1]!)).toContain('<svg');
+  });
+  test('a region drawn in hexes is a hex map that can be painted, its places on their hexes', () => {
+    const wood = { ...jungle(), maps: [{ id: 'E', name: 'The Jungle', scale: { per: 1, unit: 'miles' }, hexes: { '3,2': 'jungle-heavy', '4,2': 'deep-water', '5,x': 'forest', '5,2': 'nonsense' },
+      rivers: [[[4.5, 6], [6, 7]], 'x'], roads: [[[4.5, 6], [5, 5]]], border: [[4, 5], [7, 5], [7, 8], [4, 5]], keys: [{ ...key('E.1', 4.5, ['HA.1']), y: 6.06 }] }] };
+    const r = readRegion(wood), m = r.maps[0]!;
+    expect([m.kind, m.image, m.fog.on, m.scale, m.source]).toEqual(['hex', undefined, false, { per: 1, unit: 'miles' }, 'the-isle/E']);
+    expect(m.hexes).toEqual({ '3,2': { t: 'jungle-heavy' }, '4,2': { t: 'deep-water' } });
+    expect(m.items.map((i) => i.t).sort()).toEqual(['key', 'pen', 'river', 'road']); expect(m.hexes[hexKey(hexAt(...wayIn(m)))]).toBeDefined();
+    const c = newCampaign('x', m); c.maps = []; joinRegion(c, r); joinRegion(c, readRegion(vault()));
+    expect(keyed(c.maps[0]!)[0]!.link).toBe(c.maps[1]!.id); c.mapId = c.maps[0]!.id; expect(readBackup(JSON.stringify(c)).maps).toEqual(JSON.parse(JSON.stringify(c.maps)));
+    expect(readRegion({ ...wood, maps: [{ ...wood.maps[0], hexes: {} }, vault().maps[0]] }).maps).toHaveLength(1);
   });
   test('keys lead to the region next door whichever comes in first, and a region comes in once', () => {
     for (const order of [[vault(), jungle()], [jungle(), vault()]]) {

@@ -16,7 +16,7 @@ This is a working prototype of the interface. Expect it to change, and keep back
 - Party, foes and initiative by side or one by one, with sheet fields you choose
 - Two sets of rules: D&D, or the Action Dice rules of setting_builder, with characters brought in from its Party page
 - Maps from Dungeondraft, Dungeon Alchemist and others (`.dd2vtt`, `.df2vtt`, `.uvtt`), with their walls and doors
-- A setting's regions, opened from its setting_builder site with every location keyed and its write-up in the notes; keys lead on to the regions next door
+- A setting's regions, opened from its setting_builder site with every location keyed and its write-up in the notes, one its setting draws in hexes as hexes to paint; keys lead on to the regions next door
 - The region's own time, under Action Dice: its Difficulty die, the Danger die, and its Events, Weather and Encounter tables, in days, watches or turns
 - The setting's Bestiary and Named Creatures, picked from a list or stood on the map from the key that speaks of them
 - Pictures on tokens

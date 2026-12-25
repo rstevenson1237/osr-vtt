@@ -34,9 +34,15 @@ export function readRegion(j: any): Region {
   const book = slug(j.setting) || 'setting', code = String(j.region ?? ''), leads: Region['leads'] = new Map(), maps: GameMap[] = [];
   const here = place({ ...j, id: `${book}/${slug(code)}`, die: Number(/^d(\d+)$/.exec(String(j.die))?.[1]) });
   for (const m of list(j.maps).slice(0, 50)) {
-    if (!(m.cols > 0 && m.rows > 0 && m.cols <= MOST && m.rows <= MOST)) continue;
-    const base = newMap('square', [m.id, m.name].filter(Boolean).join(' ')), items: Item[] = [];
-    if (m.dungeon) {
+    const inHexes = !!m.hexes && typeof m.hexes === 'object' && Object.keys(m.hexes).length > 0;
+    if (!inHexes && !(m.cols > 0 && m.rows > 0 && m.cols <= MOST && m.rows <= MOST)) continue;
+    const base = newMap(inHexes ? 'hex' : 'square', [m.id, m.name].filter(Boolean).join(' ')), items: Item[] = [];
+    if (inHexes) {
+      // A region drawn in hexes is a hex map like any other: its terrain, rivers and roads can be painted over, and its border is a pen line.
+      base.hexes = Object.fromEntries(Object.entries(m.hexes).map(([k, t]) => [k, { t: String(t) }]));
+      const lines = (t: 'river' | 'road' | 'pen', v: unknown) => { for (const pts of Array.isArray(v) ? v.slice(0, 500) : []) items.push({ id: uid(), t, pts }); };
+      lines('river', m.rivers); lines('road', m.roads); lines('pen', [m.border]);
+    } else if (m.dungeon) {
       try { items.push(...dungeonItems(m.dungeon as DungeonSpec).items, ...marks(m.dungeon)); } catch { continue; }
       base.fog.on = true;
     } else if (typeof m.picture === 'string' && m.picture.startsWith('<svg ')) base.image = { src: svgUrl(m.picture), x: 0, y: 0, w: m.cols, h: m.rows, opacity: 1, locked: true, ground: true };
