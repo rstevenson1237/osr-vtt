@@ -16,12 +16,12 @@ This is a working prototype of the interface. Expect it to change, and keep back
 - Party, foes and initiative by side or one by one, with sheet fields you choose
 - Two sets of rules: D&D, or the Action Dice rules of setting_builder, with characters brought in from its Party page
 - Maps from Dungeondraft, Dungeon Alchemist and others (`.dd2vtt`, `.df2vtt`, `.uvtt`), with their walls and doors
-- A setting's regions, opened from its setting_builder site with every location keyed and its write-up in the notes; keys lead on to the regions next door
+- A setting's regions, opened from its setting_builder site with every location keyed and its write-up in the notes, one its setting draws in hexes as hexes to paint; keys lead on to the regions next door
 - The region's own time, under Action Dice: its Difficulty die, the Danger die, and its Events, Weather and Encounter tables, in days, watches or turns
 - The setting's Bestiary and Named Creatures, picked from a list or stood on the map from the key that speaks of them
 - Pictures on tokens
 - 3D dice for everything the app rolls, thrown together when several people roll at once; random tables, a clock, torches and repeating checks, and a journal that collects all of it
-- Random dungeons and regions, hidden until explored
+- Random dungeons, and regions with their own coasts, hills and rivers, hidden until explored
 - PNG pictures of a map, PDFs to print at a true scale such as one inch to a square, and backup files
 
 ## Run it
@@ -74,7 +74,7 @@ npm run build:emulators && npm run e2e:room
 ## What comes from where
 
 - [display_engine](https://github.com/rstevenson1237/display_engine): the random numbers, the physics behind the 3D dice and the contrast checks on each look. It is a 3D engine with no surface for editing 2D line art, so the map itself is drawn by `src/lib/draw.ts`.
-- artgen-mapgen, from the same family: generated dungeons, and the art for symbols and sites.
+- artgen-mapgen, from the same family: generated dungeons and hex regions, and the art for symbols and sites. `content/terrain.kdl` holds every terrain it can choose, under the same ids.
 - [setting_builder](https://github.com/rstevenson1237/setting_builder): the model for the dice bar, tables and turn keeping.
 
 See [NOTICES.md](NOTICES.md) for licences.

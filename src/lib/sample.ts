@@ -34,7 +34,7 @@ export function sampleCampaign(): Campaign {
   map.fog = { on: true, radius: 6, seen: {} };
   for (const p of [[4.5, 12.5], [8.5, 12.5], [12.5, 12.5], [15.5, 10.5], [16.5, 12.5]] as Pt[]) for (const s of seenFrom(map, p, 6)) map.fog.seen[s] = 1;
 
-  const wilds = makeRegion(21, 6, 'Vale of Lamps');
+  const wilds = makeRegion(226, 6, 'Vale of Lamps');
   const at = Object.entries(wilds.hexes).find(([, h]) => h.c === 'dungeon')?.[0] ?? '0,0';
   const [q, r] = at.split(',').map(Number) as Pt, x = 1.5 * q, y = Math.sqrt(3) * (r + q / 2);
   wilds.items.push({ id: uid(), t: 'key', n: '1', x, y: y + .62, name: 'Vault mouth', note: 'A stair under a fallen oak, half a day from the village.', link: map.id });

@@ -38,6 +38,7 @@ family "Jungle" {
     terrain "jungle-mountains" label="Jungle Mountains" color="#8ba94c" ink="#2e2419" glyphs="peak peak palm"
 }
 family "Wet" {
+    terrain "deep-water" label="Deep Water" color="#4a93bf" ink="#143a52" glyphs="wave wave wave"
     terrain "water" label="Water" color="#64b1d8" ink="#1c4a66" glyphs="wave wave"
     terrain "marsh" label="Marsh" color="#98c3ad" ink="#1d3525" glyphs="reed wave"
     terrain "swamp" label="Swamp" color="#7ab8a1" ink="#183024" glyphs="reed tree wave"
@@ -57,6 +58,7 @@ family "High" {
     terrain "snowfields" label="Snowfields" color="#d9e3e8" ink="#1e3448" glyphs="dot dot dot"
 }
 family "Dry" {
+    terrain "beach" label="Beach" color="#ecdca6" ink="#5a4522" glyphs="dune dot"
     terrain "desert" label="Desert" color="#e0ce85" ink="#422d15" glyphs="dot dot"
     terrain "dunes" label="Sand Dunes" color="#d9c278" ink="#3d2914" glyphs="dune dune"
     terrain "desert-rocky" label="Rocky Desert" color="#c0955d" ink="#362216" glyphs="dune stone"

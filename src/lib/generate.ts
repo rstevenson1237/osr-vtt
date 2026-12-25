@@ -2,9 +2,10 @@
 import { generateDungeon, layoutDungeon, newDungeon } from 'artgen-mapgen/dungeon/index.js';
 import type { DungeonSpec } from 'artgen-mapgen/dungeon/spec.js';
 import type { DungeonLayout } from 'artgen-mapgen/dungeon/layout.js';
+import { generateMap, hexMap, isSeaTile, newMap as newTerrain } from 'artgen-mapgen/map/index.js';
 import { Random } from 'display-engine/core';
 import { SITES } from './content';
-import { band, floorOf, groundOf, hexesWithin, inFloor, hexCentre, hexKey } from './geo';
+import { band, dist, floorOf, groundOf, hexAt, hexCentre, hexesWithin, hexKey, hexOf, inFloor } from './geo';
 import { newMap, uid, type GameMap, type Item, type Pt } from './model';
 
 export interface DungeonAsk { seed: number; rooms: number; caves: number; loops: number; doors: number }
@@ -50,21 +51,36 @@ export function entranceOf(map: GameMap): Pt {
   return k ? [k.x, k.y] : [0.5, 0.5];
 }
 
-/** An island of terrain: height and damp from smooth noise pick each hex. */
+const ACROSS = Math.sqrt(3); // a hex across its flats here; artgen's is 1
+
+/** An island as artgen generates its ground: each hex the terrain closest to what lies under it, and the rivers. */
 export function makeRegion(seed: number, radius: number, name = 'The wilds'): GameMap {
   const rnd = new Random(seed), map = newMap('hex', name);
-  const field = () => { const waves = Array.from({ length: 5 }, () => [rnd.range(.15, .6), rnd.range(0, 6.3), rnd.range(0, 6.3)] as const);
-    return ([x, y]: Pt) => waves.reduce((s, [f, a, p]) => s + Math.sin((x * Math.cos(a) + y * Math.sin(a)) * f + p), 0) / 5; };
-  const height = field(), damp = field(), land: Pt[] = [];
+  // The sheet is a rectangle, just larger than the region, which is the hexagon round its middle hex.
+  const spec = newTerrain('region', 'regional', { seed, cols: Math.ceil((radius + 1) * ACROSS) + 1, rows: 2 * radius + 3 });
+  spec.gen = { ...spec.gen, land: 'island', sea: .6, relief: .35, feature: Math.min(10, Math.max(4, radius)), rivers: Math.max(1, Math.round(radius / 3)) };
+  const field = generateMap(spec), sheet = hexMap(spec, field), off = (h: { x: number; y: number }) => Math.hypot(h.x - spec.cols / 2, h.y - spec.rows / 2);
+  const mid = sheet.hexes.reduce((a, b) => (off(b) < off(a) ? b : a));
+  const tiles = new Map(sheet.hexes.map((h) => [hexKey([h.q - mid.q, h.r - mid.r]), h.tile])), land: Pt[] = [];
   for (const h of hexesWithin([0, 0], radius)) {
-    const p = hexCentre(h[0], h[1]), edge = Math.hypot(...p) / (radius * 1.6), up = height(p) + .35 - edge * edge * 1.1, wet = damp(p);
-    const t = up < -.25 ? 'water' : up < -.12 ? (wet > .1 ? 'marsh' : 'grassland') : up > .62 ? 'mountains' : up > .42 ? (wet > .1 ? 'forested-hills' : 'hills')
-      : wet > .32 ? 'forest-heavy' : wet > .08 ? 'forest' : wet < -.35 ? 'desert' : wet < -.1 ? 'plains' : 'grassland';
+    const t = tiles.get(hexKey(h))!;
     map.hexes[hexKey(h)] = { t };
-    if (t !== 'water') land.push(h);
+    if (!isSeaTile(t)) land.push(h);
+  }
+  const wet = (p: Pt) => { const t = map.hexes[hexKey(hexAt(...p))]?.t; return !t || isSeaTile(t); };
+  for (const { pts, mouth } of field.rivers) {
+    const line = pairs(pts).map(([x, y]): Pt => [(x - mid.x) * ACROSS, (y - mid.y) * ACROSS]), end = line[line.length - 1]!;
+    // The coast follows the hexes, so a river that ran into the sea may stop short of it: carry it on, two hexes at most.
+    const sea = mouth && !wet(end) ? Object.keys(map.hexes).map((k) => hexCentre(...hexOf(k))).filter(wet).sort((a, b) => dist(a, end) - dist(b, end))[0] : undefined;
+    if (sea && dist(sea, end) < 2.01 * ACROSS) for (let i = 1; i <= 20; i++) line.push([end[0] + ((sea[0] - end[0]) * i) / 20, end[1] + ((sea[1] - end[1]) * i) / 20]);
+    // Drawn from its first point on the region's land to its first in water or off the region.
+    const from = line.findIndex((p) => !wet(p)), stop = line.findIndex((p, i) => i > from && wet(p));
+    if (from < 0) continue;
+    const run = line.slice(from, stop < 0 ? undefined : stop + 1), kept = run.filter((_, i) => i % 4 === 0 || i === run.length - 1);
+    if (kept.length > 3) map.items.push({ id: uid(), t: 'river', pts: kept });
   }
   for (const c of ['town', 'village', 'village', 'ruin', 'dungeon', 'tower-keep', 'cave', 'shrine']) {
-    const h = rnd.pick(land);
+    const h = land.length ? rnd.pick(land) : undefined;
     if (h && SITES.some((s) => s.id === c) && !map.hexes[hexKey(h)]!.c) map.hexes[hexKey(h)]!.c = c;
   }
   return map;

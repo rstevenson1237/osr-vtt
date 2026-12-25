@@ -2,7 +2,8 @@ import { describe, expect, test } from 'vitest';
 import { contrast } from 'display-engine/ui';
 import { DOORS, LOOKS, OFTEN, SITES, STARTER_TABLES, SYMBOLS, TERRAIN, TOOLS, toolsFor } from '../src/lib/content';
 import { entranceOf, makeDungeon, makeRegion } from '../src/lib/generate';
-import { floorOf, inFloor } from '../src/lib/geo';
+import { HEX_TILE_KINDS } from 'artgen-mapgen/map/index.js';
+import { floorOf, hexAt, hexKey, inFloor } from '../src/lib/geo';
 import { batchNames, clockText, newCampaign, newMap, nextKey } from '../src/lib/model';
 import { readBackup } from '../src/lib/backup';
 import { sampleCampaign } from '../src/lib/sample';
@@ -30,7 +31,22 @@ describe('maps made for you', () => {
   test('you start on the floor, whatever the settings', () => {
     for (let seed = 1; seed <= 25; seed++) { const m = makeDungeon({ seed, rooms: 3 + (seed % 20), caves: (seed % 5) / 4, loops: (seed % 3) / 2, doors: (seed % 4) / 3 }); expect(inFloor(floorOf(m.items), ...entranceOf(m)), `seed ${seed}`).toBe(true); }
   });
-  test('regions use known terrain', () => { const m = makeRegion(4, 6); expect(Object.keys(m.hexes)).toHaveLength(127); for (const h of Object.values(m.hexes)) expect(TERRAIN.has(h.t!), h.t).toBe(true); });
+  test('the same seed gives the same region', () => expect(bare(makeRegion(7, 6))).toBe(bare(makeRegion(7, 6))));
+  test('regions are whole, use known terrain, and keep sites and rivers on their land', () => {
+    const seen = new Set<string>();
+    for (const [radius, count] of [[3, 37], [6, 127], [7, 169], [12, 469]] as const) for (let seed = 1; seed <= 6; seed++) {
+      const m = makeRegion(seed, radius), at = `seed ${seed}, ${radius} hexes`, water = (t?: string) => !t || ['water', 'deep-water', 'reefs'].includes(t);
+      expect(Object.keys(m.hexes), at).toHaveLength(count);
+      for (const h of Object.values(m.hexes)) { seen.add(h.t!); expect(TERRAIN.has(h.t!), `${h.t}, ${at}`).toBe(true); if (h.c) expect(water(h.t), `${h.c}, ${at}`).toBe(false); }
+      for (const i of m.items) if (i.t === 'river') for (const p of i.pts.slice(0, -1)) expect(water(m.hexes[hexKey(hexAt(...p))]?.t), `river, ${at}`).toBe(false);
+    }
+    for (const t of ['deep-water', 'mountains', 'forest-heavy']) expect(seen).toContain(t);
+  });
+  test('every terrain artgen can choose is one here', () => { for (const id of HEX_TILE_KINDS) expect(TERRAIN.has(id), id).toBe(true); });
+  test('a backup keeps deep water and beaches', () => {
+    const c = newCampaign('x', { ...newMap('hex', 'y'), hexes: { '0,0': { t: 'deep-water' }, '1,0': { t: 'beach' } } });
+    expect(readBackup(JSON.stringify(c)).maps[0]!.hexes).toEqual({ '0,0': { t: 'deep-water' }, '1,0': { t: 'beach' } });
+  });
 });
 
 describe('damaged and hostile backups', () => {
