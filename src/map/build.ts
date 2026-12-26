@@ -6,7 +6,7 @@
 //   gate CODE "Name" wall="Name" at="x,y" width=2 door=double|portcullis|arch|... towers=2      it stands on the wall, where `at` is nearest; towers= how wide each of two is
 //   building CODE "Name" kind=inn at="x,y" size="5x3" turn=0 door=south shape=rect|round|octagon      at= its north-west corner, before it is turned about its middle
 //   building CODE "Name" kind=inn on="Street" at="x,y" size="5x3" set=0.3                  its front, 5 long, along the street nearest `at`, on that side of it
-//   wing CODE at= size= kind= turn=      cellar CODE "Name" at= size=      door CODE at="x,y"      another part, a room below, another door
+//   wing CODE at= size= kind= turn=      cellar CODE "Name" at= size= high=      door CODE at="x,y"      another part, a room below, another door; high= is a cellar's floor in feet, ten under the ground where nothing is said
 //   open CODE "Name" kind=yard at= size= | points=  round="yes" turn=                       a place with no roof
 //   homes on="Street" count=8 side=both|north|... from=0 to=1 size="2x2.5" kind=home       as many as fit, clear of all that is there: lay them last
 //   exit "to where" at="x,y" turn=90 of=CODE                                               where a way leaves the map; turn= the way it goes, 0 north
@@ -37,7 +37,7 @@ export class Town extends Country {
   #street(name: string) { const r = those(this.map.items, 'road').find((x) => x.name === name); if (!r) throw new Error(`there is no street "${name}" yet`); return r; }
   #houses(code: string) { return those(this.map.items, 'house').filter((h) => h.of === code); }
   #free(code: string) { if (code && those(this.map.items, 'key').some((k) => k.n === code)) throw new Error('it is on the map already: move it, or remove it first'); }
-  #name(code: string, name: string, [x, y]: Pt) { if (code) this._add({ t: 'key', n: code, name, note: '', x, y }); }
+  #name(code: string, name: string, [x, y]: Pt, high?: unknown) { if (code) this._add({ t: 'key', n: code, name, note: '', x, y, ...(high === undefined ? {} : { high: Number(high) }) }); }
   /** Where people go in: a place's door, or its middle. */
   #way(code: string): Pt { const door = this.#houses(code).flatMap((h) => h.doors ?? [])[0]; if (door) return door; const k = this._key(code); return [k.x, k.y]; }
   #course = (v: unknown): Pt[] => String(v ?? '').trim().split(/\s+/).filter(Boolean).map((t) => (isPt(t) ? pt(t, 'via') : this.#way(t)));
@@ -61,7 +61,7 @@ export class Town extends Country {
       }
       case 'building': { this.#free(first); const { ring, door } = this.#plot(l); this._add({ t: 'house', kind: oneOf(String(p.kind ?? 'home'), BUILDINGS, 'building'), pts: ring, ...(door ? { doors: [door] } : {}), ...(first ? { of: first } : {}) }); this.#name(first, second, centre(ring)); return; }
       case 'wing': { const main = this.#houses(first)[0]; if (!main) throw new Error(`there is no building ${first} yet`); this._add({ t: 'house', kind: p.kind ? oneOf(String(p.kind), BUILDINGS, 'building') : main.kind, pts: this.#plot({ ...l, props: { ...p, door: p.door ?? 'none' } }).ring, of: first }); return; }
-      case 'cellar': { this.#free(first); const { ring } = this.#plot({ ...l, props: { ...p, door: 'none' } }); this._add({ t: 'house', kind: 'cellar', pts: ring, of: first }); this.#name(first, second, centre(ring)); return; }
+      case 'cellar': { this.#free(first); const { ring } = this.#plot({ ...l, props: { ...p, door: 'none' } }); this._add({ t: 'house', kind: 'cellar', pts: ring, of: first }); this.#name(first, second, centre(ring), p.high); return; }
       case 'door': { const at = pt(p.at, 'at'), h = this.#houses(first).sort((a, b) => lineDistance(a.pts, ...at, true) - lineDistance(b.pts, ...at, true))[0]; if (!h) throw new Error(`there is no building ${first} yet`); const q = ringSegs(h.pts).map((s) => nearestOnSeg(s, ...at)).reduce((a, b) => (b.d < a.d ? b : a)).p; this.map.items = this.map.items.map((i) => (i.id === h.id ? { ...h, doors: [...(h.doors ?? []), q] } : i)); return; }
       case 'open': {
         this.#free(first); const kind = String(p.kind ?? 'yard'), rings = this._shape(TOWN_GROUNDS.get(kind)?.built ? built(p) : { rough: .8, ...p }, l); super._do({ name: 'ground', args: [kind], props: { points: rings[0]!.map((q) => q.join(',')).join(' '), sharp: 'yes', rough: 0 }, children: [] });

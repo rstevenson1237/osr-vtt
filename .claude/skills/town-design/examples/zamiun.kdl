@@ -1,0 +1,49 @@
+map B.a name="Zamiun" square="10 feet" land="74x73" town="yes" ground="solid" step=10
+
+// One cavern round a black lake: the living end north and east, the abandoned end south-west
+ground cavern "the cavern" points="13,26 17,22 25,19 31,13.6 48,13.4 60,14 67,21 70,33 69,46 66,57 57,64 44,67 32,64 25,59 20.5,53 19,51.5 11,51.5 5,50 4,44 9,40 14,37" rough=1.1
+ground cavern points="-3,41 4,37.6 12,28.2 18,27 18.5,35 13,36 6,40.4 -3,44.4" rough=0.4
+rise points="58,40 72,40 72,60 58,60" high=22 wide=9 steep=0.1
+rise at="66,18" high=16 wide=9 steep=0.2
+open B.7 "The Lake Shore" kind=deep-water points="25,42.5 29,41 36,40.6 43,41 47,43.5 48.4,49 46.5,54.5 41,57.6 33,57.4 27.5,54 25.4,48" rough=0.5
+
+wall "the old gate wall" kind=stone via="12.6,35.4 13.6,31 15.6,25.6"
+street "The Long Tunnel" via="-1,42.6 6,38.4 13.8,31" width=1.4 made=track
+open B.8 "The Quay Walk" kind=quay along="15.6,32.4 17.3,34 19.1,35.4 21.7,37.6 24.5,39.1 28,39.8 32,39.9 36,39.6 40,39.4 43.1,39.8 45.9,40.8 48.1,42.2 50,43.6" wide=2.4
+street "The Quay" via="13.8,31 19.1,35.4 24.5,39.2 32,40 40,39.4 45.9,40.8 50,43.8 53,45" width=1.2 made=stone
+street "Drum Street" via="35,39.7 36,34 36,26 38,19 39.5,13.8" width=1.8 made=stone
+street "Cap Row" via="36,27 44,26.6 50,27.2 57.5,30 57.6,38 55.4,45" width=1.6 made=stone
+street "Granary Lane" via="17,33.6 19.5,38 20.6,43 19,43.8 12,43 7,43.4" width=1.2 made=track
+gate B.1 "The Mask Gate" wall="the old gate wall" at="13.8,31" width=1.6 towers=1.3 square="yes" door=arch
+
+building B.2 "The Quarters" kind=cut-rooms at="34,9.75" size="11x4" door=south
+put stairs-up at="39.5,12.6" of="B.2"
+building B.4 "The Revel House" kind=hall at="38,30.4" size="10x5" door=west
+building B.3 "The Fungus Market" kind=shop at="46.6,19.2" size="8x6" door=south
+door B.3 at="54.6,22"
+open B.6 "The Fungus Gardens" kind=fungus points="52.8,42.4 60.2,41.8 60.9,47 60.4,53.4 54,53.8 52.7,48"
+building B.5 "The Old Granary" kind=store at="10.5,45.4" size="7x5" door=north
+building B.9 "The Mask-Seller's Loft" kind=workshop at="6.4,46" size="2.5x2" door=north
+cellar B.10 "The Black Stair" at="22.6,68" size="1.5x1.5" high=50
+wing B.10 kind=cellar points="15.2,49.6 15.8,49.6 16.2,55.4 19.4,60 22.2,63.4 23.6,68.2 23,68.2 21.6,63.8 18.8,60.4 15.6,55.6"
+put stairs-down at="23.4,68.8" of="B.10"
+
+homes on="Drum Street" count=4 side=west from=0.25 to=0.95 size="2.2x1.8"
+homes on="Cap Row" count=6 side=both from=0.5 to=0.95 size="2.2x1.8"
+homes on="Drum Street" count=2 side=east from=0.55 to=0.95 size="2.2x1.8"
+building "" "" kind=ruin at="30,59.4" size="2.6x2" turn=12
+building "" "" kind=ruin at="45.6,60.4" size="2.2x2.4" turn=-18
+put rubble at="35,60.6" size=1.4
+put rubble at="50.6,58.6" size=1.4 turn=60
+homes on="Granary Lane" count=4 from=0.05 to=0.6 size="2.4x2" kind=ruin
+put boat at="27.6,43" size=1.6 turn=20
+put boat at="29.2,42.6" size=1.6 turn=5
+put boat at="38,46" size=1.6 turn=70
+put boat at="43.6,55" size=1.6 turn=200
+
+exit "G.14 The Tombs" at="0.8,41.8" turn=240 of="B.1"
+exit "H.1 The Sixth Level" at="21.4,69.4" turn=250 of="B.10" 
+
+answer "the quay runs some 120 yards from the gate round the lake's north shore to the gardens, with its four stops along it" "It runs some 380 feet along the north shore, from the gate to the first bed of the gardens."
+answer "the granary stands west of the city, its loft in the next building west, its hidden way in the south wall" "Both stand in the cavern's south-west corner past a lane of ruins, and the passage leaves the granary's south wall into the rock."
+answer "a party can cross the city by water or by street" "Reed boats lie at the quay's west end and off the gardens, and the streets go round the north of the lake."

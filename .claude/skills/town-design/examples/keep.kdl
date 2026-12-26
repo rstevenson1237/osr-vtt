@@ -1,0 +1,63 @@
+map A.a name="Roadsend Keep" square="10 feet" land="84x58" town="yes" ground="grassland" step=10
+
+// A bare hill above the plain, with the wood no nearer than its north foot
+rise points="13,8 61,8 64,14 64,43 60,49 14,49 10,43 10,14" high=64 wide=8 steep=0.55
+ground forest points="26,-4 88,-4 88,14 80,9 72,4.5 60,3 44,2 34,1" rough=1
+ground forest points="79,24 88,22 88,40 80,38 78,31" rough=0.9
+ground scrub at="0,46" size="9x8" rough=1
+ground scrub points="70,46 80,44 84,52 76,58 66,56" rough=1
+
+wall "the curtain wall" kind=stone close="yes" via="14,11 62,11 62,46 14,46"
+wall "the inner wall" kind=inner via="46,11 46,46"
+ground plains within="the curtain wall"
+
+street "The Realm's Road" via="-1,31 5,29.5 14,28.6 30,28.6 46,28.6" width=2
+street "The Ward" via="46,28.6 50,28.6 53.6,28.6" width=1.6
+street "Wheel Lane" via="21,28.6 20.5,34 22,39.5 29,41.5 37,40 39.5,34 39.5,28.6" width=1.3 made=track
+street "Postern Way" via="36,28.6 36.2,20 35.6,14 35.6,11 35,6 33,-1" width=1.1 made=track
+street "Chapel Walk" via="50,28.6 50.4,22 50.2,18.6" width=1 made=track
+street "Muster Walk" via="50,28.6 50.4,34 50.6,38.2" width=1 made=track
+
+gate A.1 "The Main Gate" wall="the curtain wall" at="14,28.6" width=1.4 towers=3.2 door=double
+gate A.2 "The Postern" wall="the curtain wall" at="35.6,11" width=0.8 door=door
+gate "" "" wall="the inner wall" at="46,28.6" width=1.4 towers=1.4 square="yes" door=portcullis
+building "" "" kind=tower at="60.4,9.4" size="3x3" shape=round door=none
+building "" "" kind=tower at="60.4,44.6" size="3x3" shape=round door=none
+building "" "" kind=tower at="12.6,9.4" size="3x3" shape=round door=none
+building "" "" kind=tower at="12.6,44.6" size="3x3" shape=round door=none
+
+// All a party's errands lie round the market, in sight of the gate and of the inner gate's guard
+open A.8 "The Market Yard" kind=yard at="25,19.2" size="8x8"
+put pool at="29,23.2" of="A.8"
+put cart at="26.6,21" size=1.5 turn=20
+put cart at="26.8,25.4" size=1.5 turn=100
+put cart at="31.4,25.6" size=1.5 turn=-15
+building "" "" kind=hall at="26.4,15.4" size="5x2.8" door=south
+building A.3 "The Traveller's Inn" kind=inn on="The Realm's Road" at="21,25" size="4x2" set=0.4
+wing A.3 kind=stable at="19.4,21.4" size="3.4x1.7"
+building A.5 "The General Store" kind=shop at="33.4,20.6" size="1.2x3" door=west
+building A.6 "The Armourer's Forge" kind=forge on="The Realm's Road" at="31,31" size="2.5x2" set=0.4
+building A.7 "The Moneychanger" kind=shop on="The Realm's Road" at="42.8,26" size="1.5x1.2" set=0.4
+// Out of the gate's sight, behind the forge
+building A.4 "The Broken Wheel" kind=inn on="Wheel Lane" at="26,43" size="3x2" set=0.4
+cellar A.12 "The Cellar Under the Wheel" at="24.4,42.3" size="3x1.5" turn=8
+// The ward: law, command and arms, and nothing a stranger has business with
+building A.9 "The Chapel of Law" kind=temple at="48.2,16.4" size="4x2" door=south
+wing A.9 at="52.2,16.8" size="1.2x1.2"
+building A.10 "The Commander's Hall" kind=hall at="54,26.1" size="2.5x5" door=west
+cellar A.13 "The Sally Tunnel" at="55.4,28.4" size="15x0.4"
+building A.11 "The Barracks" kind=barracks at="48,38.4" size="6x2.5" door=north
+ground garden at="55.6,19" size="4x3"
+ground yard at="54,34" size="6.5x3.6"
+
+homes on="Wheel Lane" count=11 from=0.05 to=0.97 size="2.2x1.8"
+homes on="Postern Way" count=3 side=east from=0.1 to=0.6 size="2.2x1.8"
+homes on="The Realm's Road" count=2 from=0.4 to=0.95 size="2.2x1.8"
+exit "B.1 The Realm's Road" at="1.4,30.6" turn=270 of="A.1"
+exit "C.1 The Dark Wood" at="33.3,1.4" turn=350 of="A.2"
+
+answer "an inner wall with one gate at its middle cuts off the eastern third" "The inner wall runs north to south 160 feet from the east wall, its one gate halfway along on the line of the main gate."
+answer "the curtain wall is about 160 yards by 120, on a bare hill" "It measures 480 feet by 350 on a flat hilltop sixty feet up, with grass alone on the slopes."
+answer "the carters' guildhall stands on the north side of the market yard" "The large hall north of the market opens south onto it."
+answer "the barracks have the only way up to the wall walk" "The barracks stand near the south wall; no other place in the keep is beside a wall but the towers."
+answer "the tunnel comes out in the hillside beyond the east wall" "It ends eighty feet outside the wall, where the slope begins, facing the wood."

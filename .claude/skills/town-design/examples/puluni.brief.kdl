@@ -1,0 +1,25 @@
+map "A.a" kind=town name="Puluni" square="10 feet" {
+  why "The party lands here from its ship, with days to spend before it sails. The beach shows every arrival to the drum, the market and the chiefs. Most errands are done on one street between the beach and the land gate, and the thing the war is about lies under its best guarded house."
+  wall "palisade, 10 feet"
+  place "A.10" "The Chiefs' House, Authority. Raised carved hall on posts, guard at stair (stair, council hall, hearth, sleeping lofts, store)" size="50x40" kind="hall" side="inside"
+  place "A.2" "The Lagoon Beach, Gate. Curved sand beach with canoes and a drum (open sand, canoe racks, drum platform, landing stage)" size="40x80" kind="beach" side="outside"
+  place "A.4" "The Guest House, Inn. Long thatched house on posts, fire always lit (one long hall, sleeping platforms, hearth, kitchen lean-to)" size="40x30" kind="inn" side="inside"
+  place "A.5" "The Beach Market, Market. Open sand lined with mats and drying racks (open square, mat stalls, central weighing-stone)" size="70x50" side="inside"
+  place "A.9" "The Ancestor House, Temple. Smoke-dark hut of carved ancestor posts (one room, carved posts, fire pit, skull shelf)" size="30x20" kind="temple" side="inside"
+  place "A.11" "The Watch House, Authority. Stockaded guard house with a signal drum (stockade yard, guard room, cells, drum tower)" size="40x30" side="inside"
+  place "A.12" "The Egg-Stone Niche, Secret. Warm grey egg-stone in a stone niche (cell under the hearth, niche, sleeping mat)" size="15x15" side="below"
+  way "A.10" "A.12" by="down"
+  way "A.2" "A.5" by="street" most=250
+  way "A.5" "A.4" by="street" most=150
+  way "A.4" "A.9" by="street"
+  way "A.9" "A.10" by="street"
+  way "A.10" "A.11" by="street"
+  must water="west"
+  must gates=3
+  must homes=25
+  must seen="A.10,A.2"
+  must seen="A.11,A.10"
+  must "a stranger from the sea passes the guest house or the market before anything else"
+  must "the chiefs' house stands on raised ground at the landward end"
+  must "raiders have a quiet way in"
+}

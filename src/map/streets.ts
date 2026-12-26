@@ -15,6 +15,8 @@ const UNIT: Record<string, number> = { feet: 1, yards: 3 };
 export interface Stand { code: string; name: string; at: Pt; houses: House[]; ground?: Ground; gate?: Door; below: boolean; outline: Pt[][] }
 /** Whether a room below lies under any part of a building. */
 const covers = (up: Stand, s: Stand) => up.outline.some((r) => s.outline.some((q) => q.some((p) => inRing(r, ...p)) || r.some((p) => inRing(q, ...p))));
+/** A height to the nearest ten feet, the lower where it lies between two: the ground within the highest line is said to be at that line. */
+const tens = (v: number) => Math.ceil(v / 10 - .5) * 10;
 export const feetOf = (map: GameMap) => map.scale.per * (UNIT[map.scale.unit] ?? 1);
 export function standsOf(map: GameMap): Stand[] {
   return those(map.items, 'key').map((k): Stand => {
@@ -64,7 +66,7 @@ export function readTown(map: GameMap): Reading {
   const ringed = walls.filter((w) => w.pts.length > 3 && dist(w.pts[0]!, w.pts[w.pts.length - 1]!) < 6), within = (p: Pt) => ringed.filter((w) => inRing(w.pts, ...p)), wallName = (w: Wall) => (w.name ? w.name : `the ${low(RAMPARTS.get(w.kind ?? 'stone')!.label)}`), open = new Map(stands.map((s) => [s, fronts(roads, s)]));
 
   const places = stands.map((s): Place => {
-    const says: string[] = [], box = boxOf(s.outline.flat()), up = Math.max(0, heightAt(relief, ...s.at)), main = s.houses[0];
+    const says: string[] = [], box = boxOf(s.outline.flat()), ground = Math.max(0, heightAt(relief, ...s.at)), up = s.below ? those(items, 'key').find((k) => k.n === s.code)!.high ?? tens(ground) - 10 : ground, main = s.houses[0];
     if (s.gate) {
       const wall = walls.find((w) => ringSegs(w.pts, false).some((g) => nearestOnSeg(g, ...s.at).d < .2)), b = wall ? boxOf(wall.pts) : box, side = wind(s.at[0] - (b[0] + b[2]) / 2, s.at[1] - (b[1] + b[3]) / 2);
       says.push(`${s.gate.kind === 'arch' ? 'Open gateway' : s.gate.kind === 'portcullis' ? 'Gate with a portcullis' : s.gate.kind === 'secret' ? 'Hidden gate' : 'Gate'} ${exact(s.gate.w)} ${unit} wide${wall ? ` on the ${side} side of ${wallName(wall)}` : ''}${s.houses.length ? `, with ${s.houses.length === 2 ? 'a tower on each side' : and(s.houses.map((h) => a(BUILDINGS.get(h.kind)!.label)))}` : ''}.${open.get(s)!.length ? ` ${cap(and(open.get(s)!.map((f) => named(f.road))))} ${open.get(s)!.length > 1 ? 'run' : 'runs'} through it.` : ''}`);
@@ -78,13 +80,13 @@ export function readTown(map: GameMap): Reading {
     else says.push(`${cap(and(syms.filter((q) => q.of === s.code).map((q) => MARKS.get(q.kind)?.label ?? q.kind)) || 'A spot')} on ${low(groundLabel(groundAt(map, ...s.at, laid)))}.`);
     const mine = syms.filter((q) => (s.ground || main) && q.kind !== 'way-out' && (q.of === s.code || s.outline.some((r) => inRing(r, q.x, q.y)))); for (const q of mine) says.push(`${cap(low(MARKS.get(q.kind)?.label ?? q.kind))} ${dist([q.x, q.y], s.at) < 1 ? 'in the middle' : `toward the ${way(s.at, [q.x, q.y])}`}${q.to ? `, to ${q.to}` : ''}.`);
     if (!s.gate && ringed.length) { const w = within(s.at); says.push(w.length ? `Inside ${and(w.map(wallName))}.` : 'Outside the walls.'); }
-    if (up > 5 && !s.below) says.push(`Its ground stands ${Math.round(up / 5) * 5} feet up.`);
+    if (s.below && up !== tens(ground) - 10) says.push(`Its floor stands ${up} feet up.`); else if (up > 5 && !s.below) says.push(`Its ground stands ${tens(up)} feet up.`);
     if (!s.below) {
       const near = stands.filter((q) => q !== s && !q.below).map((q) => ({ q, ...gap(s.outline, q.outline) })).filter((x) => x.d * per < 150).sort((x, y) => x.d - y.d).slice(0, 4), close = homes.filter((h) => gap(s.outline, [h.pts]).d * per < 60).length;
       const wet = nearWet(s); const told = [...near.map((x) => `${title(x.q)} ${x.d < .5 ? 'right beside it' : say(x.d)} ${x.d < .5 ? 'to the ' : ''}${way(s.at, x.q.at)}`), ...(close ? [`${close === 1 ? 'one home' : `${close} homes`} within 60 feet`] : []), ...(wet ? [wet] : [])]; if (told.length) says.push(`Near it: ${told.join('; ')}.`);
       const seen = stands.filter((q) => sees(q, s)); if (seen.length) says.push(`In plain sight of ${and(seen.map((q) => q.code))}.`); else says.push('No other place overlooks it.');
     }
-    return { code: s.code, name: s.name, at: s.at, box, outline: s.outline, says, ...(up > 5 ? { high: Math.round(up / 10) * 10 } : {}) };
+    return { code: s.code, name: s.name, at: s.at, box, outline: s.outline, says, ...(s.below ? { high: up } : up > 5 ? { high: tens(up) } : {}) };
   });
 
   // ---- from door to door ----
