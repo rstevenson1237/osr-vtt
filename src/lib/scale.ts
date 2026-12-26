@@ -24,6 +24,8 @@ export function resized<T extends Item>(i: T, f: number, by: Pt = [0, 0]): T {
   if ('x' in i) [out.x, out.y] = at([i.x, i.y]);
   if (i.t === 'shape' && i.line) out.line = i.line.map(at);
   if (i.t === 'shape' && i.w !== undefined) out.w = i.w * f;
+  if (i.t === 'house' && i.doors) out.doors = i.doors.map(at);
+  if (i.t === 'road' && i.kind) out.w = (i.w ?? 1) * f;
   // A door may stand where two squares meet. It stays wide enough to be stepped through from either.
   if (i.t === 'door') out.w = Math.max(i.w * f, Math.min(i.w, 1));
   if (i.t === 'symbol') out.s = i.s * f;

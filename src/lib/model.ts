@@ -9,7 +9,13 @@ export interface Shape { id: string; t: 'shape'; form: 'rect' | 'round' | 'poly'
   rough?: boolean;
   /** Its squares, turned by so many degrees about its first corner. */
   turn?: number }
-export interface Wall { id: string; t: 'wall'; pts: Pt[] }
+export interface Wall { id: string; t: 'wall'; pts: Pt[];
+  /** Of a town: which of content/town.kdl it is. */
+  kind?: string; name?: string }
+/** Part of a building seen from above, or all of it. */
+export interface House { id: string; t: 'house'; kind: string; pts: Pt[]; name?: string;
+  /** Its doors, on its outline. */
+  doors?: Pt[] }
 export interface Door { id: string; t: 'door'; x: number; y: number; a: number; kind: string; open?: boolean; w: number }
 export interface Sym { id: string; t: 'symbol'; kind: string; x: number; y: number; a: number; s: number;
   /** Where a stair, a shaft or a way out leads, off this map. */
@@ -27,8 +33,10 @@ export interface Met { name: string; count: string }
 /** A creature from a setting's Bestiary, or one of its Named Creatures. */
 export interface Creature { name: string; ad: string; ma: number; special: string; numbers: string; note: string; named?: boolean }
 export interface Line { id: string; t: 'road' | 'river'; pts: Pt[]; name?: string;
-  /** Against the usual width. A track is a narrow road. */
-  w?: number }
+  /** Against the usual width. A track is a narrow road. In a town, how many squares wide. */
+  w?: number;
+  /** Of a town: which paving of content/town.kdl. */
+  kind?: string }
 /** A stretch of country of one kind, from content/terrain.kdl. What is laid later lies on top. */
 export interface Ground { id: string; t: 'ground'; kind: string; pts: Pt[]; name?: string }
 /** A line of equal height, in feet above the sea. The ground inside it is higher, or with `down`, lower. */
@@ -36,7 +44,7 @@ export interface Contour { id: string; t: 'contour'; high: number; down?: boolea
 /** The edge of a region, whose key it belongs to. */
 export interface Border { id: string; t: 'border'; pts: Pt[] }
 /** `o` is a thing's place among the others. Only rooms use it, where lists are put together from pieces that arrive in any order. */
-export type Item = (Shape | Area | Wall | Door | Sym | Text | Pen | Key | Line | Ground | Contour | Border) & { o?: number;
+export type Item = (Shape | Area | Wall | Door | Sym | Text | Pen | Key | Line | Ground | Contour | Border | House) & { o?: number;
   /** The place it belongs to, by its key's number. Without one, the key that stands on a floor says it. */
   of?: string };
 
@@ -56,7 +64,7 @@ export interface GameMap {
   /** What lies round the floors in place of rock. */
   around?: 'sea';
   /** A map of open country, `size` squares across and down, with one kind of ground under everything laid on it. */
-  land?: { base: string; size: Pt };
+  land?: { base: string; size: Pt; /** A town, a village or a castle: its buildings and streets are drawn at their size. */ town?: boolean };
   /** Where its corner stands in the world: east, north and up. */
   at?: [number, number, number];
   items: Item[];

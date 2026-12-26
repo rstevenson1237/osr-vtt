@@ -4,6 +4,7 @@ import doorsKdl from '../../content/doors.kdl';
 import symbolsKdl from '../../content/symbols.kdl';
 import looksKdl from '../../content/looks.kdl';
 import terrainKdl from '../../content/terrain.kdl';
+import townKdl from '../../content/town.kdl';
 
 export interface DoorKind { id: string; label: string; sight: 'open' | 'always' }
 export const DOORS: DoorKind[] = doorsKdl.map((d) => ({ id: d.args[0], label: d.props.label, sight: d.props.sight }));
@@ -51,3 +52,17 @@ export const TERRAIN_FAMILIES = terrainKdl.map((f) => ({
 export const TERRAIN = new Map(TERRAIN_FAMILIES.flatMap((f) => f.items).map((t) => [t.id, t]));
 /** Ground that is water: a coast runs wherever it meets any other. */
 export const WET = new Set(['water', 'deep-water', 'reefs']);
+
+/** What a town is made of, from content/town.kdl. */
+export interface Building { id: string; label: string; roof: string; form: 'gable' | 'hip' | 'flat' | 'tent' | 'ruin' | 'cut' | 'under';
+  /** It sees over walls and roofs. */
+  tall?: boolean }
+export interface Rampart { id: string; label: string; feet: number; /** Nobody sees or steps through it. */ stops: boolean }
+export interface Paving { id: string; label: string; color: string; edge: string }
+export interface TownGround { id: string; label: string; color: string; marks: string; /** Laid out by people, so its edges are straight. */ built?: boolean }
+const made = <T>(what: string) => new Map((townKdl as any[]).filter((n) => n.name === what).map((n) => [String(n.args[0]), { id: String(n.args[0]), ...n.props } as T]));
+export const BUILDINGS = made<Building>('building'), RAMPARTS = made<Rampart>('wall'), PAVINGS = made<Paving>('paving'), TOWN_GROUNDS = made<TownGround>('ground');
+export const isGround = (id: string) => TERRAIN.has(id) || TOWN_GROUNDS.has(id);
+export const groundLabel = (id: string) => TERRAIN.get(id)?.label ?? TOWN_GROUNDS.get(id)?.label ?? id;
+/** Rock that nothing has been cut out of. */
+export const SOLID = 'solid';

@@ -79,8 +79,8 @@ export function readRegion(j: any): Region {
 /** The regions a map of open country is divided into, by code. */
 const bordered = (m: GameMap) => m.items.flatMap((i) => (i.t === 'border' && i.of ? [i.of] : []));
 const keysOf = (m: GameMap) => m.items.filter((i): i is Key => i.t === 'key');
-/** Where the way into a map is: its first key that leads off it, or else what the map itself shows. */
-export function wayIn(m: GameMap): Pt { const regions = bordered(m), sites = keysOf(m).filter((x) => !regions.includes(x.n)), k = sites.find((x) => x.link) ?? sites[0]; return k ? [k.x, k.y] : entranceOf(m); }
+/** Where the way into a map is: its first key that leads off it, a town's gate, or else what the map itself shows. */
+export function wayIn(m: GameMap): Pt { const regions = bordered(m), sites = keysOf(m).filter((x) => !regions.includes(x.n)), gates = m.items.flatMap((i) => (m.land?.town && i.t === 'symbol' && i.to && i.of ? [i.of] : [])), k = sites.find((x) => x.link) ?? sites.find((x) => gates.includes(x.n)) ?? sites[0]; return k ? [k.x, k.y] : entranceOf(m); }
 
 /** The stretch of a map of open country that its own region covers. */
 export function regionBox(m: GameMap): Box | null { const code = m.region?.split('/').pop(), b = m.land && m.items.find((i) => i.t === 'border' && i.of === code); return b && b.t === 'border' ? boxOf(b.pts) : null; }

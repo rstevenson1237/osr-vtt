@@ -1,16 +1,17 @@
 // Reads open country off its drawing: the ground each place stands on, what is near it and in sight of it, and the roads
 // between places. Like read.ts for dungeons, it says only what is measured from what is drawn.
-import { boxOf, clipped, dist, inRing, lineDistance, nearestOnSeg, rect, ringSegs, type Seg } from '../lib/geo';
+import { boxOf, clipped, dist, inRing, lineDistance, nearestOnSeg, rect, ringSegs } from '../lib/geo';
 import type { GameMap, Key, Line, Pt } from '../lib/model';
-import { MARKS, TERRAIN, WET } from './catalog';
+import { groundLabel, MARKS, TERRAIN, WET } from './catalog';
 import { groundAt } from './country';
 import { those } from './paint';
+import { nearest, network } from './network';
 import { and, cap, longOf, low, meet, stretch, wind, type Exit, type Place, type Reading, type Way } from './read';
 import { heightAt, reliefOf } from './relief';
 
 const FEET: Record<string, number> = { feet: 1, yards: 3, miles: 5280 }, EYE = 6, TREES = 50;
 export const feetPer = (map: GameMap) => map.scale.per * (FEET[map.scale.unit] ?? 1);
-const label = (kind: string) => TERRAIN.get(kind)?.label ?? kind;
+const label = groundLabel;
 /** A distance as people say it: feet, then yards, then miles. */
 export function far(map: GameMap, squares: number): string {
   const f = squares * feetPer(map); if (f < 300) return `${Math.max(5, Math.round(f / 5) * 5)} feet`; if (f < 2600) return `${Math.round(f / 150) * 50} yards`;
@@ -44,7 +45,6 @@ export function survey(map: GameMap): Reading {
   const { items } = map, regions = regionsOf(map), keys = those(items, 'key'), sites = keys.filter((k) => !regions.some((r) => r.key === k)), relief = reliefOf(map), laid = those(items, 'ground'), per = feetPer(map), [W, H] = map.land!.size, faults: string[] = [];
   const height = (p: Pt) => heightAt(relief, ...p), feet = (v: number) => `${Math.round(v / 10) * 10} feet`, at = (p: Pt) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`, of = (k: Key) => regions.find((r) => inRing(r.pts, k.x, k.y))?.code;
   const rivers = those(items, 'river'), roads = those(items, 'road'), syms = those(items, 'symbol'), toward = (p: Pt, q: Pt) => `${far(map, dist(p, q))} ${wind(q[0] - p[0], q[1] - p[1])}`;
-  const nearest = (line: Pt[], p: Pt, closed = false): Pt => ringSegs(line, closed).reduce((m, s) => { const n = nearestOnSeg(s, ...p); return n.d < m.d ? n : m; }, { p: line[0]!, d: Infinity }).p;
   const visible = new Map(sites.map((k) => [k.n, sites.filter((q) => q !== k && dist([k.x, k.y], [q.x, q.y]) * per < 8 * 5280 && inSight(map, [k.x, k.y], [q.x, q.y])).map((q) => q.n)]));
 
   const places = keys.map((k): Place => {
@@ -73,24 +73,11 @@ export function survey(map: GameMap): Reading {
     return { code: k.n, name: k.name, at: p, box: [p[0] - .3, p[1] - .3, p[0] + .3, p[1] + .3], outline: [rect([p[0] - .3, p[1] - .3], [p[0] + .3, p[1] + .3])], says, high: Math.round(h / 10) * 10 };
   });
 
-  // ---- the roads, as points joined where one meets another ----
-  const NEAR = .3, spots: Pt[] = [], joins: Map<number, { to: number; d: number }>[] = [], spot = (p: Pt) => { let n = spots.findIndex((q) => dist(p, q) < .06); if (n < 0) { n = spots.push(p) - 1; joins.push(new Map()); } return n; }, join = (a: number, b: number) => { if (a === b) return; const d = dist(spots[a]!, spots[b]!); joins[a]!.set(b, { to: b, d }); joins[b]!.set(a, { to: a, d }); };
-  const legs = roads.map((r) => { const cuts: Pt[] = [...sites.map((k): Pt => [k.x, k.y]), ...roads.filter((o) => o !== r).flatMap((o) => [o.pts[0]!, o.pts[o.pts.length - 1]!])].filter((q) => lineDistance(r.pts, ...q) < NEAR).map((q) => nearest(r.pts, q)); for (const o of roads) if (o !== r) for (const s of ringSegs(r.pts, false)) for (const t of ringSegs(o.pts, false)) { const m = meet(s, t); if (m) cuts.push(m); } return ringSegs(r.pts, false).flatMap((s) => { const on = cuts.filter((q) => nearestOnSeg(s, ...q).d < .01).sort((a, b) => dist([s[0], s[1]], a) - dist([s[0], s[1]], b)), l: Pt[] = [[s[0], s[1]], ...on, [s[2], s[3]]]; return l.slice(1).map((q, i): Seg => [...l[i]!, ...q]); }); });
-  for (const s of legs.flat()) join(spot([s[0], s[1]]), spot([s[2], s[3]]));
-  for (const r of roads) for (const e of [r.pts[0]!, r.pts[r.pts.length - 1]!]) for (const o of roads) if (o !== r && lineDistance(o.pts, ...e) < NEAR) join(spot(e), spot(nearest(o.pts, e)));
-  const door = new Map(sites.map((k) => [k.n, spots.map((q, i) => ({ i, d: dist(q, [k.x, k.y]) })).filter((x) => x.d < NEAR).sort((a, b) => a.d - b.d).map((x) => x.i)])), whose = new Map([...door].flatMap(([c, l]) => l.map((i) => [i, c] as const)));
-  const ways: Way[] = [];
-  for (const k of sites) {
-    const d = new Map<number, number>(), from = new Map<number, number>(), open = new Set(door.get(k.n)!); for (const i of open) d.set(i, 0);
-    while (open.size) { const i = [...open].reduce((a, b) => (d.get(b)! < d.get(a)! ? b : a)); open.delete(i); if (whose.has(i) && whose.get(i) !== k.n) continue; for (const j of joins[i]!.values()) if (d.get(i)! + j.d < (d.get(j.to) ?? Infinity)) { d.set(j.to, d.get(i)! + j.d); from.set(j.to, i); open.add(j.to); } }
-    for (const q of sites.slice(sites.indexOf(k) + 1)) {
-      const end = door.get(q.n)!.filter((i) => d.has(i)).sort((a, b) => d.get(a)! - d.get(b)!)[0]; if (end === undefined) continue;
-      const line: Pt[] = [spots[end]!]; for (let i = end; from.has(i);) { i = from.get(i)!; line.unshift(spots[i]!); } if (line.length < 2) continue;
-      const long = longOf(line) + dist([k.x, k.y], line[0]!) + dist(line[line.length - 1]!, [q.x, q.y]), over = crossed(map, line), fords = rivers.flatMap((r) => ringSegs(r.pts, false).flatMap((s) => ringSegs(line, false).flatMap((t) => { const m = meet(s, t); return m ? [{ m, r }] : []; })));
-      const how = fords.map(({ m, r }) => `${syms.some((s) => s.kind === 'bridge' && dist([s.x, s.y], m) < .5) ? 'a bridge over' : 'a ford of'} ${r.name ?? 'a river'}`), h = line.map(height), climb = Math.max(...h) - Math.min(...h);
-      ways.push({ a: k.n, b: q.n, doors: [null, null], between: [], long: Math.round(long * map.scale.per * 100) / 100, wide: 0, line, says: `Road, ${far(map, long)} long, where a straight line is ${far(map, dist([k.x, k.y], [q.x, q.y]))}. Over ${and(over.map((g) => low(label(g))))}.${how.length ? ` ${cap(and([...new Set(how)]))} on the way.` : ''}${climb > 60 ? ` It climbs and falls through ${feet(climb)}.` : ''}` });
-    }
-  }
+  const ways = network(roads.map((r) => r.pts), sites.map((k) => ({ n: k.n, at: [k.x, k.y] })), .3).ways.map(({ a, b, line }): Way => {
+    const [k, q] = [a, b].map((c): Pt => { const s = sites.find((x) => x.n === c)!; return [s.x, s.y]; }) as [Pt, Pt], long = longOf(line) + dist(k, line[0]!) + dist(line[line.length - 1]!, q), over = crossed(map, line), fords = rivers.flatMap((r) => ringSegs(r.pts, false).flatMap((s) => ringSegs(line, false).flatMap((t) => { const m = meet(s, t); return m ? [{ m, r }] : []; })));
+    const how = fords.map(({ m, r }) => `${syms.some((s) => s.kind === 'bridge' && dist([s.x, s.y], m) < .5) ? 'a bridge over' : 'a ford of'} ${r.name ?? 'a river'}`), h = line.map(height), climb = Math.max(...h) - Math.min(...h);
+    return { a, b, doors: [null, null], between: [], long: Math.round(long * map.scale.per * 100) / 100, wide: 0, line, says: `Road, ${far(map, long)} long, where a straight line is ${far(map, dist(k, q))}. Over ${and(over.map((g) => low(label(g))))}.${how.length ? ` ${cap(and([...new Set(how)]))} on the way.` : ''}${climb > 60 ? ` It climbs and falls through ${feet(climb)}.` : ''}` };
+  });
   const exits: Exit[] = syms.filter((s) => s.to !== undefined).map((s) => ({ from: s.of ?? '', kind: s.kind, to: s.to!, at: [s.x, s.y] }));
 
   // ---- what no country does ----

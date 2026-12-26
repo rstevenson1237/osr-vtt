@@ -1,0 +1,58 @@
+map A.a name="Puluni" square="10 feet" land="82x64" town="yes" ground="grassland" step=5
+
+// The lagoon to the west, its sand, and what grows round the village
+ground water "The Lagoon" points="-4,-4 15,-4 13,6 16,16 13.5,28 14.5,38 12,48 15,58 13,68 -4,68" rough=0.8
+ground beach "sand" points="12,-4 21,-4 20,8 23,18 23.5,30 22.5,40 20,50 22,68 10,68 11,56 9,46 11,36 10,26 12,14 10,4" without="The Lagoon" rough=0.7
+ground jungle points="30,-4 86,-4 86,6 74,5 66,2 54,3.5 44,1 34,3" rough=1
+ground jungle points="66,58 74,52 86,47 86,68 40,68 46,62 56,61" rough=1
+ground jungle at="24,1" size="6x5" rough=0.8
+ground field "taro" points="72,9 81,7 81,20 74,20" sharp="yes"
+ground field "taro" points="72,30 81,29 81,41 70,42" sharp="yes"
+ground garden points="28,54 41,55 41,59 28,58"
+river "Fishgut Stream" via="84,44 74,45.5 64,53 52,56 42,52.8 32,51.6 22,51 11,50" width=1.2
+rise at="53.5,33.5" high=16 wide=10 steep=0.35
+
+wall "the stockade" kind=palisade close="yes" via="26,13 34,9 45,7.5 56,9.5 64,14.5 68,22 68.5,30 66,38 60,44.5 51,48.5 40,49 31,47 25.5,40 23.8,30 24,20"
+
+street "Beach Street" via="17,29 24,28.6 33,27.2 42,28 50,26.6 60,24.6 68.2,25 82,24.5" width=2
+street "Weavers' Lane" via="34,27.1 34.5,20 39,14.5 47,13.5 55,15 60.5,18.5 61,24.4" width=1.3 made=track
+street "Smoke Lane" via="38,27.6 38,35 41,41.5 48,43.5 56,41.5 59,36.5 58.4,30 58,25" width=1.3 made=track
+street "Fishers' Walk" via="41,41.5 36,44 30.6,46.6 26,50 20,46" width=1.1 made=track
+
+ground plains within="the stockade"
+
+gate "" "" wall="the stockade" at="24,28.6" width=2 towers=1.2 square="yes"
+gate "" "" wall="the stockade" at="68.3,25" width=2 towers=1.6 square="yes"
+gate "" "" wall="the stockade" at="31,47" width=1.2 door=door
+
+// Whoever lands is seen from the market and slept in the guest house
+open A.2 "The Lagoon Beach" kind=beach at="15.6,25" size="4x8" rough=0
+building A.4 "The Guest House" kind=inn on="Beach Street" at="28.8,22" size="4x3"
+open A.5 "The Beach Market" kind=yard at="26.2,29.8" size="7x5"
+put pool at="29.7,32.3" of="A.5"
+put boat at="16.4,22.4" size=2 turn=80
+put boat at="17,24" size=2 turn=95
+put boat at="17.6,34.6" size=2 turn=84
+put boat at="17.2,36.2" size=2 turn=100
+put boat at="16.4,37.8" size=2 turn=88
+put boat at="17.3,42" size=1.8 turn=110
+// Power, arms and the dead stand together up the street
+building A.9 "The Ancestor House" kind=temple on="Beach Street" at="45,20" size="3x2" set=1
+building A.10 "The Chiefs' House" kind=hall on="Beach Street" at="52.4,33" size="5x4" set=2.6
+cellar A.12 "The Egg-Stone Niche" at="51.6,31.4" size="1.5x1.5"
+ground yard points="60.3,26.4 67.4,26.6 67.2,32.6 60.5,32.8"
+wall "the watch yard" kind=fence close="yes" via="60.3,26.4 67.4,26.6 67.2,32.6 60.5,32.8"
+gate "" "" wall="the watch yard" at="62.8,26.5" width=1.4 door=arch
+building A.11 "The Watch House" kind=barracks at="61,28.6" size="4x3" door=north
+wing A.11 kind=tower at="65,28.6" size="1.8x1.8"
+
+homes on="Beach Street" count=3 from=0.3 to=0.6 size="2.4x2"
+homes on="Weavers' Lane" count=17 from=0.05 to=0.97 gap=0.4 size="2.4x2"
+homes on="Smoke Lane" count=14 from=0.12 to=0.85 gap=0.4 size="2.4x2"
+homes on="Fishers' Walk" count=3 from=0 to=0.4 size="2.2x1.8" kind=hut
+exit "The Great Gate" at="80.5,24.5" turn=90
+exit "Naloni" at="19,61.5" turn=180
+
+answer "a stranger from the sea passes the guest house or the market before anything else" "Beach Street runs from the sand between them, and nothing else stands within sixty feet of the gate."
+answer "the chiefs' house stands on raised ground at the landward end" "It stands on the village's one rise, about 130 feet short of the land gate."
+answer "raiders have a quiet way in" "The fishers' gate opens south toward the stream, behind the huts and at the far side of the village from the watch house."

@@ -5,6 +5,7 @@ import { TERRAIN, WET, type MapColours } from './catalog';
 import { drawGlyphs } from './glyphs';
 import { lines, mark, squares, those, trace, unfound, type GroundOptions } from './paint';
 import type { Ctx, Surface } from './surface';
+import { town } from './town';
 
 const dry = new WeakMap<object, Pt[][]>();
 /** Everything that is not water, as outlines. */
@@ -16,7 +17,7 @@ export function dryOf(map: GameMap): Pt[][] {
   join(); dry.set(map.items, out); return out;
 }
 /** The water of a map whose country is dry: its lakes and channels, as outlines. */
-function lakesOf(map: GameMap): Pt[][] {
+export function lakesOf(map: GameMap): Pt[][] {
   let out: Pt[][] = []; for (const g of those(map.items, 'ground')) out = WET.has(g.kind) ? joined([...out, g.pts]) : out.flatMap((r) => clipped(r, [g.pts], true)); return out;
 }
 const boxes = new WeakMap<Pt[], Box>();
@@ -29,7 +30,7 @@ export function groundAt(map: GameMap, x: number, y: number, laid: Ground[] = th
   return map.land!.base;
 }
 /** The lines to draw along an outline. A ring that holds an island is cut through to reach it, and that cut is no shore. */
-function shores(rings: Pt[][]): { pts: Pt[]; whole: boolean }[] {
+export function shores(rings: Pt[][]): { pts: Pt[]; whole: boolean }[] {
   return rings.flatMap((ring) => {
     const segs = ringSegs(ring), seam = segs.map(([ax, ay, bx, by], i) => segs.some((s, j) => i !== j && Math.abs(i - j) > 1 && Math.hypot(ax - bx, ay - by) > .05 && [[ax * .7 + bx * .3, ay * .7 + by * .3], [ax * .3 + bx * .7, ay * .3 + by * .7]].every(([x, y]) => nearestOnSeg(s, x!, y!).d < .012)));
     if (!seam.includes(true)) return [{ pts: ring, whole: true }];
@@ -47,7 +48,7 @@ function scatter(s: Surface, kind: string, k: number): string | CanvasPattern {
   });
 }
 /** A closed line with its corners rounded, through the middle of each of its sides. Long sides stay straight. */
-function curved(c: Ctx, r: Pt[]) {
+export function curved(c: Ctx, r: Pt[]) {
   if (r.length < 8) { trace(c, r, true); return; }
   const near = (a: Pt, b: Pt): Pt => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, f = Math.min(.5, .2 / d); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
   r.forEach((p, i) => { const a = near(p, r[(i + r.length - 1) % r.length]!), b = near(p, r[(i + 1) % r.length]!); if (i) c.lineTo(...a); else c.moveTo(...a); c.quadraticCurveTo(...p, ...b); }); c.closePath();
@@ -55,6 +56,7 @@ function curved(c: Ctx, r: Pt[]) {
 const outline = (c: Ctx, rings: Pt[][]) => { c.beginPath(); for (const r of rings) curved(c, r); };
 
 export function country(s: Surface, map: GameMap, col: MapColours, o: GroundOptions) {
+  if (map.land!.town) { town(s, map, o); return; }
   const { c } = s, { k } = o, { base, size } = map.land!, px = 1 / k, { items } = map, laid = those(items, 'ground'), edge = rect([0, 0], size);
   const fill = (kind: string, path: () => void) => { path(); c.fillStyle = TERRAIN.get(kind)!.color; c.fill(); path(); c.fillStyle = scatter(s, kind, k); c.fill(); };
   // An island is drawn by its land, and dry country by its lakes.
@@ -89,7 +91,7 @@ export function country(s: Surface, map: GameMap, col: MapColours, o: GroundOpti
 export const across = (i: Sym, k: number) => Math.min(26 / k, Math.max(i.s, 15 / k));
 
 /** Lines of equal height, every fifth stronger, and the ground a little darker with each. A line with ticks has lower ground inside it. */
-function heights(c: Ctx, map: GameMap, px: number) {
+export function heights(c: Ctx, map: GameMap, px: number) {
   const all = those(map.items, 'contour').filter((l) => l.high > 0), step = all.reduce((n, l) => Math.min(n, l.high), Infinity); c.lineJoin = 'round';
   for (const l of [...all].sort((a, b) => a.high - b.high)) { c.beginPath(); curved(c, l.pts); c.fillStyle = l.down ? '#ffffff' : '#3a2408'; c.globalAlpha = l.down ? .09 : .055; c.fill(); }
   c.strokeStyle = '#5a3a18';

@@ -32,6 +32,8 @@ group "Places" {
     symbol "shrine" label="Shrine" { blank "M-7.5 7.5V-1.5L0 -8L7.5 -1.5V7.5Z"; line "M0 -3V4M-2.6 -.6H2.6" }
     symbol "wreck" label="Wreck" { blank "M-8.5 1H8.5L5.5 7H-5Z"; line "M-1.5 1V-8.5M-1.5 -7L5 -2.5M-5.5 -4H2" }
     symbol "harbour" label="Harbour" { line "M0 -4.5V7M-3 -2.5H3M-6.5 1.5C-6.5 5 -3.5 7 0 7C3.5 7 6.5 5 6.5 1.5"; blank "M2 -6.3A2 2 0 1 1 -2 -6.3A2 2 0 1 1 2 -6.3Z" }
+    symbol "boat" label="Boat" { blank "M0 -9.5C3.6 -6 4 3 2.6 8.5H-2.6C-4 3 -3.6 -6 0 -9.5Z"; line "M-3 -2.5H3M-3.2 2.5H3.2" }
+    symbol "cart" label="Cart" { blank "M-4.5 -4H4.5V7.5H-4.5Z"; line "M-1.5 -4V-9M1.5 -4V-9M-6.5 -1V5M6.5 -1V5M-4.5 1.5H4.5" }
     symbol "bridge" label="Bridge" { line "M-8.5 -5C-5 -2.6 5 -2.6 8.5 -5M-8.5 5C-5 2.6 5 2.6 8.5 5M-5 -3.3V3.3M0 -2.8V2.8M5 -3.3V3.3" }
     symbol "ford" label="Ford" { solid "M-6 0A1.8 1.8 0 1 1 -9.6 0A1.8 1.8 0 1 1 -6 0ZM-.6 -1.5A1.8 1.8 0 1 1 -4.2 -1.5A1.8 1.8 0 1 1 -.6 -1.5ZM4.4 1A1.8 1.8 0 1 1 .8 1A1.8 1.8 0 1 1 4.4 1ZM9.6 -.5A1.8 1.8 0 1 1 6 -.5A1.8 1.8 0 1 1 9.6 -.5Z" }
 }

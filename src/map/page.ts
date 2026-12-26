@@ -1,13 +1,14 @@
 // A map as a page of a book: fitted to a box, each place marked with its code, with its scale, its compass and a key to its marks.
 import { boxOf, doorSeg, floorOf, inFloor, inRing, itemBox, ringSegs, type Box, type Seg } from '../lib/geo';
 import type { GameMap, Item, Pt } from '../lib/model';
-import { LOOKS, MARKS, TERRAIN, type MapColours } from './catalog';
+import { BUILDINGS, groundLabel, LOOKS, MARKS, PAVINGS, RAMPARTS, TERRAIN, type MapColours } from './catalog';
 import { across, groundAt } from './country';
 import { drawGlyphs } from './glyphs';
 import { coloursOf, door, ground, lines, mark, those, trace, unfound, writing } from './paint';
 import type { Place } from './read';
 import { regionsOf } from './survey';
 import { SvgSurface, textWidth } from './surface';
+import { colourOf, coverOf, town } from './town';
 
 export interface PageAsk {
   /** The room there is, and what it is measured in. */
@@ -56,7 +57,7 @@ export function page(map: GameMap, places: Place[], ask: PageAsk): { svg: string
 
   if (ask.rulers) for (const [a, b, across] of [[box[0], box[2], true], [box[1], box[3], false]] as const) for (let v = Math.ceil(a / 2) * 2; v < b; v += 2) words(String(v), across ? (v - a) * k : 9 * u, across ? 8 * u : (v - a) * k, 9 * u, true);
 
-  const unplaced = (land ? names : ask.players ? () => [] : labels)(s, land ? { ...map, items } : map, shown, { k, u, font, col, at: ([x, y]) => [(x - box[0]) * k, (y - box[1]) * k], w: mw, h: mh, players: ask.players, chosen: chosen.map((r) => r.code) });
+  const unplaced = (land?.town ? signs : land ? names : ask.players ? () => [] : labels)(s, land ? { ...map, items } : map, shown, { k, u, font, col, at: ([x, y]) => [(x - box[0]) * k, (y - box[1]) * k], w: mw, h: mh, players: ask.players, chosen: chosen.map((r) => r.code) });
   const x = beside ? mw + 10 * u : 0, y = beside ? 0 : mh + 8 * u;
   scaleBar(x + .5 * u, y + .5 * u, beside ? right.w - u : 132 * u);
   if (entries.length) key(beside ? x + .5 * u : 140 * u, beside ? 56 * u : y + .5 * u, beside ? right : under, beside ? 1 : across);
@@ -78,6 +79,19 @@ export function page(map: GameMap, places: Place[], ask: PageAsk): { svg: string
   }
   function keyOf(list: Item[], colours: MapColours, players: boolean) {
     const out: { name: string; draw: (s: SvgSurface, size: number) => void }[] = [], once = (l: string[]) => [...new Set(l)];
+    if (land?.town) {
+      const laid = those(list, 'ground'), here = ([x, y]: Pt) => x > box[0] && x < box[2] && y > box[1] && y < box[3], kinds = new Set<string>(), by = Math.max(bw, bh) / 60, chip = (size: number, q: SvgSurface) => { q.c.beginPath(); q.c.rect(-size / 2, -size * .36, size, size * .72); }, sample = (what: Item[], base: string, at: Pt, wide: number) => (q: SvgSurface, size: number) => { q.c.save(); chip(size, q); q.c.clip(); q.c.scale(size / wide, size / wide); q.c.translate(-at[0], -at[1]); town(q, { ...map, items: what, land: { base, size: [at[0] * 2, at[1] * 2], town: true } }, { box: [0, 0, at[0] * 2, at[1] * 2], k: 24, players }); q.c.restore(); chip(size, q); q.c.strokeStyle = colours.ink; q.c.lineWidth = size * .05; q.c.stroke(); };
+      const floor = land.base === 'solid' ? 'cavern' : land.base, houses = those(list, 'house').filter((h) => h.pts.some(here) && !(players && h.kind === 'cellar'));
+      for (const [id, b] of BUILDINGS) if (houses.some((h) => h.kind === id)) out.push({ name: b.label, draw: sample([{ id: '', t: 'house', kind: id, pts: [[.6, .9], [3.4, .9], [3.4, 2.7], [.6, 2.7]] }], floor, [2, 1.8], 4) });
+      for (const [id, w] of RAMPARTS) if (those(list, 'wall').some((x) => (x.kind ?? 'stone') === id && x.pts.some(here))) out.push({ name: w.label, draw: sample([{ id: '', t: 'wall', kind: id, pts: [[-1, 1.8], [6, 1.8]] }], floor, [2, 1.8], 3.4) });
+      for (const [id, v] of PAVINGS) if (those(list, 'road').some((x) => (x.kind ?? 'earth') === id && x.pts.some(here))) out.push({ name: v.label, draw: sample([{ id: '', t: 'road', kind: id, w: id === 'track' ? .7 : 1.4, pts: [[-1, 1.8], [6, 1.8]] }], floor, [2, 1.8], 3.4) });
+      for (let x = box[0] + by / 2; x < box[2]; x += by) for (let y = box[1] + by / 2; y < box[3]; y += by) kinds.add(groundAt(map, x, y, laid));
+      for (const id of kinds) out.push({ name: groundLabel(id), draw: coverOf(id) === 'tree' ? sample([{ id: '', t: 'ground', kind: id, pts: [[0, 0], [8, 0], [8, 8], [0, 8]] }], id, [3, 3], 4) : (q, size) => sample([], id, [3, 3], 3)(q, size) });
+      if (those(list, 'river').some((l) => l.pts.some(here))) out.push({ name: 'Stream', draw: (q, size) => { chip(size, q); q.c.fillStyle = colourOf('water'); q.c.fill(); } });
+      const level = those(list, 'contour'), step = level.reduce((n, l) => Math.min(n, Math.abs(l.high)), Infinity); if (level.length) out.push({ name: `Every ${step} feet up`, draw: (q, size) => { q.c.strokeStyle = '#5a3a18'; q.c.lineWidth = size * .05; for (const r of [.44, .24]) { q.c.beginPath(); q.c.arc(0, 0, size * r, 0, 7); q.c.stroke(); } } });
+      for (const kind of once(those(list, 'symbol').filter((i) => here([i.x, i.y])).map((i) => i.kind))) if (kind !== 'way-out') out.push({ name: MARKS.get(kind)?.label ?? kind, draw: (q, size) => mark(q, kind, size, '#1d1712', '#ffffff') });
+      return out;
+    }
     if (land) {
       const laid = those(list, 'ground'), kinds = new Set<string>(), by = Math.max(bw, bh) / 90, here = (l: { pts: Pt[] }) => l.pts.some(([x, y]) => x > box[0] && x < box[2] && y > box[1] && y < box[3]), stroke = (q: SvgSurface, size: number, i: Item) => { q.c.save(); q.c.beginPath(); q.c.rect(-size / 2, -size * .36, size, size * .72); q.c.clip(); q.c.scale(size, size); lines(q.c, [i], 1.2); q.c.restore(); };
       for (let x = box[0] + by / 2; x < box[2]; x += by) for (let y = box[1] + by / 2; y < box[3]; y += by) kinds.add(groundAt(map, x, y, laid));
@@ -102,7 +116,7 @@ const cuts = ([x0, y0, x1, y1]: Seg, b: Box) => { let lo = 0, hi = 1; for (const
 /** Writes each place's code and each note, clear of walls, doors, marks and each other. Hands back what found no room. */
 function labels(s: SvgSurface, map: GameMap, places: Place[], v: Sheet): string[] {
   const { u, k, at } = v, taken: Box[] = [], unplaced: string[] = [], on = (b: Box): Box => [...at([b[0], b[1]]), ...at([b[2], b[3]])] as Box, grow = (b: Box, m: number): Box => [b[0] - m, b[1] - m, b[2] + m, b[3] + m];
-  const walls = [...floorOf(map.items).flatMap((r) => ringSegs(r)), ...those(map.items, 'wall').flatMap((w) => ringSegs(w.pts, false))].map(([a, b, c, d]): Seg => [...at([a, b]), ...at([c, d])] as Seg), thick = .09 * (v.col.thick ?? 1) * k + 1;
+  const houses = those(map.items, 'house'), walls = [...floorOf(map.items).flatMap((r) => ringSegs(r)), ...houses.flatMap((h) => ringSegs(h.pts)), ...those(map.items, 'wall').flatMap((w) => ringSegs(w.pts, false))].map(([a, b, c, d]): Seg => [...at([a, b]), ...at([c, d])] as Seg), thick = .09 * (v.col.thick ?? 1) * k + 1;
   for (const i of those(map.items, 'symbol')) taken.push(on(grow(itemBox(i), i.kind === 'way-out' ? -.12 : -.06)));
   for (const d of those(map.items, 'door')) { const g = doorSeg(d); taken.push(on(grow([Math.min(g[0], g[2]), Math.min(g[1], g[3]), Math.max(g[0], g[2]), Math.max(g[1], g[3])], .14))); }
   const free = (b: Box) => b[0] > 2 && b[1] > 2 && b[2] < v.w - 2 && b[3] < v.h - 2 && !taken.some((t) => meets(t, b)), clear = (b: Box) => { const g = grow(b, thick); return !walls.some((w) => cuts(w, g)); };
@@ -126,14 +140,15 @@ function labels(s: SvgSurface, map: GameMap, places: Place[], v: Sheet): string[
     }
     if (!done) unplaced.push(say);
   }
-  // The smallest places choose first.
-  for (const p of [...places].sort((a, b) => (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) - (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]))) {
+  // The smallest places choose first, and those under the ground last.
+  const low = new Set(places.filter((p) => { const own = those(map.items, 'house').filter((h) => h.of === p.code); return own.length && own.every((h) => h.kind === 'cellar'); }));
+  for (const p of [...places].sort((a, b) => +low.has(a) - +low.has(b) || (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) - (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]))) {
     const home = at(p.at); let best = null as { b: Box; fs: number; score: number } | null;
     for (const fs of [13 * u, 11 * u, 9.5 * u]) {
       const w = textWidth(p.code, fs, true) + 2 * u, h = fs * 1.1, step = Math.max(3 * u, k / 5), [x0, y0] = at([p.box[0], p.box[1]]), [x1, y1] = at([p.box[2], p.box[3]]);
       for (let x = x0 + w / 2; x <= x1 - w / 2 + .1; x += step) for (let y = y0 + h / 2; y <= y1 - h / 2 + .1; y += step) {
         const b: Box = [x - w / 2, y - h / 2, x + w / 2, y + h / 2], q: Pt = [p.box[0] + (x - x0) / k, p.box[1] + (y - y0) / k], score = Math.hypot(x - home[0], y - home[1]);
-        if ((!best || score < best.score) && inFloor(p.outline, ...q) && free(b) && clear(b)) best = { b, fs, score };
+        if ((!best || score < best.score) && inFloor(p.outline, ...q) && !houses.some((h) => h.of !== p.code && inRing(h.pts, ...q)) && free(b) && clear(b)) best = { b, fs, score };
       }
       if (best) break;
     }
@@ -154,6 +169,21 @@ function labels(s: SvgSurface, map: GameMap, places: Place[], v: Sheet): string[
   }
 }
 
+/** Marks a town: its codes on their roofs, and each street's name along it. */
+function signs(s: SvgSurface, map: GameMap, places: Place[], v: Sheet): string[] {
+  const { u, k, at } = v, { c } = s, unplaced = v.players ? [] : labels(s, map, places, { ...v, col: { ...v.col, hatch: '', floor: '#ffffff', ink: '#1d1712' } }), fs = Math.min(11.5 * u, Math.max(8.5 * u, k)), done = new Set<string>();
+  const codes = places.map((p) => at(p.at));
+  for (const r of those(map.items, 'road')) {
+    if (!r.name || done.has(r.name)) continue; const w = textWidth(r.name, fs) + 6 * u, line = r.pts.map(at), lens = line.slice(1).map((q, i) => Math.hypot(q[0] - line[i]![0], q[1] - line[i]![1])), all = lens.reduce((a, b) => a + b, 0); if (all < w) continue;
+    const point = (d: number): Pt => { let i = 0; while (i < lens.length - 1 && d > lens[i]!) d -= lens[i++]!; const f = Math.min(1, d / (lens[i]! || 1)), [a, b] = [line[i]!, line[i + 1]!]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+    // The straightest stretch, away from any code.
+    let best = null as { m: Pt; a: number; score: number } | null; for (let d = w / 2; d <= all - w / 2 + .1; d += 6 * u) { const [p, q, m] = [point(d - w / 2), point(d + w / 2), point(d)], bend = Math.hypot((p[0] + q[0]) / 2 - m[0], (p[1] + q[1]) / 2 - m[1]), close = codes.filter((x) => Math.hypot(x[0] - m[0], x[1] - m[1]) < w / 2 + 6 * u).length, score = bend + close * 14 + Math.abs(d - all / 2) * .02; if (m[0] < w / 2 || m[0] > v.w - w / 2 || m[1] < 8 * u || m[1] > v.h - 8 * u) continue; if (!best || score < best.score) best = { m, a: Math.atan2(q[1] - p[1], q[0] - p[0]), score }; }
+    if (!best) continue; done.add(r.name); let a = best.a; if (Math.cos(a) < -.01) a += Math.PI;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.save(); c.translate(...best.m); c.rotate(a); c.font = `italic 500 ${fs}px ${v.font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.strokeStyle = '#fffaf0d0'; c.lineWidth = fs * .3; c.strokeText(r.name, 0, 0); c.fillStyle = '#4a3a22'; c.fillText(r.name, 0, 0); c.restore();
+  }
+  for (const t of those(map.items, 'text')) { const [x, y] = at([t.x, t.y]); c.font = `italic 500 ${11 * u}px ${v.font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#ffffffd9'; c.lineWidth = 3.3 * u; c.strokeText(t.text, x, y); c.fillStyle = '#2b3c44'; c.fillText(t.text, x, y); }
+  return unplaced;
+}
 /** Names open country: each region across its own ground, each place's code by its mark, and waters and hills in italics. */
 function names(s: SvgSurface, map: GameMap, _: Place[], v: Sheet): string[] {
   const { u, k, at } = v, { c } = s, taken: Box[] = [], unplaced: string[] = [], regions = regionsOf(map), sites = those(map.items, 'symbol').filter((i) => i.of || i.to), home = new Set(regions.map((r) => r.code));

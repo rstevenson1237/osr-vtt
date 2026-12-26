@@ -7,7 +7,7 @@ import { read, type Reading } from './read';
 export const FORMAT = 'osr-map', VERSION = 1;
 export interface Answer { must: string; answer: string; met: boolean }
 export interface MapFile extends Pick<GameMap, 'name' | 'scale' | 'look' | 'around' | 'at' | 'land'>, Reading {
-  format: typeof FORMAT; version: number; id: string; kind: 'dungeon' | 'terrain';
+  format: typeof FORMAT; version: number; id: string; kind: 'dungeon' | 'terrain' | 'town';
   /** Brought over from before maps were designed here, so no brief stands behind it. */
   carried?: true;
   drawing: Item[];
@@ -25,7 +25,7 @@ export function write(map: GameMap, id: string, more: Pick<MapFile, 'answers'> &
   if (map.image) throw new Error('This map lies on a picture, which a map file does not hold.');
   // Everything is read from the numbers as they are written, so that reading the file gives the same words again.
   const drawing = map.items.map((i, n) => { const { o: _o, id: _id, ...rest } = i; return neat({ id: `i${n}`, ...rest, ...(i.t === 'key' && !i.note ? { note: undefined } : {}), ...(i.t === 'key' ? { link: undefined } : {}) }) as Item; });
-  return { format: FORMAT, version: VERSION, id, kind: map.land ? 'terrain' : 'dungeon', name: map.name, scale: map.scale, ...manner(map), ...(more.carried ? { carried: true as const } : {}), drawing, ...(neat(read({ ...map, items: drawing.map((i, n) => item(i, `i${n}`)!) })) as Reading), answers: more.answers };
+  return { format: FORMAT, version: VERSION, id, kind: map.land?.town ? 'town' : map.land ? 'terrain' : 'dungeon', name: map.name, scale: map.scale, ...manner(map), ...(more.carried ? { carried: true as const } : {}), drawing, ...(neat(read({ ...map, items: drawing.map((i, n) => item(i, `i${n}`)!) })) as Reading), answers: more.answers };
 }
 /** The map in a file, to draw, to walk on, or to change. */
 export function open(j: any): GameMap {

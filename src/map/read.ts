@@ -4,6 +4,7 @@ import { boxOf, dist, doorSeg, floorOf, inFloor, inRing, letsSight, lineDistance
 import type { Door, GameMap, Key, Pt, Shape, Sym } from '../lib/model';
 import { doorKind, MARKS } from './catalog';
 import { those } from './paint';
+import { readTown } from './streets';
 import { survey } from './survey';
 
 export interface Place { code: string; name: string; at: Pt; box: Box; outline: Pt[][]; says: string[];
@@ -21,7 +22,8 @@ export const wind = (dx: number, dy: number) => WINDS[Math.round(turnOf(dx, dy) 
 const DOOR: Record<string, string> = { door: 'Door', double: 'Double door', arch: 'Archway', secret: 'Secret door', locked: 'Locked door', trapped: 'Trapped door', portcullis: 'Portcullis', oneway: 'One-way door', window: 'Window' };
 const doorWord = (kind: string | null | undefined) => (kind ? DOOR[kind] ?? doorKind(kind).label : 'Opening');
 export const and = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
-export const cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1), low = (s: string) => s.slice(0, 1).toLowerCase() + s.slice(1), a = (s: string) => `${/^[aeiou]/i.test(s) ? 'an' : 'a'} ${low(s)}`;
+export const cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1), low = (s: string) => s.slice(0, 1).toLowerCase() + s.slice(1);
+export const a = (s: string) => `${/^[aeiou]/i.test(s) ? 'an' : 'a'} ${low(s)}`;
 const same = (p: Pt, q: Pt, by = .02) => dist(p, q) < by;
 
 // ---- outlines ----
@@ -171,7 +173,7 @@ function courses(from: Joint, first: Node, joints: Joint[], loose: { door: Door;
 }
 
 export function read(map: GameMap): Reading {
-  if (map.land) return survey(map);
+  if (map.land) return map.land.town ? readTown(map) : survey(map);
   const { nodes, joints, loose, faults } = plan(map), { per, unit } = map.scale, { items } = map, places = nodes.filter((n) => n.place);
   const measure = (squares: number) => { const v = squares * per; return v >= 10 ? Math.round(v / 5) * 5 : Math.round(v * 2) / 2; }, say = (squares: number) => `${measure(squares)} ${unit}`;
   const holds = (n: Node, p: Pt) => inFloor(n.rings, ...p);

@@ -1,6 +1,6 @@
 // Geometry: shape outlines, the joined floor, snapping, hexes and lines of sight. No drawing and no state.
 import ClipperLib from 'clipper-lib';
-import { doorKind } from '../map/catalog';
+import { BUILDINGS, doorKind, RAMPARTS, SOLID } from '../map/catalog';
 import type { Door, GameMap, Item, Pt, Shape, Wall } from './model';
 
 export const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -118,12 +118,24 @@ function whole(paths: Path[]): Pt[][] {
 let grounds = new WeakMap<object, Shape>();
 /** The floor people stand on: what is drawn, and the whole of an imported picture less any rock dug out of it. */
 export function groundOf(map: GameMap): Pt[][] {
+  if (map.land?.town) return openOf(map);
   const im = map.image;
   if (!im?.ground || map.kind === 'hex') return floorOf(map.items);
   let under = grounds.get(im);
   if (!under) grounds.set(im, (under = { id: 'ground', t: 'shape', form: 'rect', pts: rect([im.x, im.y], [im.x + im.w, im.y + im.h]) }));
   return floorOf([under, ...map.items]);
 }
+const opened = new WeakMap<object, Pt[][]>();
+/** The open ground of a town: all of it but solid rock. */
+export function openOf(map: GameMap): Pt[][] {
+  const had = opened.get(map.items); if (had) return had;
+  let out: Pt[][] = map.land!.base === SOLID ? [] : [rect([0, 0], map.land!.size)], wait: Pt[][] = [];
+  const join = () => { if (wait.length) out = joined([...out, ...wait]); wait = []; };
+  for (const i of map.items) if (i.t === 'ground') { if (i.kind === SOLID) { join(); out = out.flatMap((r) => clipped(r, [i.pts], true)); } else wait.push(i.pts); }
+  join(); opened.set(map.items, out); return out;
+}
+/** The walls of a town that nobody sees or steps through, and the sides of its buildings. */
+export const townSegs = (items: Item[]): Seg[] => items.flatMap((i) => (i.t === 'house' && BUILDINGS.get(i.kind)?.form !== 'under' ? ringSegs(i.pts) : i.t === 'wall' && RAMPARTS.get(i.kind ?? '')?.stops ? ringSegs(i.pts, false) : []));
 export function inRing(ring: Pt[], x: number, y: number): boolean {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -219,6 +231,7 @@ let segCache: { items: Item[]; image: GameMap['image']; segs: Seg[] } | null = n
 /** Every line that stops people: the edges of floor and the walls. Rooms drawn on a picture keep their walls too. */
 export function outlineSegs(map: GameMap): Seg[] {
   if (segCache?.items === map.items && segCache.image === map.image) return segCache.segs;
+  if (map.land?.town) { const segs = [...openOf(map).flatMap((r) => ringSegs(r)), ...townSegs(map.items)]; segCache = { items: map.items, image: map.image, segs }; return segs; }
   const ground = groundOf(map), drawn = floorOf(map.items);
   const segs = [...new Set([...ground, ...drawn])].flatMap((r) => ringSegs(r)).concat(map.items.filter((i): i is Wall => i.t === 'wall').flatMap((w) => ringSegs(w.pts, false)));
   segCache = { items: map.items, image: map.image, segs };
@@ -291,7 +304,7 @@ export const itemBox = (i: Item): Box => 'pts' in i ? boxOf(i.pts)
   : [i.x - 0.5, i.y - 0.5, i.x + 0.5, i.y + 0.5];
 export function moveItem(i: Item, dx: number, dy: number) {
   const m = (p: Pt): Pt => [p[0] + dx, p[1] + dy];
-  if ('pts' in i) { i.pts = i.pts.map(m); if (i.t === 'shape' && i.line) i.line = i.line.map(m); } else { i.x += dx; i.y += dy; }
+  if ('pts' in i) { i.pts = i.pts.map(m); if (i.t === 'shape' && i.line) i.line = i.line.map(m); if (i.t === 'house' && i.doors) i.doors = i.doors.map(m); } else { i.x += dx; i.y += dy; }
 }
 /** The box round everything on a map, for "show it all" and for export. */
 /** The box round what the party has explored. */
