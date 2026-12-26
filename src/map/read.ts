@@ -4,8 +4,11 @@ import { boxOf, dist, doorSeg, floorOf, inFloor, inRing, letsSight, lineDistance
 import type { Door, GameMap, Key, Pt, Shape, Sym } from '../lib/model';
 import { doorKind, MARKS } from './catalog';
 import { those } from './paint';
+import { survey } from './survey';
 
-export interface Place { code: string; name: string; at: Pt; box: Box; outline: Pt[][]; says: string[] }
+export interface Place { code: string; name: string; at: Pt; box: Box; outline: Pt[][]; says: string[];
+  /** In open country, feet above the sea or the lowest ground, to the nearest ten. */
+  high?: number }
 /** From one place to another, or to `off` the map, crossing no third. `doors` are those at its two ends, and `between` those along it. Lengths are in the map's unit. */
 export interface Way { a: string; b: string; off?: string; doors: [string | null, string | null]; between: string[]; long: number; wide: number; line: Pt[]; says: string }
 export interface Exit { from: string; kind: string; to: string; at: Pt }
@@ -14,11 +17,11 @@ export interface Reading { places: Place[]; ways: Way[]; exits: Exit[]; loops: n
 // ---- words ----
 const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 const turnOf = (dx: number, dy: number) => (Math.atan2(dx, -dy) * 180) / Math.PI;
-const wind = (dx: number, dy: number) => WINDS[Math.round(turnOf(dx, dy) / 45 + 8) % 8]!;
+export const wind = (dx: number, dy: number) => WINDS[Math.round(turnOf(dx, dy) / 45 + 8) % 8]!;
 const DOOR: Record<string, string> = { door: 'Door', double: 'Double door', arch: 'Archway', secret: 'Secret door', locked: 'Locked door', trapped: 'Trapped door', portcullis: 'Portcullis', oneway: 'One-way door', window: 'Window' };
 const doorWord = (kind: string | null | undefined) => (kind ? DOOR[kind] ?? doorKind(kind).label : 'Opening');
-const and = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
-const cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1), low = (s: string) => s.slice(0, 1).toLowerCase() + s.slice(1), a = (s: string) => `${/^[aeiou]/i.test(s) ? 'an' : 'a'} ${low(s)}`;
+export const and = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
+export const cap = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1), low = (s: string) => s.slice(0, 1).toLowerCase() + s.slice(1), a = (s: string) => `${/^[aeiou]/i.test(s) ? 'an' : 'a'} ${low(s)}`;
 const same = (p: Pt, q: Pt, by = .02) => dist(p, q) < by;
 
 // ---- outlines ----
@@ -168,6 +171,7 @@ function courses(from: Joint, first: Node, joints: Joint[], loose: { door: Door;
 }
 
 export function read(map: GameMap): Reading {
+  if (map.land) return survey(map);
   const { nodes, joints, loose, faults } = plan(map), { per, unit } = map.scale, { items } = map, places = nodes.filter((n) => n.place);
   const measure = (squares: number) => { const v = squares * per; return v >= 10 ? Math.round(v / 5) * 5 : Math.round(v * 2) / 2; }, say = (squares: number) => `${measure(squares)} ${unit}`;
   const holds = (n: Node, p: Pt) => inFloor(n.rings, ...p);

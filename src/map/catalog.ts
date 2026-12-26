@@ -3,6 +3,7 @@
 import doorsKdl from '../../content/doors.kdl';
 import symbolsKdl from '../../content/symbols.kdl';
 import looksKdl from '../../content/looks.kdl';
+import terrainKdl from '../../content/terrain.kdl';
 
 export interface DoorKind { id: string; label: string; sight: 'open' | 'always' }
 export const DOORS: DoorKind[] = doorsKdl.map((d) => ({ id: d.args[0], label: d.props.label, sight: d.props.sight }));
@@ -29,6 +30,8 @@ export interface MapColours {
   thick?: number;
   /** Squares drawn over the rock as strongly as over the floors. */
   squares?: boolean;
+  /** Open country drawn as hexes, one square across each. */
+  hexes?: boolean;
   water?: string; sky?: string; deck?: string;
 }
 export interface Look { id: string; label: string; scheme: 'light' | 'dark'; font: string; ui: Record<string, string>; map: MapColours }
@@ -37,3 +40,14 @@ export const LOOKS: Look[] = looksKdl.map((l) => ({
   ui: l.children.find((c) => c.name === 'ui')!.props,
   map: l.children.find((c) => c.name === 'map')!.props as unknown as MapColours,
 }));
+
+export interface Terrain { id: string; label: string; color: string; ink: string; glyphs: string[];
+  /** Trees stand on it, and hide what is behind them. */
+  trees?: boolean }
+export const TERRAIN_FAMILIES = terrainKdl.map((f) => ({
+  label: f.args[0] as string,
+  items: f.children.map((t): Terrain => ({ id: t.args[0], label: t.props.label, color: t.props.color, ink: t.props.ink, glyphs: t.props.glyphs.split(' '), ...(f.args[0] === 'Woods' || f.args[0] === 'Evergreen' || f.args[0] === 'Jungle' ? { trees: true } : {}) })),
+}));
+export const TERRAIN = new Map(TERRAIN_FAMILIES.flatMap((f) => f.items).map((t) => [t.id, t]));
+/** Ground that is water: a coast runs wherever it meets any other. */
+export const WET = new Set(['water', 'deep-water', 'reefs']);

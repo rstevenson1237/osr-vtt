@@ -1,5 +1,5 @@
 // Reads what is drawn on a map out of a file. Nothing in a file is trusted: each thing is rebuilt from the parts it should have.
-import { DOORS, doorKind } from './catalog';
+import { DOORS, doorKind, TERRAIN } from './catalog';
 import { band, roughen } from '../lib/geo';
 import type { GameMap, Item, Pt, Scale } from '../lib/model';
 
@@ -27,7 +27,11 @@ function plain(i: any, id: string): Item | null {
       return { id, t: 'shape', form, pts, line, w: num(i.w, 1, 0.1, 50), ...(i.rough ? { rough: true } : {}), ...more };
     }
     case 'area': return pts.length > 2 && ['water', 'sky', 'deck'].includes(i.kind) ? { id, t: 'area', kind: i.kind, pts } : null;
-    case 'wall': case 'pen': case 'road': case 'river': return pts.length > 1 ? { id, t: i.t, pts } : null;
+    case 'wall': case 'pen': return pts.length > 1 ? { id, t: i.t, pts } : null;
+    case 'road': case 'river': return pts.length > 1 ? { id, t: i.t, pts, ...(i.name ? { name: str(i.name, '', 200) } : {}), ...(i.w ? { w: num(i.w, 1, 0.1, 20) } : {}) } : null;
+    case 'ground': return pts.length > 2 && TERRAIN.has(i.kind) ? { id, t: 'ground', kind: i.kind, pts, ...(i.name ? { name: str(i.name, '', 200) } : {}) } : null;
+    case 'contour': return pts.length > 2 ? { id, t: 'contour', high: num(i.high), ...(i.down ? { down: true } : {}), pts } : null;
+    case 'border': return pts.length > 2 ? { id, t: 'border', pts } : null;
     case 'door': return { id, t: 'door', x, y, a: num(i.a), kind: DOORS.some((d) => d.id === i.kind) ? i.kind : doorKind('').id, w: num(i.w, 1, 0.1, 50), ...(typeof i.open === 'boolean' ? { open: i.open } : {}) };
     case 'symbol': return { id, t: 'symbol', kind: str(i.kind, 'trap', 60), x, y, a: num(i.a), s: num(i.s, 1, 0.1, 50), ...(i.to ? { to: str(i.to, '', 60) } : {}) };
     case 'text': return { id, t: 'text', x, y, text: str(i.text, '', 500), size: num(i.size, 0.6, 0.1, 20) };
@@ -37,10 +41,10 @@ function plain(i: any, id: string): Item | null {
 }
 
 /** What a map says of itself beside its name, its scale and what is drawn on it. */
-export function manner(m: any): Pick<GameMap, 'look' | 'around' | 'at'> {
+export function manner(m: any): Pick<GameMap, 'look' | 'around' | 'at' | 'land'> {
   const look: Record<string, unknown> = {}, l = m.look && typeof m.look === 'object' ? m.look : {}, at = Array.isArray(m.at) && m.at.length === 3 && m.at.every(Number.isFinite) ? m.at.map((v: number) => num(v, 0, -1e9, 1e9)) : null;
   for (const k of ['paper', 'rock', 'floor', 'wall', 'grid', 'ink', 'water', 'sky', 'deck', 'hatch']) if (colour(l[k], '') || (k === 'hatch' && l[k] === '')) look[k] = l[k];
-  for (const k of ['full', 'fine', 'squares']) if (typeof l[k] === 'boolean') look[k] = l[k];
+  for (const k of ['full', 'fine', 'squares', 'hexes']) if (typeof l[k] === 'boolean') look[k] = l[k];
   if (l.thick) look.thick = num(l.thick, 1, 0.2, 5);
-  return { ...(Object.keys(look).length ? { look } : {}), ...(m.around === 'sea' ? { around: 'sea' as const } : {}), ...(at ? { at } : {}) };
+  return { ...(Object.keys(look).length ? { look } : {}), ...(m.around === 'sea' ? { around: 'sea' as const } : {}), ...(at ? { at } : {}), ...(TERRAIN.has(m.land?.base) && points([m.land.size]).length ? { land: { base: m.land.base, size: [num(m.land.size[0], 10, 1, 2000), num(m.land.size[1], 10, 1, 2000)] as Pt } } : {}) };
 }

@@ -17,12 +17,12 @@ interface Hole { a: string; b: string; at: Pt; wide: number }
 type Wind = 'north' | 'east' | 'south' | 'west';
 const OUT: Record<Wind, Pt> = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] }, TURN: Record<Wind, number> = { north: 0, east: 90, south: 180, west: 270 };
 const isWind = (s: string): s is Wind => s in OUT;
-const pt = (v: unknown, what: string): Pt => { const m = /^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/.exec(String(v)); if (!m) throw new Error(`${what}: "${v}" is not a place such as "4,7.5"`); return [+m[1]!, +m[2]!]; };
-const isPt = (v: unknown) => /^\s*-?[\d.]+\s*,\s*-?[\d.]+\s*$/.test(String(v));
-const pts = (v: unknown, what: string) => String(v).trim().split(/\s+(?=-?[\d.]+\s*,)/).map((p) => pt(p, what));
+export const pt = (v: unknown, what: string): Pt => { const m = /^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/.exec(String(v)); if (!m) throw new Error(`${what}: "${v}" is not a place such as "4,7.5"`); return [+m[1]!, +m[2]!]; };
+export const isPt = (v: unknown) => /^\s*-?[\d.]+\s*,\s*-?[\d.]+\s*$/.test(String(v));
+export const pts = (v: unknown, what: string) => String(v).trim().split(/\s+(?=-?[\d.]+\s*,)/).map((p) => pt(p, what));
 const words = (v: unknown) => String(v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-const box = (l: Line, what: string): [Pt, Pt] => { const a = pt(l.props.at, `${what} at`), m = /^([\d.]+)x([\d.]+)$/.exec(String(l.props.size)); if (!m) throw new Error(`${what} size: "${l.props.size}" is not a size such as "6x4"`); return [a, [a[0] + +m[1]!, a[1] + +m[2]!]]; };
-const spin = (deg: number, [cx, cy]: Pt) => { const t = (deg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t); return ([x, y]: Pt): Pt => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]; };
+export const box = (l: Line, what: string): [Pt, Pt] => { const a = pt(l.props.at, `${what} at`), m = /^([\d.]+)x([\d.]+)$/.exec(String(l.props.size)); if (!m) throw new Error(`${what} size: "${l.props.size}" is not a size such as "6x4"`); return [a, [a[0] + +m[1]!, a[1] + +m[2]!]]; };
+export const spin = (deg: number, [cx, cy]: Pt) => { const t = (deg * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t); return ([x, y]: Pt): Pt => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]; };
 const NAMES = 'map look room add cut way exit put pillars area wall text move turn remove name use answer';
 
 /** A room's outline in the box it is given. */

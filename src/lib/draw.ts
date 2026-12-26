@@ -3,7 +3,7 @@
 import { SITES, TERRAIN, type Look } from './content';
 import type { Actor, GameMap, Item, Key, Pt } from './model';
 import { groundOf, hexAt, hexCentre, hexCorners, hexKey, hexOf, itemBox } from './geo';
-import { drawGlyphs } from './hexart';
+import { drawGlyphs } from '../map/glyphs';
 import { coloursOf, ground, lines, squares, those, trace, writing } from '../map/paint';
 import type { Surface } from '../map/surface';
 

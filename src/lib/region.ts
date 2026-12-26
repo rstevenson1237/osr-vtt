@@ -5,6 +5,7 @@ import { creatures, map as clean, place, scales } from './backup';
 import { SYMBOLS } from './content';
 import { dungeonItems, entranceOf } from './generate';
 import { isMapFile, open as openMap } from '../map/file';
+import { boxOf, type Box } from './geo';
 import { newMap, uid, type Campaign, type Creature, type GameMap, type Item, type Key, type Place, type Pt, type Scales } from './model';
 import { ratio, regrid, resized, sightOf } from './scale';
 
@@ -47,8 +48,14 @@ export function readRegion(j: any): Region {
       const lines = (t: 'river' | 'road' | 'pen', v: unknown) => { for (const pts of Array.isArray(v) ? v.slice(0, 500) : []) items.push({ id: uid(), t, pts }); };
       lines('river', m.rivers); lines('road', m.roads); lines('pen', [m.border]);
     } else if (isMapFile(m.map)) {
-      const made = openMap(m.map); Object.assign(base, { look: made.look, around: made.around, at: made.at }); m.scale = made.scale;
-      items.push(...made.items); base.fog.on = true;
+      const made = openMap(m.map); Object.assign(base, { look: made.look, around: made.around, at: made.at, land: made.land }); base.fog.on = !made.land;
+      if (!made.land) { items.push(...made.items); m.scale = made.scale; } else {
+        // Open country comes in whole on the squares its setting asks for, with the places of this region alone.
+        const own = new Set([...list(m.keys).map((k) => k.code), ...bordered(made)]), size = m.scale ? ratio(made.scale, { per: Number(m.scale.per), unit: String(m.scale.unit) }) : 1;
+        made.items = made.items.filter((i) => !(i.t === 'key' && !own.has(i.n)) && !(i.t === 'symbol' && i.of && !own.has(i.of)));
+        if (size > 0 && size !== 1) regrid(made, m.scale, []); else m.scale = made.scale;
+        Object.assign(base, { land: made.land }); items.push(...made.items);
+      }
     } else if (m.dungeon) {
       // artgen's cells are its own: the map's squares are what the setting's scale says.
       const size = ratio({ per: Number(m.dungeon.scale?.perCell), unit: String(m.dungeon.scale?.unit) }, { per: Number(m.scale?.per), unit: String(m.scale?.unit) });
@@ -69,9 +76,14 @@ export function readRegion(j: any): Region {
   return { book, title: String(j.title ?? '').slice(0, 200) || 'Untitled campaign', name: [code, j.name].filter(Boolean).join(' ').slice(0, 200), maps, leads, creatures: creatures(j.creatures), place: here, scales: scales(j.scales) };
 }
 
+/** The regions a map of open country is divided into, by code. */
+const bordered = (m: GameMap) => m.items.flatMap((i) => (i.t === 'border' && i.of ? [i.of] : []));
 const keysOf = (m: GameMap) => m.items.filter((i): i is Key => i.t === 'key');
 /** Where the way into a map is: its first key that leads off it, or else what the map itself shows. */
-export function wayIn(m: GameMap): Pt { const k = keysOf(m).find((x) => x.link) ?? keysOf(m)[0]; return k ? [k.x, k.y] : entranceOf(m); }
+export function wayIn(m: GameMap): Pt { const regions = bordered(m), sites = keysOf(m).filter((x) => !regions.includes(x.n)), k = sites.find((x) => x.link) ?? sites[0]; return k ? [k.x, k.y] : entranceOf(m); }
+
+/** The stretch of a map of open country that its own region covers. */
+export function regionBox(m: GameMap): Box | null { const code = m.region?.split('/').pop(), b = m.land && m.items.find((i) => i.t === 'border' && i.of === code); return b && b.t === 'border' ? boxOf(b.pts) : null; }
 
 /** How far a setting has moved a whole map on its sheet since it came in, when every key it still has says the same. */
 function movedBy(old: GameMap, now: GameMap, f: number): Pt {

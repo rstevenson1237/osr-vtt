@@ -1,7 +1,6 @@
 // The KDL content files as typed catalogs. Labels, colours, hints and shortcuts all come from content/.
 import toolsKdl from '../../content/tools.kdl';
 import sitesKdl from '../../content/sites.kdl';
-import terrainKdl from '../../content/terrain.kdl';
 import tablesKdl from '../../content/tables.kdl';
 import rulesKdl from '../../content/rules.kdl';
 import type { Field } from './model';
@@ -20,20 +19,13 @@ export const TOOL_GROUPS: Tool[][] = toolsKdl.map((g) => g.children.map((t) => (
 export const TOOLS = TOOL_GROUPS.flat();
 export const toolsFor = (kind: MapKind) => TOOL_GROUPS.map((g) => g.filter((t) => t.on.includes(kind))).filter((g) => g.length);
 
-export { DOORS, doorKind, LOOKS, OFTEN, type DoorKind, type Look, type MapColours } from '../map/catalog';
+export { DOORS, doorKind, LOOKS, OFTEN, TERRAIN, TERRAIN_FAMILIES, type DoorKind, type Look, type MapColours, type Terrain } from '../map/catalog';
 
 export interface Art { id: string; label: string; svg: string }
 const markSvg = (m: Mark) => m.parts.map(({ how, d }) => `<path d="${d}" fill="${how === 'solid' ? '{ink}' : how === 'line' ? 'none' : '{fill}'}"${how === 'line' || how === 'blank' ? ` stroke="{ink}" stroke-width="${MARK_LINE}" stroke-linejoin="round" stroke-linecap="round"` : ''}/>`).join('');
 export const SYMBOL_GROUPS = MARK_GROUPS.map((g) => ({ label: g.label, items: g.items.map((s): Art => ({ id: s.id, label: s.label, svg: markSvg(s) })) }));
 export const SYMBOLS = SYMBOL_GROUPS.flatMap((g) => g.items);
 export const SITES: Art[] = sitesKdl.map((s) => ({ id: s.args[0], label: s.props.label, svg: (MAP_ART as Record<string, { svg: string }>)[s.props.art]!.svg }));
-
-export interface Terrain { id: string; label: string; color: string; ink: string; glyphs: string[] }
-export const TERRAIN_FAMILIES = terrainKdl.map((f) => ({
-  label: f.args[0] as string,
-  items: f.children.map((t): Terrain => ({ id: t.args[0], label: t.props.label, color: t.props.color, ink: t.props.ink, glyphs: t.props.glyphs.split(' ') })),
-}));
-export const TERRAIN = new Map(TERRAIN_FAMILIES.flatMap((f) => f.items).map((t) => [t.id, t]));
 
 export interface Table { id: string; name: string; rows: { text: string; weight: number }[] }
 export const STARTER_TABLES: Table[] = tablesKdl.map((t, i) => ({

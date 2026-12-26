@@ -3,6 +3,7 @@
 import { floorOf, inFloor, type Box } from '../lib/geo';
 import type { Area, Door, GameMap, Item, Pt, Shape, Sym } from '../lib/model';
 import { MARK_LINE, MARKS, type MapColours } from './catalog';
+import { country } from './country';
 import type { Ctx, Surface } from './surface';
 
 type Of<T, I = Item> = I extends { t: infer U } ? (T extends U ? I : never) : never;
@@ -25,12 +26,12 @@ export function squares(c: Ctx, [x0, y0, x1, y1]: Box, colour: string, width: nu
 /** What only the referee sees until somebody finds it. */
 export const unfound = (i: Item) => (i.t === 'door' && i.kind === 'secret' && !i.open) || (i.t === 'symbol' && !!MARKS.get(i.kind)?.secret);
 /** Rivers and roads. */
-export function lines(c: Ctx, items: Item[]) {
+export function lines(c: Ctx, items: Item[], times = 1) {
   for (const l of [...those(items, 'river'), ...those(items, 'road')]) {
-    const river = l.t === 'river';
+    const river = l.t === 'river', t = times * (l.w ?? 1);
     c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath(); smooth(c, l.pts); c.strokeStyle = river ? '#ffffffb0' : '#fff8e8c0'; c.lineWidth = river ? .3 : .24; c.stroke();
-    c.beginPath(); smooth(c, l.pts); c.strokeStyle = river ? '#2f74a3' : '#6b4a2a'; c.lineWidth = river ? .17 : .1; if (!river) c.setLineDash([.28, .2]); c.stroke(); c.setLineDash([]);
+    c.beginPath(); smooth(c, l.pts); c.strokeStyle = river ? '#ffffffb0' : '#fff8e8c0'; c.lineWidth = (river ? .3 : .24) * t; c.stroke();
+    c.beginPath(); smooth(c, l.pts); c.strokeStyle = river ? '#2f74a3' : '#6b4a2a'; c.lineWidth = (river ? .17 : .1) * t; if (!river) c.setLineDash([.28 * times, .2 * times]); c.stroke(); c.setLineDash([]);
   }
 }
 /** What is drawn and written freehand, `halo` keeping the words clear of what is under them. */
@@ -116,6 +117,8 @@ function planks(c: Ctx, pts: Pt[]) {
 }
 
 export interface GroundOptions {
+  /** Of open country: how many of its squares across one drawn square is. */
+  square?: number;
   /** What is on the surface, in squares, and how many of its pixels one square is. */
   box: Box; k: number;
   grid?: boolean;
@@ -127,6 +130,7 @@ export interface GroundOptions {
   font?: string;
 }
 export function ground(s: Surface, map: GameMap, col: MapColours, o: GroundOptions) {
+  if (map.land) { country(s, map, col, o); return; }
   const { c } = s, { items } = map, { k } = o, px = 1 / k, thick = col.thick ?? 1, rings = floorOf(items), [X0, Y0, X1, Y1] = o.box;
   const floor = () => { c.beginPath(); for (const r of rings) trace(c, r, true); }, sheet = (fill: string | CanvasPattern) => { c.fillStyle = fill; c.fillRect(X0, Y0, X1 - X0, Y1 - Y0); };
   const sea = map.around === 'sea';

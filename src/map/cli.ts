@@ -1,5 +1,6 @@
 // The maps of OSR VTT without its screen, for a book to run with Node and nothing else. `npm run build:map` makes it, one file: osr-map.mjs.
 //   draw FILE --fit 880x680px [--part HA.1,HA.2] [--players] [--rulers] [--from CODE]   the page as SVG; --from is what is seen from there
+//        of open country: --regions, the regions alone; --part D, one region; --square 0.5, finer squares
 //   read FILE [CODE ...]                    what a visitor finds, in plain words
 //   check FILE [--brief BRIEF]              what is wrong with the file, or nothing
 //   write FILE                              the file again, its places, ways and words made anew
@@ -14,11 +15,13 @@ import { seenFrom } from '../lib/geo';
 import type { GameMap } from '../lib/model';
 import { hold } from './brief';
 import { Draft, type Hole, type Line } from './design';
+import { Country } from './lay';
 import { open, text, write, VERSION, type MapFile } from './file';
 import { page } from './page';
 import { read } from './read';
+import { regionsOf } from './survey';
 
-const [what, file, ...rest] = process.argv.slice(2), flag = (n: string) => rest.includes(n), value = (n: string) => (flag(n) ? rest[rest.indexOf(n) + 1] : undefined), VALUES = ['--fit', '--part', '--font', '--from', '--brief', '--out'];
+const [what, file, ...rest] = process.argv.slice(2), flag = (n: string) => rest.includes(n), value = (n: string) => (flag(n) ? rest[rest.indexOf(n) + 1] : undefined), VALUES = ['--fit', '--part', '--font', '--from', '--brief', '--out', '--square'];
 const said = rest.filter((x, i) => !x.startsWith('--') && !VALUES.includes(rest[i - 1] ?? ''));
 const say = (s: string) => new Promise<void>((ok) => { process.stdout.write(s, () => ok()); });
 const layouts = Object.fromEntries((layoutsKdl as Line[]).map((l) => [String(l.args[0]), l.children]));
@@ -35,8 +38,12 @@ function faults(f: MapFile): string[] {
   for (const k of ['places', 'ways', 'exits'] as const) if (JSON.stringify(now[k]) !== JSON.stringify(f[k])) out.push(`its ${k} are not what is drawn: write the file again`);
   return [...new Set([...out, ...unplaced(open(f))])];
 }
-const unplaced = (map: GameMap) => page(map, read(map).places, { fit: { w: 880, h: 680, unit: 'px' } }).unplaced.map((l) => `"${l}" finds no room on the page`);
-async function keep(d: Draft, out: string) {
+/** What finds no room to be named: on the page, or on a country's page of regions and each region's own. */
+function unplaced(map: GameMap): string[] {
+  const { places } = read(map), fit = { w: 880, h: 680, unit: 'px' as const }, regions = map.land ? regionsOf(map).map((r) => r.code) : [];
+  return [{ regions: regions.length > 0 }, ...regions.map((r) => ({ part: [r] }))].flatMap((ask) => page(map, places, { fit, ...ask }).unplaced.map((l) => `"${l}" finds no room on the ${'part' in ask ? `page of ${ask.part[0]}` : 'page'}`));
+}
+async function keep(d: Draft | Country, out: string) {
   // A brief's colours are its book's, so the map takes them.
   const brief = briefIn(); d.run(brief?.children.filter((l) => l.name === 'look') ?? []);
   const first = write(d.map, d.id, { answers: d.answers }), v = hold(d.map, first, brief, d.answers), f = write(d.map, d.id, { answers: v.answers }), wrong = [...v.faults, ...unplaced(d.map)];
@@ -51,18 +58,18 @@ try {
     if (what === 'undo') {
       const kept = existsSync(was) ? (JSON.parse(readFileSync(was, 'utf8')) as string[]) : [], last = kept.pop(); if (last === undefined) throw new Error('there is no change to take back');
       writeFileSync(file, last); if (kept.length) writeFileSync(was, JSON.stringify(kept)); else rmSync(was);
-    } else if (what === 'design') { const out = value('--out'); if (!out) throw new Error('--out: say which file the map goes in'); await keep(new Draft().run(lines(source), layouts), out); }
+    } else if (what === 'design') { const out = value('--out'); if (!out) throw new Error('--out: say which file the map goes in'); const script = lines(source); await keep(script.some((l) => l.name === 'map' && l.props.land) ? new Country().run(script) : new Draft().run(script, layouts), out); }
     else {
       const j = JSON.parse(source) as MapFile, map = open(j);
       if (what === 'draw') {
         const from = value('--from'), at = from ? read(map).places.find((p) => p.code === from)?.at : undefined; if (from && !at) throw new Error(`there is no ${from}`);
-        const got = page(map, read(map).places, { fit: fit(value('--fit') ?? '880x680px'), players: flag('--players') || !!at, rulers: flag('--rulers'), ...(at ? { seen: seenFrom(map, at, 40) } : {}), ...(value('--part') ? { part: value('--part')!.split(',') } : {}), ...(value('--font') ? { font: value('--font')! } : {}) }); await say(flag('--json') ? JSON.stringify(got) : got.svg);
+        const got = page(map, read(map).places, { fit: fit(value('--fit') ?? '880x680px'), players: flag('--players') || !!at, rulers: flag('--rulers'), regions: flag('--regions'), ...(value('--square') ? { square: Number(value('--square')) } : {}), ...(at ? { seen: seenFrom(map, at, 40) } : {}), ...(value('--part') ? { part: value('--part')!.split(',') } : {}), ...(value('--font') ? { font: value('--font')! } : {}) }); await say(flag('--json') ? JSON.stringify(got) : got.svg);
       }
       if (what === 'check') { const got = faults(j); await say(flag('--json') ? JSON.stringify(got) : got.map((f) => `${f}\n`).join('')); process.exitCode = got.length ? 1 : 0; }
       if (what === 'write') await say(text(write(map, j.id, j)));
       if (what === 'change') {
         const r = read(map), openings: Hole[] = r.ways.filter((w) => w.b && w.line.length === 1 && !w.doors[0]).map((w) => ({ a: w.a, b: w.b, at: w.line[0]!, wide: w.wide / map.scale.per }));
-        const d = new Draft(map, openings, j.answers).run(lines(said.join('\n')), layouts); writeFileSync(was, JSON.stringify([...(existsSync(was) ? (JSON.parse(readFileSync(was, 'utf8')) as string[]) : []), source])); await keep(d, file);
+        const asked = lines(said.join('\n')), d = map.land ? new Country(map, j.answers).run(asked) : new Draft(map, openings, j.answers).run(asked, layouts); writeFileSync(was, JSON.stringify([...(existsSync(was) ? (JSON.parse(readFileSync(was, 'utf8')) as string[]) : []), source])); await keep(d, file);
       }
       if (what === 'read') {
         const r = read(map), mine = (c: string) => !said.length || said.includes(c);

@@ -26,9 +26,17 @@ export interface Key { id: string; t: 'key'; n: string; name: string; note: stri
 export interface Met { name: string; count: string }
 /** A creature from a setting's Bestiary, or one of its Named Creatures. */
 export interface Creature { name: string; ad: string; ma: number; special: string; numbers: string; note: string; named?: boolean }
-export interface Line { id: string; t: 'road' | 'river'; pts: Pt[] }
+export interface Line { id: string; t: 'road' | 'river'; pts: Pt[]; name?: string;
+  /** Against the usual width. A track is a narrow road. */
+  w?: number }
+/** A stretch of country of one kind, from content/terrain.kdl. What is laid later lies on top. */
+export interface Ground { id: string; t: 'ground'; kind: string; pts: Pt[]; name?: string }
+/** A line of equal height, in feet above the sea. The ground inside it is higher, or with `down`, lower. */
+export interface Contour { id: string; t: 'contour'; high: number; down?: boolean; pts: Pt[] }
+/** The edge of a region, whose key it belongs to. */
+export interface Border { id: string; t: 'border'; pts: Pt[] }
 /** `o` is a thing's place among the others. Only rooms use it, where lists are put together from pieces that arrive in any order. */
-export type Item = (Shape | Area | Wall | Door | Sym | Text | Pen | Key | Line) & { o?: number;
+export type Item = (Shape | Area | Wall | Door | Sym | Text | Pen | Key | Line | Ground | Contour | Border) & { o?: number;
   /** The place it belongs to, by its key's number. Without one, the key that stands on a floor says it. */
   of?: string };
 
@@ -47,6 +55,8 @@ export interface GameMap {
   look?: Partial<MapColours>;
   /** What lies round the floors in place of rock. */
   around?: 'sea';
+  /** A map of open country, `size` squares across and down, with one kind of ground under everything laid on it. */
+  land?: { base: string; size: Pt };
   /** Where its corner stands in the world: east, north and up. */
   at?: [number, number, number];
   items: Item[];
