@@ -1,0 +1,50 @@
+// What a town, a village or a castle is made of, seen from above.
+// building: how its roof is drawn. gable and hip have a ridge, flat a parapet; cut is rooms in the rock, and under a cellar, which players
+//   are not shown. A tall one sees over walls and roofs.
+// wall: how thick, in feet. One that stops nobody can be seen and climbed over.
+building "home" label="Home" roof="#dcb878" form="gable"
+building "hut" label="Hut" roof="#cdb582" form="hip"
+building "inn" label="Inn" roof="#c96a4b" form="gable"
+building "shop" label="Shop" roof="#d98d58" form="gable"
+building "workshop" label="Workshop" roof="#b98350" form="gable"
+building "forge" label="Forge" roof="#93705f" form="gable"
+building "store" label="Storehouse" roof="#b9a27c" form="gable"
+building "stable" label="Stable" roof="#a88b62" form="gable"
+building "boathouse" label="Boathouse" roof="#8fa3a8" form="gable"
+building "mill" label="Mill" roof="#bda98c" form="hip"
+building "hall" label="Hall" roof="#7c8caa" form="hip"
+building "barracks" label="Barracks" roof="#8b9098" form="gable"
+building "temple" label="Temple" roof="#9d86b3" form="hip"
+building "tomb" label="Tomb" roof="#b1b0a6" form="flat"
+building "tower" label="Tower" roof="#a7a6a3" form="flat" tall=#true
+building "gatehouse" label="Gatehouse" roof="#a7a6a3" form="flat" tall=#true
+building "keep" label="Keep" roof="#96979b" form="flat" tall=#true
+building "stall" label="Stall" roof="#e3a08a" form="tent"
+building "tent" label="Tent" roof="#e9dfc6" form="tent"
+building "ruin" label="Ruin" roof="#cfc8ba" form="ruin"
+building "cut-rooms" label="Rooms cut in the rock" roof="#cbbba4" form="cut"
+building "cellar" label="Cellar" roof="#e8e2d6" form="under"
+
+wall "stone" label="Stone wall" feet=8 stops=#true
+wall "inner" label="Inner wall" feet=5 stops=#true
+wall "palisade" label="Palisade" feet=3 stops=#true
+wall "fence" label="Fence" feet=1 stops=#false
+wall "hedge" label="Hedge" feet=5 stops=#false
+wall "bank" label="Earth bank" feet=14 stops=#false
+wall "rubble" label="Broken wall" feet=7 stops=#false
+
+paving "earth" label="Street" color="#d9c6a0" edge="#a58e64"
+paving "stone" label="Paved street" color="#d3d0c8" edge="#8f8a80"
+paving "boards" label="Jetty or boardwalk" color="#c8a77a" edge="#6d5232"
+paving "bridge" label="Bridge" color="#cbb48c" edge="#5a4630"
+paving "track" label="Path" color="#dccdaa" edge="#b7a47c"
+
+ground "yard" label="Trodden yard" color="#dfcfa9" marks="dot" built=#true
+ground "paved" label="Paved square" color="#d8d5cc" marks="flag" built=#true
+ground "quay" label="Stone quay" color="#c9c5bb" marks="flag" built=#true
+ground "garden" label="Garden" color="#b9cf86" marks="row" built=#true
+ground "field" label="Field" color="#d9d08a" marks="row" built=#true
+ground "graves" label="Burial ground" color="#b5c99a" marks="grave" built=#true
+ground "fungus" label="Fungus beds" color="#b7a7cf" marks="cap" built=#true
+ground "cavern" label="Cave floor" color="#e6dfd0" marks="dot"
+ground "solid" label="Solid rock" color="#8d8579" marks="crack"

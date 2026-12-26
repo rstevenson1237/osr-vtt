@@ -4,6 +4,7 @@ import { dist, doorSeg, inFloor, itemBox, letsSight, nearestOnSeg, outlineSegs, 
 import type { GameMap, Pt } from '../lib/model';
 import { holdLand } from './bounds';
 import type { Line } from './design';
+import { holdTown } from './wards';
 import type { Answer } from './file';
 import { those } from './paint';
 import { longOf, meet, type Reading } from './read';
@@ -16,7 +17,7 @@ const SIZE: Record<string, [number, number]> = { tiny: [0, 15], small: [10, 25],
 export interface Verdict { faults: string[]; answers: Answer[]; figures: string }
 
 export function hold(map: GameMap, r: Reading & { id?: string }, brief: Line | undefined, answers: Answer[]): Verdict {
-  if (map.land) return holdLand(map, r, brief, answers);
+  if (map.land) return map.land.town ? holdTown(map, r, brief, answers) : holdLand(map, r, brief, answers);
   const faults = [...r.faults, ...drawn(map, r)], known: Answer[] = [];
   if (!brief) return { faults, answers, figures: figures(map, r) };
   const codes = new Set<string>(), per = map.scale.per, place = (c: string) => r.places.find((p) => p.code === c), told = new Set<string>(), say = (must: string, met: boolean, answer: string) => { known.push({ must, answer, met }); if (!met) faults.push(`must ${must}: ${answer}`); };

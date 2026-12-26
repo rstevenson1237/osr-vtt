@@ -54,7 +54,7 @@
         : (() => { const b = itemBox(i); return p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]; })()));
       if (found) return found;
     }
-    return floors ? list.find((i) => i.t === 'shape' && inRing(i.pts, p[0], p[1])) : undefined;
+    return floors ? list.find((i) => (i.t === 'shape' || i.t === 'house') && inRing(i.pts, p[0], p[1])) : undefined;
   }
   const hitToken = (p: Pt) => [...app.here].reverse().find((a) => (a.side === 'party' || !dark([a.x, a.y])) && dist([a.x, a.y], p) < Math.max(0.45, (touch ? 18 : 0) / app.view.k));
   const single = $derived(app.items.length === 1 ? app.items[0] : undefined);

@@ -7,7 +7,8 @@
 //   design SCRIPT --out FILE [--brief BRIEF]    a map drawn from nothing by a file of commands, and what is wrong with it
 //   change FILE [--brief BRIEF] 'COMMANDS'  the commands done to a map; `undo FILE` takes back the last change
 //   layouts                                 the ready arrangements of rooms, and what each does in play
-// draw, check and write print JSON where --json asks for it. FILE may be - for what is piped in. The commands are in src/map/design.ts.
+// draw, check and write print JSON where --json asks for it. FILE may be - for what is piped in. The commands are in src/map/design.ts for a dungeon,
+// lay.ts for open country and build.ts for a town.
 import { parse } from '@bgotink/kdl';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import layoutsKdl from '../../content/layouts.kdl';
@@ -16,6 +17,7 @@ import type { GameMap } from '../lib/model';
 import { hold } from './brief';
 import { Draft, type Hole, type Line } from './design';
 import { Country } from './lay';
+import { Town } from './build';
 import { open, text, write, VERSION, type MapFile } from './file';
 import { page } from './page';
 import { read } from './read';
@@ -58,7 +60,7 @@ try {
     if (what === 'undo') {
       const kept = existsSync(was) ? (JSON.parse(readFileSync(was, 'utf8')) as string[]) : [], last = kept.pop(); if (last === undefined) throw new Error('there is no change to take back');
       writeFileSync(file, last); if (kept.length) writeFileSync(was, JSON.stringify(kept)); else rmSync(was);
-    } else if (what === 'design') { const out = value('--out'); if (!out) throw new Error('--out: say which file the map goes in'); const script = lines(source); await keep(script.some((l) => l.name === 'map' && l.props.land) ? new Country().run(script) : new Draft().run(script, layouts), out); }
+    } else if (what === 'design') { const out = value('--out'); if (!out) throw new Error('--out: say which file the map goes in'); const script = lines(source); const land = script.find((l) => l.name === 'map' && l.props.land); await keep(land ? (land.props.town === 'yes' ? new Town() : new Country()).run(script) : new Draft().run(script, layouts), out); }
     else {
       const j = JSON.parse(source) as MapFile, map = open(j);
       if (what === 'draw') {
@@ -69,7 +71,7 @@ try {
       if (what === 'write') await say(text(write(map, j.id, j)));
       if (what === 'change') {
         const r = read(map), openings: Hole[] = r.ways.filter((w) => w.b && w.line.length === 1 && !w.doors[0]).map((w) => ({ a: w.a, b: w.b, at: w.line[0]!, wide: w.wide / map.scale.per }));
-        const asked = lines(said.join('\n')), d = map.land ? new Country(map, j.answers).run(asked) : new Draft(map, openings, j.answers).run(asked, layouts); writeFileSync(was, JSON.stringify([...(existsSync(was) ? (JSON.parse(readFileSync(was, 'utf8')) as string[]) : []), source])); await keep(d, file);
+        const asked = lines(said.join('\n')), d = map.land ? (map.land.town ? new Town(map, j.answers) : new Country(map, j.answers)).run(asked) : new Draft(map, openings, j.answers).run(asked, layouts); writeFileSync(was, JSON.stringify([...(existsSync(was) ? (JSON.parse(readFileSync(was, 'utf8')) as string[]) : []), source])); await keep(d, file);
       }
       if (what === 'read') {
         const r = read(map), mine = (c: string) => !said.length || said.includes(c);
