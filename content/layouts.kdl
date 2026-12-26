@@ -1,0 +1,54 @@
+// Arrangements of rooms that play well, drawn by the design commands of src/map/design.ts. `use` puts one on a map, turned or
+// flipped, with the map's own codes for a, b, c and so on. `gives` is what it does in play. Its doors and sizes are a start, to be changed.
+layout "gatehouse" gives="A guarded way in between two guard rooms, and the guards' own way round it" {
+    room "a" at="3,0" size="2x5"; room "b" at="0,0" size="3x5"; room "c" at="5,0" size="3x5"; room "d" at="0,5" size="8x4"
+    way "a" "d" door="portcullis"; way "a" "b" door="secret" at="3,1.5"; way "a" "c" door="door"; way "b" "d" door="door"; way "c" "d" door="door"
+}
+layout "great-room" gives="One large room seen from end to end, and a way behind it that is not" {
+    room "a" at="3,0" size="6x9"; pillars "a" across=2 down=3 edge=1.5; room "b" at="9,0" size="3x3"; room "c" at="9,6" size="3x3"; room "d" at="0,3" size="3x3"
+    way "a" "b" door="door"; way "a" "c" door="door"; way "b" "c" from="south" to="north" door="secret"; way "a" "d" door="double"
+}
+layout "chapel" gives="An axis in plain view to a sanctum, an aisle down each side, and a hidden door behind the altar" {
+    room "a" at="2,10" size="6x2"; room "b" at="3,3" size="4x7"; pillars "b" across=2 down=3 edge=0.8; room "c" at="3,0" size="4x3"; room "d" at="1,0" size="2x10"; room "e" at="7,0" size="2x10"
+    way "a" "b" door="double"; way "b" "c" door="arch" width=2; way "a" "d" door="arch"; way "a" "e" door="arch"; way "b" "d" door="door"; way "c" "e" door="secret"
+}
+layout "crossroads" gives="A crossing everyone uses and somebody watches, and corner rooms that go round it" {
+    room "a" at="4,4" size="4x4" shape="octagon"; room "b" at="0,0" size="4x3"; room "c" at="8,0" size="4x3"; room "d" at="0,9" size="4x3"; room "e" at="8,9" size="4x3"
+    way "b" "a" via="5.5,1.5" to="north"; way "c" "e" from="south" via="10.5,6" to="north" door="door"; way "b" "d" from="south" to="north" door="door"; way "d" "a" via="6.5,10.5" to="south"; way "a" "c" from="east" via="9,6" to="south" door="locked"
+}
+layout "cells" gives="Locked doors down both sides of a passage, and one guard room that sees them all" {
+    room "a" at="0,3" size="10x1"; room "b" at="10,2" size="3x3"; room "c" at="0,0" size="3x3"; room "d" at="3.5,0" size="3x3"; room "e" at="7,0" size="3x3"; room "f" at="0,4" size="3x3"; room "g" at="3.5,4" size="3x3"; room "h" at="7,4" size="3x3"
+    way "a" "b" door="portcullis"; way "a" "c" door="locked"; way "a" "d" door="locked"; way "a" "e" door="locked"; way "a" "f" door="locked"; way "a" "g" door="locked"; way "a" "h" door="locked"; way "g" "h" from="east" to="west" door="secret"
+}
+layout "service-hall" gives="A row of fine rooms with a narrow way behind them for those who serve" {
+    room "a" at="0,3" size="13x2"; room "b" at="0,0" size="4x3"; room "c" at="4,0" size="5x3"; room "d" at="9,0" size="4x3"; room "e" at="0,-2" size="13x1"
+    way "a" "b" door="door"; way "a" "c" door="double"; way "a" "d" door="door"; way "b" "e" door="secret"; way "c" "e" door="door" at="7.5,-1"; way "a" "e" from="east" via="14.5,1" to="east" door="door"
+}
+layout "suite" gives="Rooms one behind another, each more private, and a hidden way out of the last" {
+    room "a" at="0,0" size="5x4"; room "b" at="5,0" size="4x4"; room "c" at="9,0" size="3x4"; room "d" at="7,4" size="5x3"
+    way "a" "b" door="door"; way "b" "c" door="locked"; way "c" "d" door="door"; way "a" "d" from="south" via="2.5,5.5" to="west" door="secret"
+}
+layout "cloister" gives="A ring of rooms round an open court: the short way is across it, in sight of every door" {
+    room "a" at="4,4" size="6x6" sky="yes"; room "b" at="0,0" size="4x4"; room "c" at="4,1" size="6x3"; room "d" at="10,0" size="4x4"; room "e" at="10,4" size="3x6"; room "f" at="10,10" size="4x4"; room "g" at="4,10" size="6x3"; room "h" at="0,10" size="4x4"; room "i" at="1,4" size="3x6"
+    way "b" "c" door="door"; way "c" "d" door="door"; way "d" "e" door="door"; way "e" "f" door="locked"; way "f" "g" door="door"; way "g" "h" door="door"; way "h" "i" door="door"; way "i" "b" door="door"; way "a" "c" door="arch"; way "a" "g" door="arch"; way "a" "e" door="door"
+}
+layout "chapels" gives="A hub with ways to every side, and small rooms round it that all look in" {
+    room "a" at="4,4" size="6x6" shape="round"; room "b" at="5,0" size="4x3"; room "c" at="11,5" size="3x4"; room "d" at="5,11" size="4x3"; room "e" at="0,5" size="3x4"
+    way "a" "b"; way "a" "c" door="door"; way "a" "d"; way "a" "e" doors="none, secret"; way "b" "c" from="east" to="north" door="door"
+}
+layout "streets" gives="Two streets and the lanes between them: always another way round the corner" {
+    room "a" at="0,3" size="15x1"; room "b" at="0,8" size="15x1"; room "c" at="0,0" size="6x3"; room "d" at="7,0" size="8x3"; room "e" at="1,4" size="5x4"; room "f" at="8,4" size="6x4"; room "g" at="0,9" size="7x3"; room "h" at="9,9" size="6x3"
+    way "a" "b" via="7,5"; way "a" "c" door="door"; way "a" "d" door="door"; way "a" "e" door="door"; way "b" "e" door="door" at="4.5,8"; way "b" "f" door="locked"; way "b" "g" door="door"; way "b" "h" door="door"; way "a" "f" door="door" at="9.5,4"
+}
+layout "rings" gives="Bands of passage round a sealed heart, no door facing the next: a party walks the whole of it on the way in" {
+    room "a" at="4,4" size="4x4" shape="octagon"; room "b" at="3,2" size="7x1"; room "c" at="9,3" size="1x7"; room "d" at="2,9" size="7x1"; room "e" at="2,2" size="1x7"; room "f" at="0,0" size="7x1"; room "g" at="7,0" size="5x1"
+    way "b" "c" door="none"; way "c" "d" door="none"; way "d" "e" door="none"; way "e" "b" door="none"; way "a" "d" door="secret"; way "a" "b" door="locked"; way "f" "g" door="door"; way "g" "c" from="south" via="11,6" to="east" door="door"; way "f" "e" from="south" via="0.5,6" to="west" door="secret"
+}
+layout "ring-hall" gives="A great room alone, a passage all round it, and a way in from each side" {
+    room "a" at="3,3" size="8x6"; room "b" at="1,0" size="12x1"; room "c" at="13,0" size="1x12"; room "d" at="1,11" size="12x1"; room "e" at="0,0" size="1x12"
+    way "b" "c" door="none"; way "c" "d" door="none"; way "d" "e" door="none"; way "e" "b" door="none"; way "a" "b" door="double"; way "a" "c" door="door"; way "a" "d" door="double"; way "a" "e" door="secret"
+}
+layout "caves" gives="A great cave ringed by lesser ones, with crawls from each to the next" {
+    room "a" at="4,4" size="8x6" shape="cave"; room "b" at="0,0" size="4x4" shape="cave"; room "c" at="7,-1" size="4x3" shape="cave"; room "d" at="13,2" size="4x4" shape="cave"; room "e" at="12,10" size="5x4" shape="cave"; room "f" at="1,10" size="5x4" shape="cave"
+    way "b" "a" from="east" to="north" rough="yes" wander=0.2; way "c" "a" rough="yes" wander=0.2; way "c" "d" rough="yes" width=0.5 wander=0.3; way "d" "e" rough="yes" wander=0.4; way "a" "e" from="south" rough="yes" wander=0.3; way "e" "f" rough="yes" width=0.5 wander=0.5; way "a" "f" from="west" to="north" rough="yes" wander=0.3
+}

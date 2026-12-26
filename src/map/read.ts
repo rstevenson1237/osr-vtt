@@ -36,7 +36,7 @@ function sidesOf(ring: Pt[], inside: (x: number, y: number) => boolean): Side[] 
   });
 }
 /** Where two outlines run along each other with a floor on either side. */
-function shared(p: Pt[], q: Pt[]): Seg[] {
+export function shared(p: Pt[], q: Pt[]): Seg[] {
   const out: Seg[] = [];
   for (const s of ringSegs(p)) for (const t of ringSegs(q)) {
     const ux = s[2] - s[0], uy = s[3] - s[1], l = Math.hypot(ux, uy);
@@ -50,7 +50,7 @@ function shared(p: Pt[], q: Pt[]): Seg[] {
   }
   return out;
 }
-const meet = (s: Seg, t: Seg): Pt | null => {
+export const meet = (s: Seg, t: Seg): Pt | null => {
   const d = (s[2] - s[0]) * (t[3] - t[1]) - (s[3] - s[1]) * (t[2] - t[0]); if (Math.abs(d) < 1e-9) return null;
   const f = ((t[0] - s[0]) * (t[3] - t[1]) - (t[1] - s[1]) * (t[2] - t[0])) / d, g = ((t[0] - s[0]) * (s[3] - s[1]) - (t[1] - s[1]) * (s[2] - s[0])) / d;
   return f > -1e-6 && f < 1 + 1e-6 && g > -1e-6 && g < 1 + 1e-6 ? [s[0] + f * (s[2] - s[0]), s[1] + f * (s[3] - s[1])] : null;
@@ -62,7 +62,7 @@ function along(line: Pt[], p: Pt): { s: number; d: number } {
   return best;
 }
 /** The stretch of a line between two distances along it, in the order asked. */
-function stretch(line: Pt[], from: number, to: number): Pt[] {
+export function stretch(line: Pt[], from: number, to: number): Pt[] {
   const [lo, hi] = [Math.min(from, to), Math.max(from, to)], out: Pt[] = []; let run = 0;
   for (const g of ringSegs(line, false)) {
     const l = Math.hypot(g[2] - g[0], g[3] - g[1]), at = (s: number): Pt => { const f = l ? (s - run) / l : 0; return [g[0] + (g[2] - g[0]) * f, g[1] + (g[3] - g[1]) * f]; };
@@ -71,7 +71,7 @@ function stretch(line: Pt[], from: number, to: number): Pt[] {
   }
   return from > to ? out.reverse() : out;
 }
-const longOf = (line: Pt[]) => ringSegs(line, false).reduce((n, g) => n + Math.hypot(g[2] - g[0], g[3] - g[1]), 0);
+export const longOf = (line: Pt[]) => ringSegs(line, false).reduce((n, g) => n + Math.hypot(g[2] - g[0], g[3] - g[1]), 0);
 
 // ---- the plan: places, passages, and where each opens on another ----
 interface Node { code: string; key?: Key; parts: Shape[]; rings: Pt[][]; /** A passage's middle, or none for a place or a chamber with no key. */ hall?: Shape; place: boolean }
