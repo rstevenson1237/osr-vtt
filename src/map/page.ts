@@ -13,6 +13,10 @@ export interface PageAsk {
   part?: string[];
   /** For the players: no codes, no notes, and nothing secret. */
   players?: boolean;
+  /** Numbers along the edges, for whoever is drawing it. */
+  rulers?: boolean;
+  /** Only these squares, as "x,y". */
+  seen?: string[];
   font?: string;
 }
 const FONT = "'Alegreya Sans', 'Segoe UI', Helvetica, Arial, sans-serif", MARGIN = 1.4;
@@ -36,9 +40,12 @@ export function page(map: GameMap, places: Place[], ask: PageAsk): { svg: string
 
   const s = new SvgSurface(), { c } = s, world = () => c.setTransform(k, 0, 0, k, -box[0] * k, -box[1] * k), flat = () => c.setTransform(1, 0, 0, 1, 0, 0);
   c.save(); c.beginPath(); c.rect(0, 0, mw, mh); c.clip(); world();
+  if (ask.seen) { c.beginPath(); for (const q of ask.seen) { const [x, y] = q.split(',').map(Number) as [number, number]; c.rect(x, y, 1, 1); } c.clip(); }
   ground(s, { ...map, items }, col, { box, k: Math.max(k, 10), grid: true, players: ask.players, font });
   writing(c, items, col.ink, col.floor, font); flat(); c.restore();
   c.strokeStyle = col.ink; c.lineWidth = u; c.strokeRect(.5 * u, .5 * u, mw - u, mh - u);
+
+  if (ask.rulers) for (const [a, b, across] of [[box[0], box[2], true], [box[1], box[3], false]] as const) for (let v = Math.ceil(a / 2) * 2; v < b; v += 2) words(String(v), across ? (v - a) * k : 9 * u, across ? 8 * u : (v - a) * k, 9 * u, true);
 
   const unplaced = ask.players ? [] : labels(s, map, shown, { k, u, font, col, at: ([x, y]) => [(x - box[0]) * k, (y - box[1]) * k], w: mw, h: mh });
   const x = beside ? mw + 10 * u : 0, y = beside ? 0 : mh + 8 * u;
