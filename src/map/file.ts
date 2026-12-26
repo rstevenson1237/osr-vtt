@@ -13,19 +13,19 @@ export interface MapFile extends Pick<GameMap, 'name' | 'scale' | 'look' | 'arou
   drawing: Item[];
   /** What its brief said it must have, and how it does. */
   answers: Answer[];
-  /** The day it was approved. Writing the file again clears it. */
+  /** The day it was approved, and whatever its keeper tells one drawing from another by. Drawing anything on the map clears it; its words made anew do not. */
   approved?: string;
 }
 export const isMapFile = (j: any): boolean => !!j && typeof j === 'object' && j.format === FORMAT;
 
 const neat = (v: unknown): unknown => (typeof v === 'number' ? Math.round(v * 1000) / 1000 || 0 : Array.isArray(v) ? v.map(neat) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => [k, neat(x)])) : v);
 
-export function write(map: GameMap, id: string, more: Pick<MapFile, 'answers'> & { carried?: boolean } = { answers: [] }): MapFile {
+export function write(map: GameMap, id: string, more: Pick<MapFile, 'answers' | 'approved'> & { carried?: boolean } = { answers: [] }): MapFile {
   if (map.kind !== 'square') throw new Error('Only a map on squares can be written as a map file so far.');
   if (map.image) throw new Error('This map lies on a picture, which a map file does not hold.');
   // Everything is read from the numbers as they are written, so that reading the file gives the same words again.
   const drawing = map.items.map((i, n) => { const { o: _o, id: _id, ...rest } = i; return neat({ id: `i${n}`, ...rest, ...(i.t === 'key' && !i.note ? { note: undefined } : {}), ...(i.t === 'key' ? { link: undefined } : {}) }) as Item; });
-  return { format: FORMAT, version: VERSION, id, kind: map.land?.town ? 'town' : map.land ? 'terrain' : 'dungeon', name: map.name, scale: map.scale, ...manner(map), ...(more.carried ? { carried: true as const } : {}), drawing, ...(neat(read({ ...map, items: drawing.map((i, n) => item(i, `i${n}`)!) })) as Reading), answers: more.answers };
+  return { format: FORMAT, version: VERSION, id, kind: map.land?.town ? 'town' : map.land ? 'terrain' : 'dungeon', ...(more.approved ? { approved: more.approved } : {}), name: map.name, scale: map.scale, ...manner(map), ...(more.carried ? { carried: true as const } : {}), drawing, ...(neat(read({ ...map, items: drawing.map((i, n) => item(i, `i${n}`)!) })) as Reading), answers: more.answers };
 }
 /** The map in a file, to draw, to walk on, or to change. */
 export function open(j: any): GameMap {

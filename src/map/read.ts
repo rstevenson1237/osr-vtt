@@ -197,7 +197,7 @@ export function read(map: GameMap): Reading {
       ways.push({ a: place.code, b: sym ? '' : c.node!.code, ...(sym ? { off: sym.to ?? 'Out' } : {}), doors: [j.door?.kind ?? null, end?.door?.kind ?? null], between: c.doors, long: measure(long), wide: measure(Math.min(...c.legs.map((l) => l.hall.hall?.w ?? j.wide))), line: c.line, says: course(c, j, end) });
     }
   }
-  function offMap(s: Sym) { return s.to && s.to !== 'Out' ? `${s.to}, off this map` : 'the way out, off this map'; }
+  function offMap(s: Sym) { return s.to && s.to !== 'Out' ? `${s.to.replace(/^to /i, '')}, off this map` : 'the way out, off this map'; }
   function course(c: Course, from: Joint, to: Joint | null): string {
     // Pieces of one make and width that follow each other are one piece.
     const pieces: { rough: boolean; wide: number; far: number }[] = [];
@@ -243,7 +243,7 @@ export function read(map: GameMap): Reading {
     }
     const things = syms.filter((s) => holds(n, [s.x, s.y]) && s.kind !== 'way-out');
     for (const s of things) says.push(`${MARKS.get(s.kind)?.label ?? cap(s.kind)} ${spot([s.x, s.y])}${s.to ? `, to ${s.to}` : ''}.`);
-    for (const { sym } of offs) if (holds(n, [sym.x, sym.y])) says.push(`Way out ${spot([sym.x, sym.y])}, to ${offMap(sym)}.`);
+    for (const { sym } of offs) if (holds(n, [sym.x, sym.y])) says.push(`Way out ${spot([sym.x, sym.y])}, ${offMap(sym).replace(/^(?!(out|up|down|along|into|through)\b)/, 'to ')}.`);   // a way named for where it goes, not for a place
     for (const t of those(items, 'text')) if (holds(n, [t.x, t.y])) says.push(`The map says "${t.text}" ${spot([t.x, t.y])}.`);
     // From a step inside each entrance.
     for (const { j, side } of mine) {
