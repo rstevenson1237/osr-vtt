@@ -12,9 +12,11 @@ export const doorKind = (id: string) => DOORS.find((d) => d.id === id) ?? DOORS[
 
 /** A drawing in a square from -10 to 10, its parts laid down in order. */
 export interface Mark { id: string; label: string; secret: boolean; parts: { how: 'line' | 'solid' | 'blank' | 'paper'; d: string }[] }
+/** A drawing as content/ writes it. */
+export const drawingOf = (n: { children: { name: string; args: any[] }[] }): Mark['parts'] => n.children.map((p) => ({ how: p.name as 'line', d: p.args[0] }));
 export const MARK_GROUPS = symbolsKdl.filter((n) => n.name === 'group').map((g) => ({
   label: g.args[0] as string,
-  items: g.children.map((s): Mark => ({ id: s.args[0], label: s.props.label, secret: !!s.props.secret, parts: s.children.map((p) => ({ how: p.name as 'line', d: p.args[0] })) })),
+  items: g.children.map((s): Mark => ({ id: s.args[0], label: s.props.label, secret: !!s.props.secret, parts: drawingOf(s) })),
 }));
 export const MARKS = new Map(MARK_GROUPS.flatMap((g) => g.items).map((s) => [s.id, s]));
 export const OFTEN: string[] = symbolsKdl.find((n) => n.name === 'often')!.args;

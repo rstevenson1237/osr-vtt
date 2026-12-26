@@ -6,6 +6,12 @@ const saved = (page: Page) => expect(page.getByTestId('status')).toHaveText('Sav
 /** The colour of one spot on the map, to tell floor from rock. */
 const colour = (page: Page, x: number, y: number) => page.evaluate(([x, y]) => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, r = c.getBoundingClientRect(), k = c.width / r.width; return [...c.getContext('2d')!.getImageData((x! - r.left) * k, (y! - r.top) * k, 1, 1).data].slice(0, 3).join(); }, [x, y]);
 const FLOOR = '255,255,255';
+/** A finished map as a setting's book hands it over: an empty stretch of jungle, or two rooms with a door between, on squares of `per` feet. */
+const drawn = (id: string, scale: object, more: object) => ({ format: 'osr-map', version: 1, id, name: id, scale, ...more });
+const marks = (codes: Record<string, number>, k = 1) => Object.entries(codes).map(([n, x]) => ({ t: 'key', n, name: '', x: x * k, y: 5 * k }));
+const country = (id: string, code: string) => drawn(id, { per: .25, unit: 'miles' }, { land: { base: 'jungle', size: [40, 20] }, drawing: marks({ [code]: 8 }) });
+const twoRooms = (per = 5) => { const k = 5 / per, at = (...p: number[][]) => p.map(([x, y]) => [x! * k, y! * k]), room = (of: string, x: number) => ({ t: 'shape', form: 'rect', of, pts: at([x, 2], [x + 6, 2], [x + 6, 8], [x, 8]) });
+  return drawn('HA', { per, unit: 'feet' }, { drawing: [room('HA.1', 2), room('HA.2', 8), { t: 'wall', pts: at([8, 2], [8, 8]) }, { t: 'door', kind: 'door', x: 8 * k, y: 5 * k, a: 90, w: k }, ...marks({ 'HA.1': 5, 'HA.2': 11 }, k)] }); };
 
 test('draw a room, dig a hole, undo, reload, and it is all still there', async ({ page }) => {
   await page.goto('/'); await page.getByTestId('start-dungeon').click();
@@ -65,21 +71,17 @@ test('a backup brings a campaign back beside the one you have', async ({ page })
   await expect(page.getByText('(from backup)').first()).toBeVisible();
 });
 
-test('make a dungeon and go in', async ({ page }) => {
-  await page.goto('/'); await page.getByTestId('start-generate').click(); await page.getByTestId('use-map').click();
-  await expect(page.getByTestId('toast').or(page.getByRole('tab', { name: 'Keys' })).first()).toBeVisible(); await saved(page);
-});
-
 test('nothing hangs off the side of a phone', async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 360, height: 700 }, hasTouch: true, baseURL: 'http://localhost:4174' });
-  for (const s of ['start', 'draw', 'fight', 'hex', 'generate', 'dice']) { await page.goto(`/?scene=${s}`); await page.waitForTimeout(300); expect(await page.evaluate(() => document.documentElement.scrollWidth), s).toBeLessThanOrEqual(360); }
+  for (const s of ['start', 'draw', 'fight', 'hex', 'dice']) { await page.goto(`/?scene=${s}`); await page.waitForTimeout(300); expect(await page.evaluate(() => document.documentElement.scrollWidth), s).toBeLessThanOrEqual(360); }
   await page.getByRole('button', { name: 'Dice and time' }).click();
   for (const n of ['Dice and time', 'Clear the dice']) { const b = (await (n === 'Clear the dice' ? page.getByRole('button', { name: n }) : page.getByRole('toolbar', { name: n })).boundingBox())!; expect(b.x, n).toBeGreaterThanOrEqual(0); expect(b.x + b.width, n).toBeLessThanOrEqual(360); }
 });
 
 test('the whole party goes down the stairs and into a fight', async ({ page }) => {
-  await page.goto('/?scene=hex'); await page.getByRole('tab', { name: 'Party' }).click();
-  await page.goto('/?scene=play'); await page.getByRole('button', { name: 'Maps' }).click(); await page.getByRole('button', { name: 'Generate' }).click(); await page.getByTestId('use-map').click();
+  const goes = async (key: RegExp) => { await page.getByRole('tab', { name: 'Keys' }).click(); await page.getByRole('button', { name: key }).click(); if (key.test('The Broken Stair')) await page.getByLabel('Leads to').selectOption({ index: 1 }); await page.getByRole('button', { name: 'Go', exact: true }).click(); await expect(page.getByTestId('toast')).toContainText('The party goes to'); };
+  // Out by the stair to the country above, and back down it.
+  await page.goto('/?scene=play'); await goes(/The Broken Stair/); await goes(/Vault mouth/);
   await page.getByRole('tab', { name: 'Party' }).click(); await expect(page.getByRole('button', { name: 'Place on this map' })).toHaveCount(0);
   await page.getByLabel('How many').fill('4'); await page.getByLabel('Kind of foe').fill('Skeleton'); await page.getByLabel(/HP each/).fill('1d8'); await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('Skeleton 4')).toBeVisible();
@@ -216,8 +218,8 @@ test('changing the rules of a campaign can be undone', async ({ page }) => {
 test('a setting\'s creatures stand up from their key, and join from the Bestiary, with their own dice', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const creatures = [{ name: 'Snake Man', ad: '2d6', ma: 2, special: 'Its bite is Lethal Poison.', numbers: '6', note: '*Humanoid*\n\nScaled and patient.' }, { name: 'Kunotewa', ad: '10d6+2', ma: 3, special: '', numbers: '1', note: 'The bone-maker.', named: true }];
-  const jungle = { format: 'setting-tabletop', version: 1, setting: 'the-isle', title: 'The Isle', region: 'E', name: 'The Jungle', creatures, maps: [{ id: 'E', name: 'The Jungle', cols: 40, rows: 20, scale: { per: .25, unit: 'miles' }, picture: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"></svg>',
-    keys: [{ code: 'E.1', name: 'The Foot', note: 'A stair.', x: 8, y: 5, to: [], creatures: [{ name: 'Snake Man', count: '3' }, { name: 'Kunotewa', count: '1' }] }] }] };
+  const jungle = { format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', region: 'E', name: 'The Jungle', creatures, maps: [{ id: 'E', name: 'The Jungle', map: country('E', 'E.1'),
+    keys: [{ code: 'E.1', name: 'The Foot', note: 'A stair.', to: [], creatures: [{ name: 'Snake Man', count: '3' }, { name: 'Kunotewa', count: '1' }] }] }] };
   await page.route((u) => u.pathname.startsWith('/book/'), (r) => r.fulfill({ json: jungle })); await page.goto('/?open=/book/E.json');
   const toast = page.getByTestId('toast'), row = (name: string) => page.locator('li', { has: page.locator('.name', { hasText: new RegExp(`^${name}$`) }) });
   await page.getByRole('button', { name: /The Foot/ }).click(); await page.getByRole('button', { name: '3 × Snake Man' }).click(); await expect(toast).toContainText('Snake Man 1 to 3 are on the map.');
@@ -230,8 +232,8 @@ test('a setting\'s creatures stand up from their key, and join from the Bestiary
 });
 test('a region\'s own dice: a move in a dungeon, the Danger die, and the weather outside', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const six = (w: string) => Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, `${w} ${n}`])), key = (code: string, to: string) => ({ code, name: code, note: 'x', x: 8, y: 5, to: [to] });
-  const region = (code: string, name: string, rating: string, die: string, to: string) => ({ format: 'setting-tabletop', version: 1, setting: 'the-isle', title: 'The Isle', region: code, name, rating, die, rows: six(name), weather: six('Sky'), distance: six('Far'), maps: [{ id: code, name, cols: 40, rows: 20, scale: { per: 5, unit: 'feet' }, picture: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"></svg>', keys: [key(`${code}.1`, to)] }] });
+  const six = (w: string) => Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, `${w} ${n}`])), key = (code: string, to: string) => ({ code, name: code, note: 'x', to: [to] });
+  const region = (code: string, name: string, rating: string, die: string, to: string) => ({ format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', region: code, name, rating, die, rows: six(name), weather: six('Sky'), distance: six('Far'), maps: [{ id: code, name, map: code === 'HA' ? twoRooms() : country(code, `${code}.1`), keys: [key(`${code}.1`, to)] }] });
   await page.route((u) => u.pathname.startsWith('/book/'), (r) => r.fulfill({ json: r.request().url().includes('HA') ? region('HA', 'Vault', 'DANGEROUS', 'd10', 'E.1') : region('E', 'Jungle', 'WILD', 'd8', 'HA.1') }));
   const toast = page.getByTestId('toast'), clock = page.getByRole('button', { name: 'Clock and timers' }), danger = page.getByRole('button', { name: /^Danger \d$/ });
   await page.goto('/?open=/book/E.json'); await expect(toast).toContainText('new campaign'); await saved(page); await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('HA Vault is in.'); await toast.getByRole('button', { name: 'Bring the party in' }).click();
@@ -245,11 +247,10 @@ test('a region\'s own dice: a move in a dungeon, the Danger die, and the weather
   await page.getByTestId('pass').click(); await expect(clock).toContainText('watch 2'); await page.getByRole('button', { name: /^E\.1/ }).click(); await page.getByRole('button', { name: 'Go', exact: true }).click(); await expect(danger).toHaveText('Danger 6');
 });
 test('a region opens from its setting\'s page, keyed, and its keys lead to the region next door', async ({ page }) => {
-  const room = (id: string, x: number) => ({ id, shape: 'rect', x, y: 2, w: 6, h: 6, number: false, label: id }), key = (code: string, name: string, x: number, to: string[]) => ({ code, name, note: `**The smell:** of ${name}.`, x, y: 5, to });
-  const book = { format: 'setting-tabletop', version: 1, setting: 'the-isle', title: 'The Isle', die: 'd6' };
-  const vault = { ...book, region: 'HA', name: 'The Vault', creatures: [{ name: 'Snake Man', ad: '2d6', ma: 1, special: '', numbers: '6', note: '' }], maps: [{ id: 'HA', name: 'The Vault', cols: 20, rows: 12, scale: { per: 5, unit: 'feet' }, keys: [key('HA.1', 'The Gate Room', 5, ['E.1']), { ...key('HA.2', 'The Back Room', 11, []), creatures: [{ name: 'Snake Man', count: '2' }] }],
-    dungeon: { id: 'HA', version: 2, seed: 1, cols: 20, rows: 12, grid: { show: true }, style: { wall: 1.5 }, scale: { perCell: 5, unit: 'ft' }, rooms: [room('HA-1', 2), room('HA-2', 8)], corridors: [], connections: [{ a: 'HA-1', b: 'HA-2', at: [8, 5], kind: 'door' }], overlay: { labels: [], symbols: [] } } }] };
-  const jungle = { ...book, region: 'E', name: 'The Jungle', maps: [{ id: 'E', name: 'The Jungle', cols: 40, rows: 20, scale: { per: .25, unit: 'miles' }, picture: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="#3a7d44"/></svg>', keys: [key('E.1', 'The Foot', 8, ['HA.1'])] }] };
+  const key = (code: string, name: string, to: string[]) => ({ code, name, note: `**The smell:** of ${name}.`, to });
+  const book = { format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', die: 'd6' };
+  const vault = { ...book, region: 'HA', name: 'The Vault', creatures: [{ name: 'Snake Man', ad: '2d6', ma: 1, special: '', numbers: '6', note: '' }], maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(), keys: [key('HA.1', 'The Gate Room', ['E.1']), { ...key('HA.2', 'The Back Room', []), creatures: [{ name: 'Snake Man', count: '2' }] }] }] };
+  const jungle = { ...book, region: 'E', name: 'The Jungle', maps: [{ id: 'E', name: 'The Jungle', map: country('E', 'E.1'), keys: [key('E.1', 'The Foot', ['HA.1'])] }] };
   await page.route((u) => u.pathname.startsWith('/book/'), (r) => r.fulfill({ json: r.request().url().includes('HA') ? vault : jungle }));
   const maps = page.getByRole('button', { name: 'Maps' }), toast = page.getByTestId('toast');
   await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('HA The Vault is open in a new campaign'); await expect(maps).toContainText('HA The Vault'); expect(new URL(page.url()).search).toBe('');
@@ -259,7 +260,7 @@ test('a region opens from its setting\'s page, keyed, and its keys lead to the r
   await page.getByRole('tab', { name: 'Party' }).click(); await page.getByRole('button', { name: 'Start a fight' }).click(); await expect(page.getByText('Who is fighting')).toBeVisible(); await expect(page.getByText('Snake Man 1')).toHaveCount(0); await page.getByRole('button', { name: 'End', exact: true }).click();
   await expect(page.getByText('Snake Man 1')).toBeVisible(); await page.getByRole('button', { name: /Peeking/ }).click();
   await saved(page); await page.goto('/?open=/book/E.json'); await expect(toast).toContainText('E The Jungle is in.'); await expect(page.getByRole('button', { name: '+1 watch' })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 40) if (d[i] === 58 && d[i + 1] === 125) n++; return n; })).toBeGreaterThan(500);
+  await expect.poll(() => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 40) if (d[i + 1]! > d[i]! + 8 && d[i + 1]! > d[i + 2]! + 8) n++; return n; })).toBeGreaterThan(500);
   await toast.getByRole('button', { name: 'Bring the party in' }).click(); await page.getByRole('button', { name: /E\.1/ }).click(); await expect(page.locator('strong', { hasText: 'The smell:' })).toBeVisible();
   await page.getByRole('button', { name: 'Go', exact: true }).click(); await expect(toast).toContainText('The party goes to HA The Vault.');
   await saved(page); await page.goto('/?open=/book/E.json'); await expect(toast).toContainText('was already here, as you left it'); await maps.click(); await expect(page.locator('.list button')).toHaveCount(2); await page.keyboard.press('Escape');
@@ -267,9 +268,7 @@ test('a region opens from its setting\'s page, keyed, and its keys lead to the r
 });
 
 test('a setting\'s map goes on squares of another size and back, and a new map starts from the setting\'s scale', async ({ page }) => {
-  const room = (id: string, x: number) => ({ id, shape: 'rect', x, y: 2, w: 6, h: 6, number: false, label: id });
-  const vault = (per: number) => ({ format: 'setting-tabletop', version: 2, setting: 'the-isle', title: 'The Isle', region: 'HA', name: 'The Vault', scales: { square: { per, unit: 'feet' } }, maps: [{ id: 'HA', name: 'The Vault', cols: 100 / per, rows: 60 / per, scale: { per, unit: 'feet' }, keys: [{ code: 'HA.1', name: 'The Gate Room', note: 'x', x: 25 / per, y: 25 / per, to: ['E.1'] }],
-    dungeon: { id: 'HA', version: 2, seed: 1, cols: 20, rows: 12, grid: { show: true }, style: { wall: 1.5 }, scale: { perCell: 5, unit: 'ft' }, rooms: [room('HA-1', 2), room('HA-2', 8)], corridors: [], connections: [{ a: 'HA-1', b: 'HA-2', at: [8, 5], kind: 'door' }], overlay: { labels: [], symbols: [] } } }] });
+  const vault = (per: number) => ({ format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', region: 'HA', name: 'The Vault', scales: { square: { per, unit: 'feet' } }, maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(per), keys: [{ code: 'HA.1', name: 'The Gate Room', note: 'x', to: ['E.1'] }] }] });
   let per = 10; await page.route((u) => u.pathname.startsWith('/book/'), (r) => r.fulfill({ json: vault(per) }));
   const maps = page.getByRole('button', { name: 'Maps' }), one = page.getByLabel('One square is'), toast = page.getByTestId('toast');
   await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('new campaign'); await maps.click(); await expect(one).toHaveValue('10'); await expect(page.getByLabel('Unit')).toBeDisabled();

@@ -2,7 +2,6 @@
 
 | Part | Licence |
 | --- | --- |
-| display-engine, artgen-mapgen | MIT |
 | Svelte, three, immer, @bgotink/kdl | MIT |
 | Rapier | Apache-2.0 |
 | idb-keyval | Apache-2.0 |

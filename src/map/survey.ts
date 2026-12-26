@@ -51,9 +51,9 @@ export function survey(map: GameMap): Reading {
     const region = regions.find((r) => r.key === k), p: Pt = [k.x, k.y], says: string[] = [];
     if (region) {
       const box = boxOf(region.pts), many = new Map<string, number>(), hs: number[] = []; let n = 0;
-      for (let x = box[0] + .125; x < box[2]; x += .25) for (let y = box[1] + .125; y < box[3]; y += .25) if (inRing(region.pts, x, y)) { const g = groundAt(map, x, y, laid); many.set(g, (many.get(g) ?? 0) + 1); hs.push(height([x, y])); n++; }
+      for (let x = box[0] + relief.by / 2; x < box[2]; x += relief.by) for (let y = box[1] + relief.by / 2; y < box[3]; y += relief.by) if (inRing(region.pts, x, y)) { const g = groundAt(map, x, y, laid); many.set(g, (many.get(g) ?? 0) + 1); hs.push(height([x, y])); n++; }
       says.push(`${far(map, box[2] - box[0])} east to west and ${far(map, box[3] - box[1])} north to south. ${cap(and([...many].sort((a, b) => b[1] - a[1]).filter(([, v]) => v / n > .03).map(([g, v]) => `${low(label(g))} ${Math.round((v / n) * 100)}%`)))}.`);
-      const most = Math.max(0, ...hs); if (most > 20) says.push(`Its highest ground is ${feet(most)} up.`);
+      const most = hs.reduce((a, b) => Math.max(a, b), 0); if (most > 20) says.push(`Its highest ground is ${feet(most)} up.`);
       const beside = regions.filter((r) => r !== region && r.pts.some((q) => lineDistance(region.pts, ...q, true) < .3)); if (beside.length) says.push(`Borders ${and(beside.map((r) => `${r.code} ${r.key.name}`.trim()))}.`);
       const held = [...rivers, ...roads].filter((l) => l.name && l.pts.some((q) => inRing(region.pts, ...q))); if (held.length) says.push(`Crossed by ${and([...new Set(held.map((l) => l.name!))])}.`);
       return { code: k.n, name: k.name, at: p, box, outline: [region.pts], says, high: Math.max(0, Math.round(height(p) / 10) * 10) };

@@ -12,7 +12,7 @@ app "osr-vtt" {
 layout "desktop" min-width=1000 {
     region "top" edge="top" height=48 {
         item "campaign-menu" holds="rename, new or open, backup, open backup, look, dice, help"
-        item "map-menu"      holds="every map, add square or hex, generate, bring in a setting's region, a map file or a Universal VTT map, picture under the map, rename, delete"
+        item "map-menu"      holds="every map, add square or hex, bring in a setting's region, a map file or a Universal VTT map, picture under the map, rename, delete"
         item "status"        shows="Saved in this browser | Saving | Not saved"
         item "undo"; item "redo"; item "find" key="Ctrl K"; item "save or print" holds="PNG | PDF to scale, with a sketch of where the sheets are cut | map file"; item "notebook" key="N"
     }
@@ -113,7 +113,7 @@ from "osr-vtt" {
     merged "profiles, creatures, quick sheets" into="one sheet with fields you choose"
     merged "battle maps" into="a picture under any map"
     kept "doors, dungeon symbols, hex terrain, dice, tables, fields, fog brush"
-    added "sight that follows the party, clock and timers, generator, find, backups"
+    added "sight that follows the party, clock and timers, find, backups"
     cut "edit and view lock" why="undo does the job for one person"
     kept "rooms, presence, live dragging, Google sign-in for the referee" for="play in a room"
     cut "pings, cursors, handouts, seats" why="not needed yet"

@@ -2,7 +2,7 @@
 // what can be saved of it and can never stop the app from starting.
 import { RULES, TERRAIN, type Table } from './content';
 import { colour, item, list, manner, num, scale, str } from '../map/items';
-import { newCampaign, newMap, uid, type Actor, type Campaign, type Creature, type Entry, type Field, type Fight, type GameMap, type Item, type Passing, type Place, type Pt, type Scale, type Scales, type Timer } from './model';
+import { newCampaign, newMap, uid, type Actor, type Campaign, type Creature, type Entry, type Field, type Fight, type GameMap, type Item, type Passing, type Place, type Scales, type Timer } from './model';
 
 /** Only a plain picture held in the file itself. Nothing here can reach the network or break out of a style. */
 const PORTRAIT = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;

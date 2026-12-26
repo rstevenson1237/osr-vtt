@@ -7,12 +7,11 @@ import {
 } from './model';
 import { cellsBetween, hexAt, hexesWithin, hexKey, inRing, itemBox, seenFrom } from './geo';
 import { isSeen } from './draw';
-import { entranceOf } from './generate';
 import { joinRegion, wayIn, type Region } from './region';
 import { ratio, regrid } from './scale';
 import { bumped, diceText, readDice, startFields, usesActionDice } from './rules';
 import { dueIn, entering, harder, moved, passingIn, placeOf, rolled, stepOf as stepOn, unitOf, type Due } from './passing';
-import { march, nearestFloor, standing } from './walk';
+import { entranceOf, march, nearestFloor, standing } from './walk';
 import { changesIn, joined, ordered, takenBack, undoable, withChanges, type Change } from './parts';
 import { fitForRoom } from './pictures';
 import type { Person, Room, Table as RoomTable } from './room';
@@ -34,7 +33,7 @@ const saved = <T extends object>(key: string, start: T): T => {
 };
 const dark = typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches;
 export type Tab = 'keys' | 'party' | 'tables' | 'journal';
-export type Dialog = '' | 'start' | 'export' | 'generate' | 'find' | 'help' | 'fields' | 'join';
+export type Dialog = '' | 'start' | 'export' | 'find' | 'help' | 'fields' | 'join';
 
 export const partyToken = (c: Campaign): Actor => ({ id: uid(), name: 'Party', letter: 'P', color: COLOURS[3]!, side: 'party', fields: startFields(c.fields, 'party'), note: '', x: 0, y: 0 });
 
@@ -64,8 +63,6 @@ class App {
   /** Sees through unexplored ground for a moment. Never saved. */
   peek = $state(false);
   timersOpen = $state(false);
-  /** The generator is starting a campaign, not adding a map to this one. */
-  genNew = false;
   /** The throws being played, one after another. Result.svelte acts them out and calls land(). */
   throws = $state.raw<Throw[]>([]);
   /** From the throw until the dice lie still. What they decided is already saved, but nothing on screen gives it away. */
@@ -430,14 +427,6 @@ class App {
     // The referee takes everybody along. A player only looks for themselves.
     this.#put({ ...this.doc, mapId }, !this.referee);
     this.selected = []; this.tool = 'select'; this.peek = false; this.fit();
-  }
-  /** Adds a generated map and walks the party in. With nobody to walk, one token stands for everyone. */
-  enter(m: GameMap) {
-    let going = this.here.filter((a) => a.side === 'party').map((a) => a.id);
-    if (!going.length) going = this.doc.actors.filter((a) => a.side === 'party' && !a.mapId).map((a) => a.id);
-    this.edit((d) => { d.maps.push(m as Draft<GameMap>); d.mapId = m.id; if (!d.actors.some((a) => a.side === 'party')) { const a = partyToken(this.doc); d.actors.push(a); going = [a.id]; } }, 'arrive');
-    this.arrive(going, entranceOf(m)); this.endGroup();
-    this.selected = []; this.actorId = going[0] ?? ''; this.tool = 'select'; this.fit();
   }
   /** Stands the whole party at the way into the open map, or one token for them all. */
   bring() {

@@ -66,7 +66,6 @@
       <div class="row wrap">
         <button class="btn" onclick={() => { addBlank('square'); close(); }}><Icon name="plus" size={16} />Dungeon</button>
         <button class="btn" onclick={() => { addBlank('hex'); close(); }}><Icon name="plus" size={16} />Hex map</button>
-        <button class="btn" onclick={() => { close(); app.dialog = 'generate'; }}><Icon name="wand" size={16} />Generate</button>
         <button class="btn" title="A region from the setting's site, a finished map, or a Universal VTT map from Dungeondraft, Dungeon Alchemist and others: .dd2vtt, .df2vtt or .uvtt" onclick={() => mapPicker.click()}><Icon name="file" size={16} />Map file…</button>
       </div>
       <hr />

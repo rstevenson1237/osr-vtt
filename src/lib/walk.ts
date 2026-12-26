@@ -61,3 +61,11 @@ export function march(leader: { id: string; x: number; y: number }, to: Pt, othe
   for (const o of [...others].sort((a, b) => Math.hypot(a.x - leader.x, a.y - leader.y) - Math.hypot(b.x - leader.x, b.y - leader.y))) { at.set(o.id, gap); gap = [o.x, o.y]; }
   return at;
 }
+
+/** Where a party would walk in: beside a stair up, or at the first key. */
+export function entranceOf(map: GameMap): Pt {
+  const stair = map.items.find((i) => i.t === 'symbol' && i.kind === 'stairs-up') as { x: number; y: number } | undefined;
+  if (stair) { const rings = groundOf(map), next = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([x, y]) => inFloor(rings, stair.x + x!, stair.y + y!)); if (next) return [stair.x + next[0]!, stair.y + next[1]!]; }
+  const k = map.items.find((i) => i.t === 'key');
+  return k ? [k.x, k.y] : [0.5, 0.5];
+}

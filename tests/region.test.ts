@@ -1,22 +1,26 @@
 import { describe, expect, test } from 'vitest';
 import { readBackup } from '../src/lib/backup';
-import { hexAt, hexKey } from '../src/lib/geo';
-import { newCampaign, type Key } from '../src/lib/model';
+import { rect } from '../src/lib/geo';
+import { newCampaign, newMap, type GameMap, type Item, type Key, type Pt } from '../src/lib/model';
+import { write } from '../src/map/file';
 import { isRegion, joinRegion, readRegion, wayIn } from '../src/lib/region';
 import { ratio, regrid, sightOf } from '../src/lib/scale';
 import { standing, stepTo } from '../src/lib/walk';
 
-const room = (id: string, x: number, over = {}) => ({ id, shape: 'rect', x, y: 2, w: 6, h: 6, number: false, label: id, ...over });
-const key = (code: string, x: number, to: string[] = []) => ({ code, name: `Room ${code}`, note: `**${code}**`, x, y: 5, to });
-/** Two rooms that share a wall with a door in it. */
+type Loose = Item extends infer I ? (I extends Item ? Omit<I, 'id'> : never) : never;
+const file = (id: string, name: string, items: Loose[], over: Partial<GameMap>) => write({ ...newMap('square', name), ...over, items: items.map((i, n) => ({ ...i, id: `i${n}` }) as Item) }, id);
+const key = (code: string, to: string[] = []) => ({ code, name: `Room ${code}`, note: `**${code}**`, to });
+const mark = (n: string, x: number, y = 5): Loose => ({ t: 'key', n, name: '', note: '', x, y });
+/** Two rooms that share a wall with a door in it, on squares of `per` feet, `aside` squares along. */
+const rooms = (per = 5, aside = 0) => { const f = 5 / per, at = (x: number, y: number): Pt => [x * f + aside, y * f], put = (x: number, y: number) => { const [a, b] = at(x, y); return { x: a, y: b }; }; return file('HA', 'The Vault', [
+  { t: 'shape', form: 'rect', of: 'HA.1', pts: rect(at(2, 2), at(8, 8)) }, { t: 'shape', form: 'rect', of: 'HA.2', pts: rect(at(8, 2), at(14, 8)) }, { t: 'wall', pts: [at(8, 2), at(8, 8)] }, { t: 'door', kind: 'door', a: 90, w: f, ...put(8, 5) },
+  { ...mark('HA.1', 0), ...put(5, 5) }, { ...mark('HA.2', 0), ...put(11, 5) }, { t: 'symbol', kind: 'stairs-up', a: 0, s: f, ...put(5, 3) }, { t: 'symbol', kind: 'chest', a: 0, s: f, ...put(12, 3) }], { scale: { per, unit: 'feet' } }); };
 const vault = (over = {}) => ({
-  format: 'setting-tabletop', version: 1, setting: 'the-isle', title: 'The Isle', region: 'HA', name: 'The Vault', rating: 'DANGEROUS', die: 'd6',
-  maps: [{ id: 'HA', name: 'The Vault', cols: 20, rows: 12, scale: { per: 5, unit: 'feet' }, keys: [key('HA.1', 5, ['E.1']), key('HA.2', 11)],
-    dungeon: { id: 'HA', version: 2, seed: 1, cols: 20, rows: 12, grid: { show: true }, style: { wall: 1.5 }, scale: { perCell: 5, unit: 'ft' }, rooms: [room('HA-1', 2, { exits: [{ kind: 'stairs-up', side: 'n', text: 'Up' }] }), room('HA-2', 8)], corridors: [],
-      connections: [{ a: 'HA-1', b: 'HA-2', at: [8, 5], kind: 'door' }], overlay: { labels: [], symbols: [{ kind: 'chest', x: 12, y: 3 }, { kind: 'nonsense', x: 1, y: 1 }] } } }], ...over,
+  format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', region: 'HA', name: 'The Vault', rating: 'DANGEROUS', die: 'd6',
+  maps: [{ id: 'HA', name: 'The Vault', keys: [key('HA.1', ['E.1']), key('HA.2')], map: rooms() }], ...over,
 });
 const jungle = () => ({ ...vault(), region: 'E', name: 'The Jungle', rating: 'WILD',
-  maps: [{ id: 'E', name: 'The Jungle', cols: 40, rows: 20, scale: { per: .25, unit: 'miles' }, picture: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', keys: [key('E.1', 8, ['HA.1']), key('E.2', 12)] }] });
+  maps: [{ id: 'E', name: 'The Jungle', scale: { per: .25, unit: 'miles' }, keys: [key('E.1', ['HA.1']), key('E.2')], map: file('E', 'The Jungle', [mark('E.1', 8), mark('E.2', 12)], { scale: { per: .25, unit: 'miles' }, land: { base: 'jungle', size: [40, 20] } }) }] });
 const keyed = (m: { items: { t: string }[] }) => m.items.filter((i) => i.t === 'key') as Key[];
 
 describe('regions from a setting', () => {
@@ -27,24 +31,8 @@ describe('regions from a setting', () => {
     expect(m.items.filter((i) => i.t === 'symbol').map((i: any) => i.kind).sort()).toEqual(['chest', 'stairs-up']);
     expect(stepTo(m, [7.5, 2.5], [8.5, 2.5])).toBe('wall'); expect(stepTo(m, [7.5, 4.5], [8.5, 4.5])).toMatchObject({ t: 'door' }); expect(stepTo(m, [4.5, 4.5], [5.5, 4.5])).toBe('free');
   });
-  test('a region outdoors is a picture to walk on, lined up with its squares', () => {
-    const m = readRegion(jungle()).maps[0]!;
-    expect(m.fog.on).toBe(false); expect(m.scale).toEqual({ per: .25, unit: 'miles' });
-    expect(m.image).toMatchObject({ x: 0, y: 0, w: 40, h: 20, ground: true, locked: true }); expect(atob(m.image!.src.split(',')[1]!)).toContain('<svg');
-  });
-  test('a region drawn in hexes is a hex map that can be painted, its places on their hexes', () => {
-    const wood = { ...jungle(), maps: [{ id: 'E', name: 'The Jungle', scale: { per: 1, unit: 'miles' }, hexes: { '3,2': 'jungle-heavy', '4,2': 'deep-water', '5,x': 'forest', '5,2': 'nonsense' },
-      rivers: [[[4.5, 6], [6, 7]], 'x'], roads: [[[4.5, 6], [5, 5]]], border: [[4, 5], [7, 5], [7, 8], [4, 5]], keys: [{ ...key('E.1', 4.5, ['HA.1']), y: 6.06 }] }] };
-    const r = readRegion(wood), m = r.maps[0]!;
-    expect([m.kind, m.image, m.fog.on, m.scale, m.source]).toEqual(['hex', undefined, false, { per: 1, unit: 'miles' }, 'the-isle/E']);
-    expect(m.hexes).toEqual({ '3,2': { t: 'jungle-heavy' }, '4,2': { t: 'deep-water' } });
-    expect(m.items.map((i) => i.t).sort()).toEqual(['key', 'pen', 'river', 'road']); expect(m.hexes[hexKey(hexAt(...wayIn(m)))]).toBeDefined();
-    const c = newCampaign('x', m); c.maps = []; joinRegion(c, r); joinRegion(c, readRegion(vault()));
-    expect(keyed(c.maps[0]!)[0]!.link).toBe(c.maps[1]!.id); c.mapId = c.maps[0]!.id; expect(readBackup(JSON.stringify(c)).maps).toEqual(JSON.parse(JSON.stringify(c.maps)));
-    expect(readRegion({ ...wood, maps: [{ ...wood.maps[0], hexes: {} }, vault().maps[0]] }).maps).toHaveLength(1);
-  });
-  /** The vault as a setting with squares of `per` feet writes it: artgen's file in its own cells, and the rest in squares. */
-  const ruled = (per: number, over = {}) => { const v = vault({ version: 2, ...over }), m = v.maps[0]!, f = 5 / per; return { ...v, maps: [{ ...m, cols: m.cols * f, rows: m.rows * f, scale: { per, unit: 'feet' }, keys: m.keys.map((k) => ({ ...k, x: k.x * f, y: k.y * f })) }] }; };
+  /** The vault as a setting with squares of `per` feet draws it. */
+  const ruled = (per: number, over = {}, aside = 0) => { const v = vault(over); return { ...v, maps: [{ ...v.maps[0]!, map: rooms(per, aside) }] }; };
   test('a dungeon comes in on the squares its setting has, and the party sees as far on any', () => {
     const m = readRegion(ruled(10)).maps[0]!, rooms = m.items.filter((i) => i.t === 'shape');
     expect(m.scale).toEqual({ per: 10, unit: 'feet' }); expect(rooms[0]!.pts).toEqual([[1, 1], [4, 1], [4, 4], [1, 4]]); expect(keyed(m)[0]).toMatchObject({ x: 2.5, y: 2.5 });
@@ -65,16 +53,15 @@ describe('regions from a setting', () => {
     expect(joinRegion(c, readRegion(ruled(10))).regridded).toEqual([]);
     // Finer squares bring back what was seen, and a sheet its setting has since moved carries the drawing along.
     regrid(now, { per: 5, unit: 'ft' }, c.actors); expect(Object.keys(now.fog.seen).sort()).toEqual(['2,2', '2,3', '3,2', '3,3', '8,4', '8,5', '9,4', '9,5']);
-    const aside = ruled(10); aside.maps[0]!.keys.forEach((k) => { k.x += .5; }); joinRegion(c, readRegion(aside)); expect(now.items.find((i) => i.id === 'mine')).toMatchObject({ pts: [[1.5, 1], [2.5, 3]] });
+    joinRegion(c, readRegion(ruled(10, {}, .5))); expect(now.items.find((i) => i.id === 'mine')).toMatchObject({ pts: [[1.5, 1], [2.5, 3]] });
     expect(standing(now, [3, 2.5], 1, [])).toHaveLength(1);
   });
-  test('a picture goes on other squares whole, and painted hexes of another size are left alone', () => {
+  test('open country goes on other squares whole, and hexes from before are left alone', () => {
     const c = newCampaign('x', readRegion(jungle()).maps[0]!); c.maps = []; joinRegion(c, readRegion(jungle()));
-    const mile = jungle(); Object.assign(mile.maps[0]!, { cols: 10, rows: 5, scale: { per: 1, unit: 'miles' } }); mile.maps[0]!.keys.forEach((k) => { k.x /= 4; k.y /= 4; });
-    expect(joinRegion(c, readRegion(mile)).regridded).toHaveLength(1); expect(c.maps[0]!.image).toMatchObject({ x: 0, y: 0, w: 10, h: 5 }); expect(keyed(c.maps[0]!)[0]).toMatchObject({ x: 2, y: 1.25 });
-    const hexes = (per: number) => ({ ...jungle(), maps: [{ id: 'E', name: 'The Jungle', scale: { per, unit: 'miles' }, hexes: { '0,0': 'forest' }, keys: [] }] });
-    const got = joinRegion(c, readRegion(hexes(1))); expect([got.regridded, got.stale.length, c.maps[0]!.kind]).toEqual([[], 1, 'square']);
-    const h = newCampaign('x', readRegion(hexes(1)).maps[0]!); h.maps = []; joinRegion(h, readRegion(hexes(1))); expect(joinRegion(h, readRegion(hexes(2))).stale).toHaveLength(1); expect(h.maps[0]!.scale.per).toBe(1);
+    const mile = jungle(); mile.maps[0]!.scale = { per: 1, unit: 'miles' };
+    expect(joinRegion(c, readRegion(mile)).regridded).toHaveLength(1); expect(c.maps[0]!.land).toEqual({ base: 'jungle', size: [10, 5] }); expect(keyed(c.maps[0]!)[0]).toMatchObject({ x: 2, y: 1.25 });
+    const h = newCampaign('x', newMap('hex', 'Old')); Object.assign(h.maps[0]!, { source: 'the-isle/E', hexes: { '0,0': { t: 'forest' } } }); const was = h.maps[0]!.scale;
+    const got = joinRegion(h, readRegion(jungle())); expect([got.added, got.regridded, got.stale.length, h.maps[0]!.kind, h.maps[0]!.scale]).toEqual([0, [], 1, 'hex', was]);
     expect(ratio({ per: 1, unit: 'miles' }, { per: 10, unit: 'feet' })).toBe(528); expect(ratio({ per: 1, unit: 'paces' }, { per: 10, unit: 'feet' })).toBeNaN();
   });
   test('keys lead to the region next door whichever comes in first, and a region comes in once', () => {
@@ -101,7 +88,7 @@ describe('regions from a setting', () => {
   });
   test('damaged and foreign files are refused, and what is sound is kept', () => {
     for (const bad of [null, {}, { format: 'solo-vtt' }]) { expect(isRegion(bad)).toBe(false); expect(() => readRegion(bad)).toThrow(); }
-    expect(() => readRegion(vault({ version: 4 }))).toThrow('newer version'); expect(() => readRegion(vault({ maps: [{ id: 'x', cols: 5, rows: 5, picture: 'https://example.com/a.svg' }] }))).toThrow('no map');
-    expect(readRegion(vault({ maps: [null, { id: 'q', cols: 1e9, rows: 1 }, { id: 'b', cols: 5, rows: 5, dungeon: { rooms: 7 } }, vault().maps[0]] })).maps.map((m) => m.source)).toEqual(['the-isle/HA']);
+    expect(() => readRegion(vault({ version: 4 }))).toThrow('newer version'); expect(() => readRegion(vault({ version: 2 }))).toThrow('Open the region again'); expect(() => readRegion(vault({ maps: [{ id: 'x', picture: 'https://example.com/a.svg' }] }))).toThrow('no map');
+    expect(readRegion(vault({ maps: [null, { id: 'q' }, { id: 'b', map: { rooms: 7 } }, vault().maps[0]] })).maps.map((m) => m.source)).toEqual(['the-isle/HA']);
   });
 });

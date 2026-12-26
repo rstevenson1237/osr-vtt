@@ -4,12 +4,11 @@ import { newCampaign, newMap } from './model';
 import { sampleCampaign } from './sample';
 import { LOOKS } from './content';
 
-export const SCENES = ['start', 'draw', 'blank', 'play', 'explore', 'keys', 'fight', 'hex', 'dice', 'blue', 'candle', 'generate', 'find'] as const;
+export const SCENES = ['start', 'draw', 'blank', 'play', 'explore', 'keys', 'fight', 'hex', 'dice', 'blue', 'candle', 'find'] as const;
 export function scene(name: string) {
   const look = (id: string) => { if (LOOKS.some((l) => l.id === id)) app.demoLook = id; };
   app.demo = true; app.ready = true; look('graph');
   if (name === 'start') { app.dialog = 'start'; return; }
-  if (name === 'generate') { app.genNew = true; app.dialog = 'generate'; return; }
   const c = name === 'blank' ? newCampaign('Untitled campaign', newMap('square', 'Level 1')) : sampleCampaign();
   const dungeon = c.maps[0]!;
   if (name === 'draw' || name === 'blue') dungeon.fog.on = false;
