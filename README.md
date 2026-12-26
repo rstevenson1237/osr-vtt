@@ -65,11 +65,15 @@ npm run build:emulators && npm run e2e:room
 | `src/lib/passing.ts` | What time rolls in a setting's region, by the same rules as setting_builder's `tools/site_assets/time.js` |
 | `src/lib/scale.ts` | What a square or hex measures, and putting a map on squares of another size. A setting's maps keep the scale its `Maps.md` states. |
 | `src/lib/region.ts` | Opens a region's map file from a setting_builder site. Its format is set by setting_builder's `tools/tabletop.py`. |
+| `src/lib/design.ts` | The map as commands, for designing a level from a script. Loaded only at `?design`. |
+| `src/lib/level.ts` | Reads a drawn map as rooms, ways and loops, checks it, and hands it to a book |
+| `src/lib/svg.ts` | Lets the map's painter write SVG |
 | `src/lib/parts.ts` | Takes a campaign apart into the pieces a room keeps, puts them together, and works out undo in a room |
 | `src/lib/room.ts` | The room itself. The only file that uses Firebase, fetched only when somebody opens or joins a room |
 | `firebase/` | Who may read and change what in a room |
 | `src/lib` | The model, geometry, dice, drawing and storage |
 | `src/ui` | The screen |
+| `scripts/design.mjs` | Runs a level's commands and writes its picture, its hand-over file and a campaign to open. `docs/levels/` has two examples; the `level-design` skill says how to design with it. |
 | `scripts/shots.mjs` | Retakes the tour's pictures (`npm run shots` while `npm run preview` is running) |
 
 ## What comes from where

@@ -3,16 +3,21 @@ import { SITES, SYMBOLS, TERRAIN, type Look } from './content';
 import type { Actor, Door, GameMap, Item, Key, Pt } from './model';
 import { floorOf, groundOf, hexAt, hexCentre, hexCorners, hexKey, hexOf, itemBox, letsSight } from './geo';
 import { drawGlyphs } from './hexart';
+import { SvgSurface } from './svg';
 
 type Ctx = CanvasRenderingContext2D;
 export interface View { x: number; y: number; k: number }
 export interface PaintOptions {
   look: Look; w: number; h: number; view: View;
-  grid?: boolean; keys?: boolean; tokens?: Actor[]; selected?: string[]; actorId?: string; turnIds?: string[];
+  grid?: boolean; keys?: boolean;
+  /** Left out, a key's name is written under its number where there is room. */
+  names?: boolean; tokens?: Actor[]; selected?: string[]; actorId?: string; turnIds?: string[];
   /** 0 to 1: how solid unexplored ground is. */
   fog?: number;
   /** Draw the walls over a picture that is itself the ground. Its own art usually shows them already. */
-  walls?: boolean; images?: (src: string) => HTMLImageElement | null; onImage?: () => void;
+  walls?: boolean;
+  /** The surface painted on, where that writes SVG. */
+  svg?: SvgSurface; images?: (src: string) => HTMLImageElement | null; onImage?: () => void;
 }
 const TAU = Math.PI * 2;
 /** The type of the look being painted. */
@@ -47,8 +52,14 @@ const hatches = new Map<string, HTMLCanvasElement>();
 function hatch(colour: string): HTMLCanvasElement {
   let c = hatches.get(colour);
   if (c) return c;
-  const T = 512, cell = T / 4, g = (c = document.createElement('canvas')).getContext('2d')!;
-  c.width = c.height = T;
+  (c = document.createElement('canvas')).width = c.height = HATCH;
+  strokes(c.getContext('2d')!, colour);
+  hatches.set(colour, c);
+  return c;
+}
+const HATCH = 512;
+function strokes(g: Ctx, colour: string) {
+  const T = HATCH, cell = T / 4;
   g.strokeStyle = colour; g.lineWidth = cell * .05; g.lineCap = 'round';
   let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const n = 7, step = T / n;
@@ -59,8 +70,6 @@ function hatch(colour: string): HTMLCanvasElement {
       g.beginPath(); g.moveTo(px - Math.cos(a) * len, py - Math.sin(a) * len); g.lineTo(px + Math.cos(a) * len, py + Math.sin(a) * len); g.stroke();
     }
   }
-  hatches.set(colour, c);
-  return c;
 }
 
 const trace = (c: Ctx, pts: Pt[], close: boolean) => { pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); if (close) c.closePath(); };
@@ -126,21 +135,20 @@ export function paint(c: Ctx, map: GameMap, o: PaintOptions) {
   }
   const seenHexes = map.kind === 'hex' ? visibleHexes(X0, Y0, X1, Y1) : [];
   if (map.kind === 'square') {
-    const floor = new Path2D();
-    for (const r of floorOf(map.items)) { r.forEach((p, i) => (i ? floor.lineTo(p[0], p[1]) : floor.moveTo(p[0], p[1]))); floor.closePath(); }
+    const rings = floorOf(map.items), floor = () => { c.beginPath(); for (const r of rings) trace(c, r, true); };
     c.lineJoin = 'round';
     // A faint grid on the rock shows where to draw. Left out when tiny.
     if (o.grid && k > 9 && !map.image) { c.globalAlpha = .28; gridLines(c, X0, Y0, X1, Y1, col.grid, px); c.globalAlpha = 1; }
     if (col.hatch) {
-      const p = c.createPattern(hatch(col.hatch), 'repeat')!;
-      p.setTransform(new DOMMatrix().scale(4 / 512));
-      c.strokeStyle = col.rock; c.lineWidth = 1.5; if (!map.image) c.stroke(floor);
-      c.strokeStyle = p; c.lineWidth = 1.5; c.stroke(floor);
+      c.strokeStyle = col.rock; c.lineWidth = 1.5; floor(); if (!map.image) c.stroke();
+      if (o.svg) c.strokeStyle = o.svg.tile(HATCH, 4, (g) => strokes(g, col.hatch!));
+      else { const p = c.createPattern(hatch(col.hatch), 'repeat')!; p.setTransform(new DOMMatrix().scale(4 / HATCH)); c.strokeStyle = p; }
+      c.stroke();
     }
-    c.strokeStyle = col.wall; c.lineWidth = .2; c.stroke(floor);
-    c.fillStyle = col.floor; if (map.image) c.globalAlpha = .8; c.fill(floor, 'evenodd'); c.globalAlpha = 1;
-    if (o.grid && k > 6) { c.save(); c.clip(floor, 'evenodd'); gridLines(c, X0, Y0, X1, Y1, col.grid, Math.max(px, .025)); c.restore(); }
-    c.strokeStyle = col.wall; c.lineWidth = .1; c.stroke(floor);
+    c.strokeStyle = col.wall; c.lineWidth = .2; floor(); c.stroke();
+    c.fillStyle = col.floor; if (map.image) c.globalAlpha = .8; c.fill('evenodd'); c.globalAlpha = 1;
+    if (o.grid && k > 6) { c.save(); c.clip('evenodd'); gridLines(c, X0, Y0, X1, Y1, col.grid, Math.max(px, .025)); c.restore(); }
+    c.strokeStyle = col.wall; c.lineWidth = .1; floor(); c.stroke();
   } else {
     for (const [q, r] of seenHexes) {
       const t = TERRAIN.get(map.hexes[hexKey([q, r])]?.t ?? '');
@@ -178,7 +186,7 @@ export function paint(c: Ctx, map: GameMap, o: PaintOptions) {
     c.strokeStyle = map.kind === 'hex' ? '#ffffffcc' : col.floor; c.lineWidth = i.size * .28; c.strokeText(i.text, i.x, i.y);
     c.fillStyle = col.ink; c.fillText(i.text, i.x, i.y);
   }
-  if (o.keys !== false) for (const i of by('key')) drawKey(c, i, k, sel.has(i.id) ? col.select : col.ink, map.kind === 'hex' ? '#ffffff' : col.floor, map.image?.ground ? 5 : 1.7);
+  if (o.keys !== false) for (const i of by('key')) drawKey(c, i, k, sel.has(i.id) ? col.select : col.ink, map.kind === 'hex' ? '#ffffff' : col.floor, map.image?.ground ? 5 : 1.7, o.names !== false);
 
   if (map.fog.on && (o.fog ?? 1) > 0) cover(c, map, o, dpr);
   world();
@@ -204,7 +212,7 @@ export function visibleHexes(x0: number, y0: number, x1: number, y1: number): Pt
 }
 /** Keys keep a readable size on screen when the map is far away. */
 /** Keys grow as the map shrinks, by up to `most`: further on a picture, whose squares are many and small. */
-function drawKey(c: Ctx, i: Key, k: number, ink: string, paper: string, most: number) {
+function drawKey(c: Ctx, i: Key, k: number, ink: string, paper: string, most: number, named: boolean) {
   const s = Math.min(most, Math.max(1, (most > 2 ? 24 : 29) / k));
   c.save(); c.translate(i.x, i.y); c.scale(s, s); c.translate(-i.x, -i.y);
   c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -212,7 +220,7 @@ function drawKey(c: Ctx, i: Key, k: number, ink: string, paper: string, most: nu
   const w = Math.max(.62, c.measureText(i.n).width + .26);
   c.fillStyle = ink; c.beginPath(); c.roundRect(i.x - w / 2, i.y - .31, w, .62, .16); c.fill();
   c.fillStyle = paper; c.fillText(i.n, i.x, i.y + .03);
-  if (i.name && k > 19) {
+  if (named && i.name && k > 19) {
     c.font = `500 .36px ${FONT}`; c.lineJoin = 'round'; c.lineWidth = .14; c.strokeStyle = paper; c.fillStyle = ink;
     c.strokeText(i.name, i.x, i.y + .56); c.fillText(i.name, i.x, i.y + .56);
   }
@@ -288,4 +296,12 @@ export async function toPng(map: GameMap, box: [number, number, number, number],
   const c = canvas.getContext('2d')!; c.setTransform(1, 0, 0, 1, 0, 0);
   paint(c, map, { ...o, w, h, view: { k, x: (m - box[0]) * k, y: (m - box[1]) * k } });
   return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('That picture is too large for this browser. Choose a smaller size.'))), 'image/png'));
+}
+
+/** The map as an SVG, by the same strokes as the screen: for a book, and for print at any size. */
+export async function toSvg(map: GameMap, box: [number, number, number, number], k: number, o: Omit<PaintOptions, 'w' | 'h' | 'view' | 'svg'>): Promise<string> {
+  await document.fonts.ready; await preload(map, o.look);
+  const m = 1.2, w = Math.ceil((box[2] - box[0] + 2 * m) * k), h = Math.ceil((box[3] - box[1] + 2 * m) * k), svg = new SvgSurface(w, h);
+  paint(svg.ctx, map, { ...o, svg, w, h, view: { k, x: (m - box[0]) * k, y: (m - box[1]) * k } });
+  return svg.toString();
 }

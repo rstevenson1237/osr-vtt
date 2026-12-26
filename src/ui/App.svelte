@@ -30,6 +30,7 @@
   $effect(() => { app.keepSettings(); });
   const query = new URLSearchParams(location.search), asked = query.get('scene'), linked = query.get('open'), room = query.get('room');
   if (asked) scene(asked);
+  else if (query.has('design')) { app.ready = true; void import('../lib/design').then((d) => { Object.assign(window, { table: d.table }); }); }
   else if (room) { app.asked = room; app.dialog = 'join'; app.ready = true; }
   else void app.start().then(() => (linked ? openLinked(linked) : undefined));
 

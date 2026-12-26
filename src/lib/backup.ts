@@ -14,17 +14,22 @@ const ids = () => { const used = new Set<string>(); return (v: unknown) => { let
 const points = (v: unknown): Pt[] => (Array.isArray(v) ? v.slice(0, 50_000).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map((p): Pt => [num(p[0]), num(p[1])]) : []);
 
 export function item(i: any, id: string): Item | null {
+  const made = plainItem(i, id);
+  if (made && i.of) made.of = str(i.of, '', 40);
+  return made;
+}
+function plainItem(i: any, id: string): Item | null {
   const pts = points(i.pts), x = num(i.x), y = num(i.y);
   switch (i.t) {
     case 'shape': {
       if (pts.length < 3) return null;
       const form = ['rect', 'round', 'poly', 'cave', 'corridor'].includes(i.form) ? i.form : 'poly', line = points(i.line);
       if (form === 'corridor' && line.length < 2) return { id, t: 'shape', form: 'poly', pts, ...(i.cut ? { cut: true } : {}) };
-      return { id, t: 'shape', form, pts, ...(form === 'corridor' ? { line, w: num(i.w, 1, 0.1, 50) } : {}), ...(i.cut ? { cut: true } : {}) };
+      return { id, t: 'shape', form, pts, ...(form === 'corridor' ? { line, w: num(i.w, 1, 0.1, 50), ...(i.rough ? { rough: true } : {}) } : {}), ...(i.cut ? { cut: true } : {}) };
     }
     case 'wall': case 'pen': case 'road': case 'river': return pts.length > 1 ? { id, t: i.t, pts } : null;
     case 'door': return { id, t: 'door', x, y, a: num(i.a), kind: DOORS.some((d) => d.id === i.kind) ? i.kind : doorKind('').id, w: num(i.w, 1, 0.1, 50), ...(typeof i.open === 'boolean' ? { open: i.open } : {}) };
-    case 'symbol': return { id, t: 'symbol', kind: str(i.kind, 'trap', 60), x, y, a: num(i.a), s: num(i.s, 1, 0.1, 50) };
+    case 'symbol': return { id, t: 'symbol', kind: str(i.kind, 'trap', 60), x, y, a: num(i.a), s: num(i.s, 1, 0.1, 50), ...(i.to ? { to: str(i.to, '', 60) } : {}) };
     case 'text': return { id, t: 'text', x, y, text: str(i.text, '', 500), size: num(i.size, 0.6, 0.1, 20) };
     case 'key': return { id, t: 'key', n: str(i.n, '?', 12), name: str(i.name, '', 200), note: str(i.note), x, y, ...(i.link ? { link: str(i.link, '', 60) } : {}), ...(list(i.who).length ? { who: list(i.who, 20).map((w) => ({ name: str(w.name, '', 200), count: /^\d{1,3}(-\d{1,3})?$/.test(str(w.count)) ? str(w.count) : '1' })) } : {}) };
     default: return null;

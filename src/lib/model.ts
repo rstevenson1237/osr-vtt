@@ -4,10 +4,14 @@ import { RULES, STARTER_TABLES } from './content';
 
 /** Square maps use grid cells, hex maps use hex-widths-from-centre units. Never pixels. */
 export type Pt = [number, number];
-export interface Shape { id: string; t: 'shape'; form: 'rect' | 'round' | 'poly' | 'cave' | 'corridor'; cut?: boolean; pts: Pt[]; line?: Pt[]; w?: number }
+export interface Shape { id: string; t: 'shape'; form: 'rect' | 'round' | 'poly' | 'cave' | 'corridor'; cut?: boolean; pts: Pt[]; line?: Pt[]; w?: number;
+  /** A passage with cave walls. */
+  rough?: boolean }
 export interface Wall { id: string; t: 'wall'; pts: Pt[] }
 export interface Door { id: string; t: 'door'; x: number; y: number; a: number; kind: string; open?: boolean; w: number }
-export interface Sym { id: string; t: 'symbol'; kind: string; x: number; y: number; a: number; s: number }
+export interface Sym { id: string; t: 'symbol'; kind: string; x: number; y: number; a: number; s: number;
+  /** Where a stair or shaft leads, off this map. */
+  to?: string }
 export interface Text { id: string; t: 'text'; x: number; y: number; text: string; size: number }
 export interface Pen { id: string; t: 'pen'; pts: Pt[] }
 export interface Key { id: string; t: 'key'; n: string; name: string; note: string; x: number; y: number; link?: string;
@@ -18,7 +22,9 @@ export interface Met { name: string; count: string }
 export interface Creature { name: string; ad: string; ma: number; special: string; numbers: string; note: string; named?: boolean }
 export interface Line { id: string; t: 'road' | 'river'; pts: Pt[] }
 /** `o` is a thing's place among the others. Only rooms use it, where lists are put together from pieces that arrive in any order. */
-export type Item = (Shape | Wall | Door | Sym | Text | Pen | Key | Line) & { o?: number };
+export type Item = (Shape | Wall | Door | Sym | Text | Pen | Key | Line) & { o?: number;
+  /** The room it belongs to by its key's number, or the two rooms a passage joins, as A>B. Drawn by hand it has none, and level.ts reads the map for it. */
+  of?: string };
 
 export interface Scale { per: number; unit: string }
 /** What a new map of each kind starts from. */
