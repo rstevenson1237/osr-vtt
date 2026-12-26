@@ -47,8 +47,8 @@ export function readRegion(j: any): Region {
       const lines = (t: 'river' | 'road' | 'pen', v: unknown) => { for (const pts of Array.isArray(v) ? v.slice(0, 500) : []) items.push({ id: uid(), t, pts }); };
       lines('river', m.rivers); lines('road', m.roads); lines('pen', [m.border]);
     } else if (isMapFile(m.map)) {
-      const made = openMap(m.map); Object.assign(base, { look: made.look, around: made.around, at: made.at }); m.scale = made.scale;
-      items.push(...made.items); base.fog.on = true;
+      const made = openMap(m.map); Object.assign(base, { look: made.look, around: made.around, at: made.at, land: made.land }); m.scale = made.scale;
+      items.push(...made.items); base.fog.on = !made.land;
     } else if (m.dungeon) {
       // artgen's cells are its own: the map's squares are what the setting's scale says.
       const size = ratio({ per: Number(m.dungeon.scale?.perCell), unit: String(m.dungeon.scale?.unit) }, { per: Number(m.scale?.per), unit: String(m.scale?.unit) });

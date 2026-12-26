@@ -89,6 +89,32 @@ export function floorOf(items: Item[]): Pt[][] {
   cache = [{ shapes, rings }, ...cache].slice(0, 4);
   return rings;
 }
+/** The parts of an outline inside others, or with `out` outside them. */
+export function clipped(ring: Pt[], by: Pt[][], out = false): Pt[][] {
+  const c = new ClipperLib.Clipper(), got: Path[] = [], T = ClipperLib.PolyType, F = ClipperLib.PolyFillType;
+  c.AddPath(toPath(ring), T.ptSubject, true); for (const r of by) c.AddPath(toPath(r), T.ptClip, true);
+  c.Execute(out ? ClipperLib.ClipType.ctDifference : ClipperLib.ClipType.ctIntersection, got, F.pftNonZero, F.pftNonZero);
+  return whole(got);
+}
+/** Outlines joined where they meet. */
+export function joined(rings: Pt[][]): Pt[][] {
+  const c = new ClipperLib.Clipper(), got: Path[] = [], F = ClipperLib.PolyFillType;
+  for (const r of rings) { const p = toPath(r); if (!ClipperLib.Clipper.Orientation(p)) p.reverse(); c.AddPath(p, ClipperLib.PolyType.ptSubject, true); }
+  c.Execute(ClipperLib.ClipType.ctUnion, got, F.pftNonZero, F.pftNonZero);
+  return whole(got);
+}
+/** An outline pushed outward by so much, or inward. */
+export function grown(ring: Pt[], by: number): Pt[][] {
+  const co = new ClipperLib.ClipperOffset(2, 0.05 * S), got: Path[] = [], p = toPath(ring); if (!ClipperLib.Clipper.Orientation(p)) p.reverse();
+  co.AddPath(p, ClipperLib.JoinType.jtRound, ClipperLib.EndType.etClosedPolygon); co.Execute(got, by * S);
+  return whole(got);
+}
+/** Each piece as one ring: a hole is walked in to and back out of. */
+function whole(paths: Path[]): Pt[][] {
+  const big = paths.filter((p) => Math.abs(ClipperLib.Clipper.Area(p)) > 0.01 * S * S), outer = big.filter((p) => ClipperLib.Clipper.Orientation(p)).map(fromPath);
+  for (const h of big.filter((p) => !ClipperLib.Clipper.Orientation(p)).map(fromPath)) { const at = outer.findIndex((r) => inRing(r, ...h[0]!)); if (at >= 0) outer[at] = joinHole(outer[at]!, h); }
+  return outer;
+}
 let grounds = new WeakMap<object, Shape>();
 /** The floor people stand on: what is drawn, and the whole of an imported picture less any rock dug out of it. */
 export function groundOf(map: GameMap): Pt[][] {

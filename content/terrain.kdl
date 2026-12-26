@@ -1,9 +1,11 @@
 // Hex terrain. Kinds, labels and colours follow the OSR VTT reference (04-map-hex); grouping and glyphs are new.
-// glyphs are drawn by src/lib/hexart.ts, so there are no image files to load.
+// glyphs are drawn by src/map/glyphs.ts, so there are no image files to load.
 family "Open" {
     terrain "plains" label="Plains" color="#d8cf94" ink="#2b2b2b" glyphs="tuft tuft"
     terrain "grassland" label="Grassland" color="#9ecd70" ink="#243616" glyphs="tuft tuft tuft"
+    terrain "scrub" label="Scrub" color="#c3c276" ink="#33361a" glyphs="tuft stone"
     terrain "barren" label="Barren" color="#a89a78" ink="#2b2b2b" glyphs="stone stone"
+    terrain "rock" label="Bare Rock" color="#a7a29b" ink="#33302c" glyphs="stone stone"
     terrain "cultivatedfarmland" label="Cultivated Farmland" color="#d6d185" ink="#403417" glyphs="field"
     terrain "badlands" label="Badlands" color="#a49a94" ink="#2a2522" glyphs="mesa"
     terrain "brokenlands" label="Brokenlands" color="#9a928d" ink="#272321" glyphs="mesa stone"
@@ -32,7 +34,7 @@ family "Evergreen" {
 }
 family "Jungle" {
     terrain "jungle" label="Jungle" color="#8ab536" ink="#242b0d" glyphs="palm palm"
-    terrain "jungle-heavy" label="Heavy Jungle" color="#85af31" ink="#1a2009" glyphs="palm palm palm palm"
+    terrain "jungle-heavy" label="Heavy Jungle" color="#6f9a2c" ink="#1a2009" glyphs="palm palm palm palm"
     terrain "jungle-hills" label="Jungle Hills" color="#96bb3e" ink="#282e0f" glyphs="hill palm"
     terrain "jungle-mountain" label="Jungle Mountain" color="#9bb663" ink="#34291d" glyphs="peak palm"
     terrain "jungle-mountains" label="Jungle Mountains" color="#8ba94c" ink="#2e2419" glyphs="peak peak palm"

@@ -64,6 +64,7 @@ export class SvgSurface implements Surface {
       beginPath: () => { self.#d = ''; }, closePath: () => { self.#d += 'Z'; },
       moveTo: (x: number, y: number) => { self.#d += `M${self.#pt(x, y)}`; }, lineTo: (x: number, y: number) => { self.#d += `L${self.#pt(x, y)}`; },
       bezierCurveTo: (...p: number[]) => { self.#d += `C${self.#pt(p[0]!, p[1]!)} ${self.#pt(p[2]!, p[3]!)} ${self.#pt(p[4]!, p[5]!)}`; },
+      quadraticCurveTo: (...p: number[]) => { self.#d += `Q${self.#pt(p[0]!, p[1]!)} ${self.#pt(p[2]!, p[3]!)}`; },
       rect: (x: number, y: number, w: number, h: number) => { self.#d += `M${self.#pt(x, y)}L${self.#pt(x + w, y)}L${self.#pt(x + w, y + h)}L${self.#pt(x, y + h)}Z`; },
       roundRect: (x: number, y: number, w: number, h: number, r: number) => {
         const q = (ax: number, ay: number, bx: number, by: number) => `Q${self.#pt(ax, ay)} ${self.#pt(bx, by)}`;

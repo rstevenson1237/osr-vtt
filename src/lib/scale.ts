@@ -36,6 +36,7 @@ export function regrid(map: GameMap, scale: Scale, actors: Actor[], by: Pt = [0,
   const f = ratio(map.scale, scale);
   if (map.kind !== 'square' || !(f > 0)) return;
   map.items = map.items.map((i) => resized(i, f, by));
+  if (map.land) map.land = { ...map.land, size: [map.land.size[0] * f, map.land.size[1] * f] };
   if (map.image) map.image = { ...map.image, x: map.image.x * f + by[0], y: map.image.y * f + by[1], w: map.image.w * f, h: map.image.h * f };
   const seen: GameMap['fog']['seen'] = {};
   for (const cell of Object.keys(map.fog.seen)) {
