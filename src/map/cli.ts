@@ -3,7 +3,8 @@
 //        of open country: --regions, the regions alone; --part D, one region; --square 0.5, finer squares
 //   read FILE [CODE ...]                    what a visitor finds, in plain words
 //   check FILE [--brief BRIEF]              what is wrong with the file, or nothing
-//   write FILE                              the file again, its places, ways and words made anew
+//   write FILE                              the file again, its places, ways and words made anew from the same drawing, so its approval stands
+//   version                                 the version of the map file, and the commit of OSR VTT this was built from
 //   design SCRIPT --out FILE [--brief BRIEF]    a map drawn from nothing by a file of commands, and what is wrong with it
 //   change FILE [--brief BRIEF] 'COMMANDS'  the commands done to a map; `undo FILE` takes back the last change
 //   layouts                                 the ready arrangements of rooms, and what each does in play
@@ -23,6 +24,8 @@ import { page } from './page';
 import { read } from './read';
 import { regionsOf } from './survey';
 
+/** Set by vite.map.config.ts. */
+declare const __COMMIT__: string;
 const [what, file, ...rest] = process.argv.slice(2), flag = (n: string) => rest.includes(n), value = (n: string) => (flag(n) ? rest[rest.indexOf(n) + 1] : undefined), VALUES = ['--fit', '--part', '--font', '--from', '--brief', '--out', '--square'];
 const said = rest.filter((x, i) => !x.startsWith('--') && !VALUES.includes(rest[i - 1] ?? ''));
 const say = (s: string) => new Promise<void>((ok) => { process.stdout.write(s, () => ok()); });
@@ -52,7 +55,7 @@ async function keep(d: Draft | Country, out: string) {
   writeFileSync(out, text(f)); await say(`${v.figures}\n${wrong.length ? wrong.map((x) => `- ${x}\n`).join('') : 'Nothing is wrong with it.\n'}`); process.exitCode = wrong.length ? 1 : 0;
 }
 try {
-  if (what === 'version') await say(`${VERSION}\n`);
+  if (what === 'version') await say(`${VERSION} ${__COMMIT__}\n`);
   else if (what === 'layouts') await say((layoutsKdl as Line[]).map((l) => `${l.args[0]} (${l.children.filter((c) => c.name === 'room').length} rooms): ${l.props.gives}\n`).join(''));
   else {
     if (!file || !['draw', 'read', 'check', 'write', 'design', 'change', 'undo'].includes(what ?? '')) throw new Error('osr-map draw|read|check|write|design|change|undo FILE');

@@ -59,8 +59,12 @@ describe('a map file', () => {
     const f = write(pair(), 'A-B'), again = JSON.parse(text(f));
     expect(again).toEqual(JSON.parse(JSON.stringify(f))); expect(write(open(again), 'A-B')).toEqual(f); expect(open(again).items).toHaveLength(pair().items.length);
   });
-  test('writing it again clears its approval, and newer or foreign files are refused', () => {
-    const f = { ...write(pair(), 'x'), approved: '2026-12-26' }; expect(write(open(f), 'x', f).approved).toBeUndefined();
+  test('its words made anew keep its approval, and a map drawn on has none', () => {
+    const f = { ...write(pair(), 'x'), approved: '2026-12-26 1a2b' }, stale = { ...f, places: f.places.map((p) => ({ ...p, says: ['Old words.'] })) };
+    expect(write(open(stale), 'x', stale)).toEqual({ ...write(pair(), 'x'), approved: f.approved }); expect(write(open(f), 'x', { answers: f.answers }).approved).toBeUndefined();
+  });
+  test('newer or foreign files are refused', () => {
+    const f = write(pair(), 'x');
     expect(() => open({ ...f, version: 99 })).toThrow(/newer/); expect(() => open({ format: 'x' })).toThrow();
     expect(open({ ...f, drawing: [{ t: 'shape', pts: 'x' }, { t: 'nonsense' }, ...f.drawing] }).items).toHaveLength(f.drawing.length);
   });
