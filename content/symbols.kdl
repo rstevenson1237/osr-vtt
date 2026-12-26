@@ -4,8 +4,9 @@
 often "stairs-down" "stairs-up" "chest" "trap" "pit" "pillar" "statue" "altar"
 group "Ways" {
     symbol "stairs" label="Stairs" { blank "M-7 -8H7V8H-7Z"; line "M-7 -4.8H7M-7 -1.6H7M-7 1.6H7M-7 4.8H7" }
-    symbol "stairs-up" label="Stairs up" { blank "M-8 8L-4 -8H4L8 8Z"; line "M-7.2 4.8H7.2M-6.4 1.6H6.4M-5.6 -1.6H5.6M-4.8 -4.8H4.8"; solid "M0 -5L3 -.5H1V6H-1V-.5H-3Z" }
-    symbol "stairs-down" label="Stairs down" { blank "M-8 -8L-4 8H4L8 -8Z"; line "M-7.2 -4.8H7.2M-6.4 -1.6H6.4M-5.6 1.6H5.6M-4.8 4.8H4.8"; solid "M0 5L3 .5H1V-6H-1V.5H-3Z" }
+    // Unturned, each leaves by the top: its arrow is the way it goes, and its narrow end is the lower one.
+    symbol "stairs-up" label="Stairs up" { blank "M-8 -8L-4 8H4L8 -8Z"; line "M-7.2 -4.8H7.2M-6.4 -1.6H6.4M-5.6 1.6H5.6M-4.8 4.8H4.8"; solid "M0 -6L3 -1.5H1V5H-1V-1.5H-3Z" }
+    symbol "stairs-down" label="Stairs down" { blank "M-8 8L-4 -8H4L8 8Z"; line "M-7.2 4.8H7.2M-6.4 1.6H6.4M-5.6 -1.6H5.6M-4.8 -4.8H4.8"; solid "M0 -5L3 -.5H1V6H-1V-.5H-3Z" }
     symbol "spiral-stair" label="Spiral stair" { blank "M8 0A8 8 0 1 1 -8 0A8 8 0 1 1 8 0Z"; line "M0 0V-8M0 0L5.7 -5.7M0 0H8M0 0L5.7 5.7M0 0V8M0 0L-5.7 5.7M0 0H-8M0 0L-5.7 -5.7"; solid "M2 0A2 2 0 1 1 -2 0A2 2 0 1 1 2 0Z" }
     symbol "arch-stair" label="Curved stair" { blank "M-8 8A16 16 0 0 1 8 -8V-1A9 9 0 0 0 -1 8Z"; line "M-7.4 3.6L-.4 5.4M-5.6 -.6L.8 3M-2.5 -4.2L2.8 .8M1.8 -6.7L5.2 -.4" }
     symbol "ladder" label="Ladder" { line "M-4 -8V8M4 -8V8M-4 -5.5H4M-4 -2H4M-4 1.5H4M-4 5H4" }
