@@ -6,7 +6,9 @@ import { doorKind, MARKS } from './catalog';
 import { those } from './paint';
 import { survey } from './survey';
 
-export interface Place { code: string; name: string; at: Pt; box: Box; outline: Pt[][]; says: string[] }
+export interface Place { code: string; name: string; at: Pt; box: Box; outline: Pt[][]; says: string[];
+  /** In open country, feet above the sea or the lowest ground, to the nearest ten. */
+  high?: number }
 /** From one place to another, or to `off` the map, crossing no third. `doors` are those at its two ends, and `between` those along it. Lengths are in the map's unit. */
 export interface Way { a: string; b: string; off?: string; doors: [string | null, string | null]; between: string[]; long: number; wide: number; line: Pt[]; says: string }
 export interface Exit { from: string; kind: string; to: string; at: Pt }

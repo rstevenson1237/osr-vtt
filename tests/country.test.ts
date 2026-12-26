@@ -6,6 +6,7 @@ import { groundAt, hexesOf } from '../src/map/country';
 import type { Line } from '../src/map/design';
 import { open, text, write } from '../src/map/file';
 import { Country } from '../src/map/lay';
+import { readRegion, regionBox, wayIn } from '../src/lib/region';
 import { page } from '../src/map/page';
 import { heightAt, reliefOf } from '../src/map/relief';
 import { inSight } from '../src/map/survey';
@@ -61,4 +62,13 @@ describe('drawing country', () => {
   test('one region is drawn from the same map, its squares as fine as asked', () => { const { map, f } = laid(VALE), one = page(map, f.places, { fit, part: ['A'], square: .5 }); expect(one.svg).toContain('1 square is 0.5 miles'); expect(one.svg).toContain('>A.1<'); expect(one.svg).not.toContain('>B.2'); });
   test('players see no codes', () => { const { map, f } = laid(VALE); expect(page(map, f.places, { fit, players: true }).svg).not.toContain('>A.1<'); });
   test('it can be drawn in hexes, each of the ground at its middle', () => { const { map, f } = laid(`${ISLE}\nlook hexes=#true`); expect(hexesOf(map).filter((h) => h.kind === 'grassland').length).toBeGreaterThan(25); expect(page(map, f.places, { fit }).svg.length).toBeGreaterThan(5000); });
+});
+
+describe('open country on the table', () => {
+  const file = (scale?: object) => ({ format: 'setting-tabletop', version: 3, setting: 's', title: 'S', region: 'B', name: 'East', rating: 'WILD', die: 'd6', maps: [{ id: 'B', name: 'East', map: laid(VALE).f, scale, keys: [{ code: 'B.2', name: 'Keep', note: 'Dark.', to: ['K'] }, { code: 'B.1', name: 'Beacon', note: 'Lit.', to: [] }] }] });
+  test('a region comes in as its sheet, with its own places keyed and every region named', () => {
+    const m = readRegion(file()).maps[0]!, keys = m.items.flatMap((i) => (i.t === 'key' ? [i.n] : []));
+    expect(m).toMatchObject({ source: 's/B', region: 's/B', land: { size: [20, 14] }, fog: { on: false } }); expect(keys.sort()).toEqual(['A', 'B', 'B.1', 'B.2']); expect(regionBox(m)).toEqual([10, 0, 20, 14]); expect(wayIn(m)).toEqual([17, 3]);
+  });
+  test('it goes on the squares its setting asks for', () => { const m = readRegion(file({ per: 0.5, unit: 'miles' })).maps[0]!; expect(m).toMatchObject({ scale: { per: 0.5 }, land: { size: [40, 28] } }); expect(regionBox(m)).toEqual([20, 0, 40, 28]); });
 });

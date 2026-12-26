@@ -70,7 +70,7 @@ export function survey(map: GameMap): Reading {
     for (const t of those(items, 'text')) add([t.x, t.y], t.text);
     if (about.length) says.push(`Near it: ${about.sort((a, b) => a.d - b.d).slice(0, 6).map((x) => x.say).join('; ')}.`);
     const see = visible.get(k.n)!; if (see.length) says.push(`In plain sight from here: ${and(see)}.`);
-    return { code: k.n, name: k.name, at: p, box: [p[0] - .3, p[1] - .3, p[0] + .3, p[1] + .3], outline: [rect([p[0] - .3, p[1] - .3], [p[0] + .3, p[1] + .3])], says };
+    return { code: k.n, name: k.name, at: p, box: [p[0] - .3, p[1] - .3, p[0] + .3, p[1] + .3], outline: [rect([p[0] - .3, p[1] - .3], [p[0] + .3, p[1] + .3])], says, high: Math.round(h / 10) * 10 };
   });
 
   // ---- the roads, as points joined where one meets another ----
