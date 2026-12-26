@@ -4,8 +4,7 @@ import sitesKdl from '../../content/sites.kdl';
 import tablesKdl from '../../content/tables.kdl';
 import rulesKdl from '../../content/rules.kdl';
 import type { Field } from './model';
-import { MARK_GROUPS, MARK_LINE, type Mark } from '../map/catalog';
-import { SYMBOLS as MAP_ART } from 'artgen-mapgen/map/symbols.js';
+import { drawingOf, MARK_GROUPS, MARK_LINE, MARKS, type Mark } from '../map/catalog';
 
 export type MapKind = 'square' | 'hex';
 export type ToolId =
@@ -22,10 +21,10 @@ export const toolsFor = (kind: MapKind) => TOOL_GROUPS.map((g) => g.filter((t) =
 export { DOORS, doorKind, LOOKS, OFTEN, TERRAIN, TERRAIN_FAMILIES, type DoorKind, type Look, type MapColours, type Terrain } from '../map/catalog';
 
 export interface Art { id: string; label: string; svg: string }
-const markSvg = (m: Mark) => m.parts.map(({ how, d }) => `<path d="${d}" fill="${how === 'solid' ? '{ink}' : how === 'line' ? 'none' : '{fill}'}"${how === 'line' || how === 'blank' ? ` stroke="{ink}" stroke-width="${MARK_LINE}" stroke-linejoin="round" stroke-linecap="round"` : ''}/>`).join('');
-export const SYMBOL_GROUPS = MARK_GROUPS.map((g) => ({ label: g.label, items: g.items.map((s): Art => ({ id: s.id, label: s.label, svg: markSvg(s) })) }));
+const markSvg = (parts: Mark['parts']) => parts.map(({ how, d }) => `<path d="${d}" fill="${how === 'solid' ? '{ink}' : how === 'line' ? 'none' : '{fill}'}"${how === 'line' || how === 'blank' ? ` stroke="{ink}" stroke-width="${MARK_LINE}" stroke-linejoin="round" stroke-linecap="round"` : ''}/>`).join('');
+export const SYMBOL_GROUPS = MARK_GROUPS.map((g) => ({ label: g.label, items: g.items.map((s): Art => ({ id: s.id, label: s.label, svg: markSvg(s.parts) })) }));
 export const SYMBOLS = SYMBOL_GROUPS.flatMap((g) => g.items);
-export const SITES: Art[] = sitesKdl.map((s) => ({ id: s.args[0], label: s.props.label, svg: (MAP_ART as Record<string, { svg: string }>)[s.props.art]!.svg }));
+export const SITES: Art[] = sitesKdl.map((s) => ({ id: s.args[0], label: s.props.label, svg: markSvg(s.props.mark ? MARKS.get(s.props.mark)!.parts : drawingOf(s)) }));
 
 export interface Table { id: string; name: string; rows: { text: string; weight: number }[] }
 export const STARTER_TABLES: Table[] = tablesKdl.map((t, i) => ({

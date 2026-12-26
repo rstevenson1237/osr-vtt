@@ -1,7 +1,21 @@
 // The campaign behind "Look round a finished one": a small keyed vault, half explored, and the country above it.
-import { band, round, rect, roughen, seenFrom } from './geo';
-import { makeRegion } from './generate';
-import { newCampaign, newMap, uid, type Actor, type Campaign, type Item, type Pt } from './model';
+import { band, hexKey, round, rect, roughen, seenFrom } from './geo';
+import { newCampaign, newMap, uid, type Actor, type Campaign, type GameMap, type Item, type Pt } from './model';
+
+const GROUND: Record<string, string> = { '~': 'water', h: 'hills', H: 'forested-hills', g: 'grassland', e: 'evergreen-hills', f: 'forest', p: 'plains', x: 'forest-mixed-heavy', M: 'mountain-major', E: 'evergreen-mountain', F: 'forest-heavy', m: 'mountains', n: 'mountain-minor', w: 'marsh' };
+/** The country round the vault: a letter a hex, column by column from the west, each from its northernmost hex down. */
+const VALE = '~~ppp~~ ~ghpppgf ~~ghhhhhH g~~hhhhheH gggghhhheHf ~ghhHfgheexf ~gnEHFffHexw~ ~HMMHHHHxf~~ ~HMmEeeF~~~ FemMEH~~~~ xHEMx~~~~ ~~H~~~~~ ~~~~~~~';
+const SITES: Record<string, string> = { '-5,6': 'ruin', '-3,3': 'town', '-3,5': 'tower-keep', '-2,-2': 'village', '0,-1': 'dungeon', '2,-2': 'village', '3,-6': 'cave' };
+const RIVERS: Pt[][] = [
+  [[1.83, -3.79], [1.2, -3.16], [0.58, -2.53], [-0.05, -1.91], [-0.68, -1.28], [-1.3, -0.65], [-1.93, -0.03], [-2.54, 0.62], [-2.92, 1.41], [-3.67, 1.84], [-4.48, 2.2], [-5.17, 2.75], [-5.99, 3.07], [-6.87, 3.16], [-7.74, 3.31], [-8.06, 3.39]],
+  [[-1.85, 5.3], [-2.61, 5.76], [-2.9, 6.58], [-2.97, 7.46], [-3.16, 8.33], [-3.42, 9.17], [-3.57, 9.47]],
+];
+function vale(): GameMap {
+  const map = newMap('hex', 'Vale of Lamps');
+  VALE.split(' ').forEach((column, i) => [...column].forEach((l, j) => { const q = i - 6, h = hexKey([q, Math.max(-6, -q - 6) + j]); map.hexes[h] = { t: GROUND[l]!, ...(SITES[h] ? { c: SITES[h] } : {}) }; }));
+  map.items = RIVERS.map((pts) => ({ id: uid(), t: 'river', pts }));
+  return map;
+}
 
 export function sampleCampaign(): Campaign {
   const map = newMap('square', 'The Sunless Vault'), items: Item[] = [];
@@ -34,7 +48,7 @@ export function sampleCampaign(): Campaign {
   map.fog = { on: true, radius: 6, seen: {} };
   for (const p of [[4.5, 12.5], [8.5, 12.5], [12.5, 12.5], [15.5, 10.5], [16.5, 12.5]] as Pt[]) for (const s of seenFrom(map, p, 6)) map.fog.seen[s] = 1;
 
-  const wilds = makeRegion(226, 6, 'Vale of Lamps');
+  const wilds = vale();
   const at = Object.entries(wilds.hexes).find(([, h]) => h.c === 'dungeon')?.[0] ?? '0,0';
   const [q, r] = at.split(',').map(Number) as Pt, x = 1.5 * q, y = Math.sqrt(3) * (r + q / 2);
   wilds.items.push({ id: uid(), t: 'key', n: '1', x, y: y + .62, name: 'Vault mouth', note: 'A stair under a fallen oak, half a day from the village.', link: map.id });

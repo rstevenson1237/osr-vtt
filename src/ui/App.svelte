@@ -10,7 +10,6 @@
   import Panel from './Panel.svelte';
   import Start from './Start.svelte';
   import Join from './Join.svelte';
-  import Generate from './Generate.svelte';
   import Export from './Export.svelte';
   import Find from './Find.svelte';
   import Help from './Help.svelte';
@@ -84,7 +83,7 @@
     </div>
     {#if app.panel}<div class="side"><Panel /></div>{/if}
   </main>
-  {#if app.dialog === 'start'}<Start />{:else if app.dialog === 'join'}<Join />{:else if app.dialog === 'generate'}<Generate />{:else if app.dialog === 'export'}<Export />{:else if app.dialog === 'find'}<Find />{:else if app.dialog === 'help'}<Help />{:else if app.dialog === 'fields'}<Fields />{/if}
+  {#if app.dialog === 'start'}<Start />{:else if app.dialog === 'join'}<Join />{:else if app.dialog === 'export'}<Export />{:else if app.dialog === 'find'}<Find />{:else if app.dialog === 'help'}<Help />{:else if app.dialog === 'fields'}<Fields />{/if}
 </div>
 
 <style>
