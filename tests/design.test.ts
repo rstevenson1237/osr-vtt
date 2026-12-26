@@ -1,5 +1,5 @@
 import { parse } from '@bgotink/kdl';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { hold } from '../src/map/brief';
 import { Draft, type Line } from '../src/map/design';
@@ -42,4 +42,6 @@ describe('holding a map to its brief', () => {
     const more = `${PAIR}\nroom "C" at="0,6" size="4x2"\nway "A" "C"`; expect(faults(more, brief('place "C"'))).toEqual(['the map joins A and C, which the brief does not']); expect(faults(more, 'map "M" { place "A"; place "B"; place "C"; }')).toEqual([]);
   });
   test('rooms over one another, and symbols in the rock, are faults in any map', () => { const f = faults('room "A" at="0,0" size="4x4"\nroom "B" at="3,0" size="4x4"\nput chest in="B" at="20,20"'); expect(f.some((x) => x.includes('lie over each other'))).toBe(true); expect(f).toContain('the chest at 20.0,20.0 stands in the rock'); });
+  const examples = '.claude/skills/dungeon-design/examples/';
+  test.each(readdirSync(examples).filter((n) => n.endsWith('.brief.kdl')))('the approved map of %s still meets its brief', (name) => expect(faults(readFileSync(examples + name.replace('.brief', ''), 'utf8'), readFileSync(examples + name, 'utf8'))).toEqual([]));
 });
