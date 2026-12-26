@@ -37,7 +37,9 @@ function faults(f: MapFile): string[] {
 }
 const unplaced = (map: GameMap) => page(map, read(map).places, { fit: { w: 880, h: 680, unit: 'px' } }).unplaced.map((l) => `"${l}" finds no room on the page`);
 async function keep(d: Draft, out: string) {
-  const brief = briefIn(), first = write(d.map, d.id, { answers: d.answers }), v = hold(d.map, first, brief, d.answers), f = write(d.map, d.id, { answers: v.answers }), wrong = [...v.faults, ...unplaced(d.map)];
+  // A brief's colours are its book's, so the map takes them.
+  const brief = briefIn(); d.run(brief?.children.filter((l) => l.name === 'look') ?? []);
+  const first = write(d.map, d.id, { answers: d.answers }), v = hold(d.map, first, brief, d.answers), f = write(d.map, d.id, { answers: v.answers }), wrong = [...v.faults, ...unplaced(d.map)];
   writeFileSync(out, text(f)); await say(`${v.figures}\n${wrong.length ? wrong.map((x) => `- ${x}\n`).join('') : 'Nothing is wrong with it.\n'}`); process.exitCode = wrong.length ? 1 : 0;
 }
 try {

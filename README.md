@@ -61,7 +61,7 @@ npm run build:emulators && npm run e2e:room
 | `docs/ui.kdl` | The interface as a spec: regions, what each shows and when, and what was kept or cut from OSR VTT |
 | `content/rules.kdl` | The rules a campaign can use, and their sheets. Action Dice follow setting_builder's `campaign/Designer_Notes.md`. |
 | `content/*.kdl` | Tools, doors, symbols, sites, terrain, looks and starter tables. Edit these to change the app's content. |
-| `src/map/` | Map files: what one holds, what it says in words, and how it is drawn on the table and on a page. It needs no browser. `npm run build:map` builds it as one file, `dist-map/osr-map.mjs`, which setting_builder keeps a copy of as `tools/osr-map.mjs`. |
+| `src/map/` | Map files: what one holds, what it says in words, and how it is drawn on the table and on a page. It needs no browser. `npm run build:map` builds it as one file, `dist-map/osr-map.mjs`, which setting_builder keeps a copy of as `tools/osr-map.mjs`. It also draws dungeons by command and holds them to a brief: the `dungeon-design` skill says how. |
 | `src/lib/muster.ts` | Puts newcomers on the map: heroes, foes and a setting's creatures |
 | `src/lib/passing.ts` | What time rolls in a setting's region, by the same rules as setting_builder's `tools/site_assets/time.js` |
 | `src/lib/scale.ts` | What a square or hex measures, and putting a map on squares of another size. A setting's maps keep the scale its `Maps.md` states. |

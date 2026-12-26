@@ -14,7 +14,7 @@ const BY: Record<string, (string | null)[]> = { opening: [null], archway: ['arch
 const SIZE: Record<string, [number, number]> = { tiny: [0, 15], small: [10, 25], medium: [20, 45], large: [40, 90], huge: [70, 1e9] };
 export interface Verdict { faults: string[]; answers: Answer[]; figures: string }
 
-export function hold(map: GameMap, r: Reading, brief: Line | undefined, answers: Answer[]): Verdict {
+export function hold(map: GameMap, r: Reading & { id?: string }, brief: Line | undefined, answers: Answer[]): Verdict {
   const faults = [...r.faults, ...drawn(map, r)], known: Answer[] = [];
   if (!brief) return { faults, answers, figures: figures(map, r) };
   const codes = new Set<string>(), per = map.scale.per, place = (c: string) => r.places.find((p) => p.code === c), told = new Set<string>(), say = (must: string, met: boolean, answer: string) => { known.push({ must, answer, met }); if (!met) faults.push(`must ${must}: ${answer}`); };
@@ -25,11 +25,18 @@ export function hold(map: GameMap, r: Reading, brief: Line | undefined, answers:
       codes.add(a); const at = place(a); if (!at) { faults.push(`${a} is not on the map`); continue; }
       const sides = [at.box[2] - at.box[0], at.box[3] - at.box[1]].map((v) => v * per).sort((x, y) => x - y) as [number, number], want = String(p.size ?? '');
       if (SIZE[want] && ((sides[0] + sides[1]) / 2 < SIZE[want][0] || (sides[0] + sides[1]) / 2 > SIZE[want][1])) faults.push(`${a} should be ${want}, and is ${sides[1]} by ${sides[0]}`);
+      // A size in feet is held to exactly, whichever way round the room lies.
+      const exact = /^([\d.]+)x([\d.]+)$/.exec(want); if (exact && [+exact[1]!, +exact[2]!].sort((x, y) => x - y).some((v, i) => Math.abs(v - sides[i]!) > per * .6)) faults.push(`${a} should be ${want}, and is ${sides[1]} by ${sides[0]}`); else if (want && !exact && !SIZE[want]) faults.push(`the brief gives ${a} the size "${want}", which is none of ${Object.keys(SIZE).join(', ')} and no size in feet such as 30x20`);
       if (p.water && !at.says.some((s) => s.startsWith('Water'))) faults.push(`${a} should hold water`); if (p.sky && !at.says.some((s) => s.startsWith('Open to the sky'))) faults.push(`${a} should lie open to the sky`);
+      if (p.high !== undefined && those(map.items, 'key').find((k) => k.n === a)?.high !== +String(p.high)) faults.push(`${a} should have high=${p.high}`);
+      // A symbol the room must show, as often as the brief names it; a trap may stand in the passage it guards.
+      const stands = those(map.items, 'symbol').filter((s) => s.of === a || inFloor(at.outline, s.x, s.y)).map((s) => s.kind), need = new Map<string, number>();
+      for (const h of l.children) if (h.name === 'holds') need.set(String(h.args[0]), (need.get(String(h.args[0])) ?? 0) + 1);
+      for (const [kind, n] of need) { const got = stands.filter((s) => s === kind).length; if (got < n && !(kind === 'pool' && at.says.some((s) => s.startsWith('Water')))) faults.push(`${a} should show ${n > 1 ? `${n} of ` : 'a '}${kind}, and shows ${got || 'none'}`); }
     } else if (l.name === 'way') {
       if (p.out !== undefined) {
         const to = String(p.out), e = r.exits.find((x) => x.to === to && (x.from === a || r.ways.some((w) => w.a === a && w.off === to)));
-        if (!e) faults.push(`${a} should lead off the map to ${to}`); else if (p.by && !e.kind.includes(String(p.by).replace('stair', 'stairs').replace('stairss', 'stairs')) && !(p.by === 'passage' && e.kind === 'way-out')) faults.push(`${a} should lead to ${to} by ${p.by}, and does by ${e.kind}`);
+        if (!e) faults.push(`${a} should lead off the map to ${to}`); else if (p.by && !e.kind.includes(String(p.by)) && !(p.by === 'passage' && e.kind === 'way-out')) faults.push(`${a} should lead to ${to} by ${p.by}, and does by ${e.kind}`);
         // Two maps' stairs line up where both stand over the same ground.
         if (e && p.at && map.at) { const [x, y] = String(p.at).split(',').map(Number) as [number, number], here: Pt = [map.at[0] + e.at[0] * per, map.at[1] - e.at[1] * per], off = dist(here, [x, y]); if (off > per * 1.5) faults.push(`${a}'s way to ${to} should stand at ${x},${y}, and stands at ${Math.round(here[0])},${Math.round(here[1])}`); }
         continue;
@@ -51,8 +58,9 @@ export function hold(map: GameMap, r: Reading, brief: Line | undefined, answers:
     }
   }
   for (const p of r.places) if (!codes.has(p.code)) faults.push(`${p.code} is on the map and not in the brief`);
-  for (const w of r.ways) if (w.b && w.a !== w.b && !told.has([w.a, w.b].sort().join('>'))) faults.push(`the map joins ${w.a} and ${w.b}, which the brief does not`);
-  if (id && map.id && id !== map.id) faults.push(`the brief is for ${id}`);
+  // A brief that joins nothing leaves the ways to the design.
+  if (told.size) for (const w of r.ways) if (w.b && w.a !== w.b && !told.has([w.a, w.b].sort().join('>'))) faults.push(`the map joins ${w.a} and ${w.b}, which the brief does not`);
+  if (id && r.id && id !== r.id) faults.push(`the brief is for ${id}`);
   return { faults: [...new Set(faults)], answers: known, figures: figures(map, r) };
 }
 

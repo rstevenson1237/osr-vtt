@@ -99,8 +99,10 @@ export class Draft {
         return;
       }
       case 'area': {
-        if (!['water', 'sky', 'deck'].includes(first)) throw new Error('an area is water, sky or deck');
-        const code = p.in ? String(p.in) : undefined, shape = p.points ? pts(p.points, 'points') : p.at ? outline(String(p.shape ?? 'rect'), ...box(l, first)).pts : null;
+        const code = p.in ? String(p.in) : undefined;
+        if (first === 'none' && code) { this.#key(code); this.map.items = this.map.items.filter((i) => !(i.t === 'area' && i.of === code)); return; }
+        if (!['water', 'sky', 'deck'].includes(first)) throw new Error('an area is water, sky or deck, or none to clear a room of them');
+        const shape = p.points ? pts(p.points, 'points') : p.at ? outline(String(p.shape ?? 'rect'), ...box(l, first)).pts : null;
         if (!code && !shape) throw new Error('say in= a room, or at= and size=, or points=');
         for (const r of shape ? [shape] : this.#parts(code!).filter((s) => !s.cut).map((s) => s.pts)) this.#add({ t: 'area', kind: first, pts: r, ...(code ? { of: code } : {}) });
         return;
@@ -173,7 +175,9 @@ export class Draft {
     if (said && cut > .1 && cut < all - .1) { const before = said[1] === 'before'; piece(stretch(line, 0, cut), before, true, false); piece(stretch(line, cut, all), !before, false, true); }
     else piece(line, said ? (said[1] === 'after') === cut < .1 : !!p.rough, true, true);
     const drawn = those(this.map.items, 'shape').filter((q) => q.form === 'corridor');
-    if (kind(0)) this.#hang(kind(0)!, line[0]!, line[1]!, w); if (kind(1) && !isPt(b)) this.#hang(kind(1)!, line[line.length - 1]!, line[line.length - 2]!, w);
+    // Rough walls stray either side of their course, so a door between them is wider, to close the way.
+    const wide = p.rough === 'yes' || p.rough === true ? w + .25 : w;
+    if (kind(0)) this.#hang(kind(0)!, line[0]!, line[1]!, wide); if (kind(1) && !isPt(b)) this.#hang(kind(1)!, line[line.length - 1]!, line[line.length - 2]!, wide);
     if (p.out !== undefined) { const q = drawn[drawn.length - 1]!.line!, m = q[q.length - 1]!, n = q[q.length - 2]!; this.#add({ t: 'symbol', kind: 'way-out', x: m[0], y: m[1], a: (Math.atan2(m[0] - n[0], n[1] - m[1]) * 180) / Math.PI, s: w, to: String(p.out) }); }
   }
   /** A point in `b` that a straight passage from `a` can make for, where the two stand opposite each other. */
