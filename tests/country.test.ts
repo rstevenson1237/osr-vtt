@@ -34,6 +34,7 @@ place "A.1" "Camp" at="6,6" mark=camp`;
 describe('laying out country', () => {
   test('the last ground laid is what lies there', () => { const { map } = laid(VALE); expect(groundAt(map, 11, 6)).toBe('water'); expect(groundAt(map, 4, 11)).toBe('forest'); expect(groundAt(map, 5, 6)).toBe('grassland'); });
   test('a hill is as high as was asked, near enough, and level ground stays level', () => { const g = reliefOf(laid(VALE).map); expect(heightAt(g, 17, 3)).toBeGreaterThan(650); expect(heightAt(g, 17, 3)).toBeLessThan(850); expect(heightAt(g, 3, 6)).toBeLessThan(60); });
+  test('a hollow in high ground does not sink the country round it', () => { const g = reliefOf(laid(`${VALE}\nsink at="17,3" deep=350 wide=1`).map); expect(heightAt(g, 17, 3)).toBeLessThan(700); expect(heightAt(g, 3, 6)).toBeGreaterThanOrEqual(0); });
   test('heights are the same once written and read again', () => { const { f, map } = laid(VALE), again = open(JSON.parse(text(f))); expect(heightAt(reliefOf(again), 16.4, 3.5)).toBeCloseTo(heightAt(reliefOf(map), 16.4, 3.5), -1); expect(write(again, f.id, f)).toEqual(f); });
   test('trees keep off the sea when a region holds some', () => { const { map } = laid(`${ISLE}\nground forest within="A" patches=6 size=2`); expect(groundAt(map, 1.6, 1.6)).toBe('deep-water'); expect(map.items.filter((i) => i.t === 'ground').length).toBeGreaterThan(3); });
   test('two edges drawn along each other stay together', () => expect(faults(VALE.replaceAll(' rough=0', ''))).toEqual([]));

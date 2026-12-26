@@ -58,7 +58,7 @@ export function survey(map: GameMap): Reading {
       const held = [...rivers, ...roads].filter((l) => l.name && l.pts.some((q) => inRing(region.pts, ...q))); if (held.length) says.push(`Crossed by ${and([...new Set(held.map((l) => l.name!))])}.`);
       return { code: k.n, name: k.name, at: p, box, outline: [region.pts], says };
     }
-    const g = groundAt(map, ...p, laid), h = height(p), d = .25, dx = (height([p[0] + d, p[1]]) - height([p[0] - d, p[1]])) / (2 * d * per), dy = (height([p[0], p[1] + d]) - height([p[0], p[1] - d])) / (2 * d * per), slope = Math.hypot(dx, dy), here = of(k);
+    const g = groundAt(map, ...p, laid), h = WET.has(g) && WET.has(map.land!.base) ? 0 : height(p), d = .25, dx = (height([p[0] + d, p[1]]) - height([p[0] - d, p[1]])) / (2 * d * per), dy = (height([p[0], p[1] + d]) - height([p[0], p[1] - d])) / (2 * d * per), slope = Math.hypot(dx, dy), here = of(k);
     says.push(`${label(g)}${h > 15 ? `, ${feet(h)} above the ${WET.has(map.land!.base) ? 'sea' : 'lowest ground'}` : ''}${slope > .03 ? `, ${slope > .4 ? 'very steep' : slope > .15 ? 'steep' : 'sloping'}, falling to the ${wind(-dx, -dy)}` : h > 15 ? ', nearly level' : ''}.${here ? ` In ${here}.` : ''}`);
     const mark = syms.filter((s) => s.of === k.n && s.kind !== 'landmark').map((s) => low(MARKS.get(s.kind)?.label ?? s.kind)); if (mark.length) says.push(`${cap(and(mark))} here.`);
     // What is close, nearest first: other ground, water, roads and places.

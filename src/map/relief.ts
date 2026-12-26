@@ -19,7 +19,7 @@ export function reliefOf(map: GameMap): Grid {
   if (!lines.length) return g;
   // The ground between two lines is at the height of the innermost line round it, or under it.
   const step = stepOf(lines), area = (r: Pt[]) => Math.abs(r.reduce((n, p, i) => { const q = r[(i + 1) % r.length]!; return n + p[0] * q[1] - q[0] * p[1]; }, 0));
-  const least = Math.min(...lines.map((l) => (l.down ? l.high - step : l.high))) - step, level = new Float32Array(cols * rows).fill(Math.min(0, least));
+  const outside = Math.min(...lines.map((l) => (l.down ? l.high : l.high - step))), level = new Float32Array(cols * rows).fill(Math.min(0, outside));
   for (const l of [...lines].sort((a, b) => area(b.pts) - area(a.pts))) {
     const say = l.down ? l.high - step : l.high;
     for (let j = 0; j < rows; j++) for (const [x0, x1] of spans(l.pts, j * by)) for (let i = Math.max(0, Math.ceil(x0 / by)); i <= Math.min(cols - 1, Math.floor(x1 / by)); i++) level[j * cols + i] = say;
