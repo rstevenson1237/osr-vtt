@@ -1,0 +1,48 @@
+// A dungeon's levers. Lengths are in cells unless a line says otherwise.
+
+// A wall's thickness where a map's `wall` is 1, and the reach of a band of hatching past it.
+wall 0.14
+hatch-band 0.9
+// The door or opening in a wall two rooms share, across.
+opening 1
+// How far a corridor fades to paper where it leaves the level.
+fade 3
+// From a wall to the stair, shaft or arrow that stands by it.
+exit-inset 0.9
+
+// A cave's radius as a share of its box, and how far it swells and shrinks, two, three and five times round, and at random.
+cave radius=0.84 two=0.12 three=0.08 five=0.05 random=0.04
+// A natural passage's half width as a share of its width: the least, and how far each wall wanders in long, middling and short waves.
+natural least=0.3 long=0.16 middling=0.11 short=0.06
+
+// A ship: its timbers' thickness, the room between its line and the decks, and, as shares of its beam, the lengths of its bow and
+// stern and the width of its transom. `curve` is how full the bow is.
+hull timber=0.4 clear=1 bow=0.9 stern=0.5 transom=0.7 curve=2.2 plank=0.5
+
+// Text on the page, in points; and off a page, in pixels at 40 to a cell.
+label room=8 note=7
+label-off-page room=15 note=12
+// A symbol on the page, in millimetres. Off a page it fills a cell.
+symbol 5
+
+// What `check` looks for, each an `error`, a `warning`, or `off`.
+finding "outline-crosses" error        // a room's outline crosses itself
+finding "no-floor" error               // a room has almost no floor
+finding "off-sheet" warning            // a room, a symbol or a hull lies past the sheet's edge
+finding "rooms-overlap" error          // two rooms are laid over each other
+finding "end-in-room" error            // a corridor ends at a point inside a room or on its wall
+finding "reenters-room" error          // a corridor leaves a room and runs back into it
+finding "through-room" error           // a corridor runs through a room it does not join
+finding "corridors-cross" error        // two corridors cross with no junction, and share no room
+finding "passages-tangle" warning      // two corridors that leave one room cross or run together, and read as one
+finding "way-no-passage" error         // a way draws nothing: a connection's rooms share no wall, or a corridor's rooms touch
+finding "wall-too-short" warning       // the wall two rooms share is narrower than the opening in it
+finding "connection-off-wall" warning  // a connection's point is not on the wall its rooms share
+finding "door-off-wall" error          // a door stands in open floor or on rock
+finding "doors-stacked" warning        // two doors stand on each other
+finding "outside-bounds" error         // a room or corridor has floor past the level's bounds
+finding "in-keep-out" error            // a room or corridor has floor on an area of rock
+finding "outside-hull" error           // a room stands past its ship's side
+finding "note-off-floor" error         // an exit's note runs past its room's walls
+finding "marks-overlap" error          // two of a room's exits are drawn on each other
+finding "label-overlap" warning        // a room's name finds no clear place

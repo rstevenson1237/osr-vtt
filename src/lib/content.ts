@@ -8,8 +8,6 @@ import looksKdl from '../../content/looks.kdl';
 import tablesKdl from '../../content/tables.kdl';
 import rulesKdl from '../../content/rules.kdl';
 import type { Field } from './model';
-import { SYMBOLS as DUNGEON_ART } from 'artgen-mapgen/dungeon/symbols.js';
-import { SYMBOLS as MAP_ART } from 'artgen-mapgen/map/symbols.js';
 
 export type MapKind = 'square' | 'hex';
 export type ToolId =
@@ -28,14 +26,16 @@ export const DOORS: DoorKind[] = doorsKdl.map((d) => ({ id: d.args[0], label: d.
 export const doorKind = (id: string) => DOORS.find((d) => d.id === id) ?? DOORS[0]!;
 
 export interface Art { id: string; label: string; svg: string }
-const art = (svg: Record<string, { svg: string }>, id: string) => (svg[id] ?? DUNGEON_ART.trap!).svg;
+/** A drawing as SVG: the KDL writes ' for its quotes. */
+const drawn = (svg: string) => svg.replaceAll("'", '"');
 export const SYMBOL_GROUPS = symbolsKdl.filter((n) => n.name === 'group').map((g) => ({
   label: g.args[0] as string,
-  items: g.children.map((s): Art => ({ id: s.args[0], label: s.props.label, svg: art(DUNGEON_ART, s.args[0]) })),
+  items: g.children.map((s): Art => ({ id: s.args[0], label: s.props.label, svg: drawn(s.args[1]) })),
 }));
 export const SYMBOLS = SYMBOL_GROUPS.flatMap((g) => g.items);
 export const OFTEN: string[] = symbolsKdl.find((n) => n.name === 'often')!.args;
-export const SITES: Art[] = sitesKdl.map((s) => ({ id: s.args[0], label: s.props.label, svg: art(MAP_ART, s.props.art) }));
+const DRAWINGS = new Map(sitesKdl.filter((n) => n.name === 'drawing').map((d) => [d.args[0], drawn(d.args[1])]));
+export const SITES: Art[] = sitesKdl.filter((n) => n.name === 'site').map((s) => ({ id: s.args[0], label: s.props.label, svg: DRAWINGS.get(s.props.art) ?? '' }));
 
 export interface Terrain { id: string; label: string; color: string; ink: string; glyphs: string[] }
 export const TERRAIN_FAMILIES = terrainKdl.map((f) => ({

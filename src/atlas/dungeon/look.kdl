@@ -1,0 +1,47 @@
+// How a dungeon looks: its colours, the presets a map may name, the doors and symbols a legend names, and the symbols' drawings.
+// A map's own style wins over its preset, and a preset over `plain`.
+
+// `hatch` is band, full or none; `rock` is hatch, solid, none or water; `doors` is bar or square. `wall` is the walls' thickness as a
+// factor, and `inner-wall` that of the walls floors share (unset: the wall's). Unset, `rock` is hatched where there is hatching.
+plain hatch=band wall=1 doors=bar
+preset "dark" hatch=none rock=solid wall=0.3 inner-wall=1 {
+    palette rock="#3a3a40"
+}
+preset "blueprint" hatch=none rock=solid wall=0.4 inner-wall=1 {
+    palette rock="#3d6bb3" wall="#3d6bb3" ink="#17366b" grid="#8fb2e6"
+}
+
+// The colours where neither says: the walls and the grid take the ink's, and the hatching the rock's where a map states one.
+palette rock="#bdbdbd" floor="#ffffff" ink="#000000" paper="#ffffff" water="#bcd6e0"
+// Under light ink, water is deep and the paper dark, so that both can be read on.
+palette-light-ink paper="#000000" water="#2f5566"
+// How far ground under the sky is lightened from the floor's colour, 0 to 1.
+open-ground 0.55
+
+// The doors whose marks a reader cannot guess, as the legend names them.
+door "locked" "Locked door"
+door "secret" "Secret door"
+door "portcullis" "Portcullis / bars"
+
+// A symbol is drawn 20 by 20 about its middle; {ink} and {fill} are the map's ink and floor. Its quotes are written '.
+// The ways out of a level, facing east:
+symbol "stairs-up" name="Stairs up" "<path d='M-9 -4L9 -9V9L-9 4Z' fill='{fill}' stroke='{ink}' stroke-width='1.4' stroke-linejoin='round'/><path d='M-5.5 -4.6V4.6M-2 -5.8V5.8M1.5 -7V7M5 -8.2V8.2' stroke='{ink}' stroke-width='1.2'/><path d='M-7.5 0H5.5M2.2 -3.2L5.8 0L2.2 3.2Z' fill='{ink}' stroke='{ink}' stroke-width='1.2' stroke-linejoin='round'/>"
+symbol "stairs-down" name="Stairs down" "<path d='M-9 -9L9 -4V4L-9 9Z' fill='{fill}' stroke='{ink}' stroke-width='1.4' stroke-linejoin='round'/><path d='M-5.5 -8.2V8.2M-2 -7V7M1.5 -5.8V5.8M5 -4.6V4.6' stroke='{ink}' stroke-width='1.2' stroke-dasharray='2.2 1.4'/><path d='M-7.5 0H4M2.2 -3.2L5.8 0L2.2 3.2' fill='none' stroke='{ink}' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/>"
+symbol "shaft-up" name="Shaft up" "<circle r='8.8' fill='{fill}' stroke='{ink}' stroke-width='1.5'/><path d='M-5.2 -6.2V6.2M-1.4 -7.6V7.6M-5.2 -3.6H-1.4M-5.2 0H-1.4M-5.2 3.6H-1.4' stroke='{ink}' stroke-width='1.2' stroke-linecap='round'/><path d='M3.6 5.2V-1.5' stroke='{ink}' stroke-width='1.7' stroke-linecap='round'/><path d='M0.9 -0.6L3.6 -5.4L6.3 -0.6Z' fill='{ink}' stroke='{ink}' stroke-width='0.8' stroke-linejoin='round'/>"
+symbol "shaft-down" name="Shaft down" "<circle r='8.8' fill='{fill}' stroke='{ink}' stroke-width='1.5'/><path d='M-5.2 -6.2V6.2M-1.4 -7.6V7.6M-5.2 -3.6H-1.4M-5.2 0H-1.4M-5.2 3.6H-1.4' stroke='{ink}' stroke-width='1.2' stroke-linecap='round'/><path d='M3.6 -5.2V1.5' stroke='{ink}' stroke-width='1.7' stroke-linecap='round'/><path d='M0.9 0.6L3.6 5.4L6.3 0.6Z' fill='{ink}' stroke='{ink}' stroke-width='0.8' stroke-linejoin='round'/>"
+symbol "arrow" name="Arrow" "<path d='M-8 0H5M1 -5L7 0L1 5' fill='none' stroke='{ink}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/>"
+// What a room holds:
+symbol "altar" name="Altar" "<rect x='-8' y='-4.5' width='16' height='9' fill='{fill}' stroke='{ink}' stroke-width='1.5'/><path d='M0 -2.5V2.5M-2.5 0H2.5' stroke='{ink}' stroke-width='1.3'/>"
+symbol "statue" name="Statue" "<circle r='7' fill='{fill}' stroke='{ink}' stroke-width='1.4'/><path d='M0 -4.5L1.3 -1.3L4.5 -1L2 1.2L2.8 4.5L0 2.8L-2.8 4.5L-2 1.2L-4.5 -1L-1.3 -1.3Z' fill='{ink}'/>"
+symbol "fountain" name="Fountain" "<circle r='8.5' fill='{fill}' stroke='{ink}' stroke-width='1.5'/><circle r='2.5' fill='{ink}'/><path d='M0 -6.5V-4M0 4V6.5M-6.5 0H-4M4 0H6.5' stroke='{ink}' stroke-width='1'/>"
+symbol "throne" name="Throne" "<path d='M-6 8V-8H6V8M-6 0H6' fill='{fill}' stroke='{ink}' stroke-width='1.5' stroke-linejoin='round'/><path d='M-6 -8L-3.5 -5L0 -8L3.5 -5L6 -8' fill='none' stroke='{ink}' stroke-width='1.2'/>"
+symbol "coffin" name="Coffin / sarcophagus" "<path d='M-3 -9H3L5 -4L3.5 9H-3.5L-5 -4Z' fill='{fill}' stroke='{ink}' stroke-width='1.4' stroke-linejoin='round'/><path d='M0 -5V3M-2.5 -2.5H2.5' stroke='{ink}' stroke-width='1.1'/>"
+symbol "pit" name="Pit" "<rect x='-8' y='-8' width='16' height='16' fill='{fill}' stroke='{ink}' stroke-width='1.5'/><path d='M-8 8L8 -8M-8 2L2 -8M-2 8L8 -2M-8 -4L-4 -8M4 8L8 4' stroke='{ink}' stroke-width='1'/>"
+symbol "pool" name="Pool / well" "<circle r='7.5' fill='{fill}' stroke='{ink}' stroke-width='1.5'/><circle r='4.5' fill='none' stroke='{ink}' stroke-width='0.9'/><path d='M-2.5 0q1.25 -1.2 2.5 0t2.5 0' fill='none' stroke='{ink}' stroke-width='0.9'/>"
+symbol "fire" name="Brazier / fire" "<circle r='7' fill='{fill}' stroke='{ink}' stroke-width='1.4'/><path d='M0 -5Q4 -1 2.5 3Q1.5 5 0 5Q-1.5 5 -2.5 3Q-4 -1 0 -5Z' fill='{ink}'/>"
+symbol "rubble" name="Rubble" "<path d='M-8 3L-5 0L-2 2.5L-4 6ZM1 -6L5 -7L6 -3L2 -2ZM2 3L6 2L7.5 6L3 7ZM-6 -6L-3 -7L-3 -3Z' fill='{ink}'/>"
+symbol "trap" name="Trap" "<rect x='-7' y='-7' width='14' height='14' fill='none' stroke='{ink}' stroke-width='1.3' stroke-dasharray='2.4 1.6'/><path d='M-4 -4L4 4M4 -4L-4 4' stroke='{ink}' stroke-width='1.5' stroke-linecap='round'/>"
+symbol "barrel" name="Barrel" "<circle r='6' fill='{fill}' stroke='{ink}' stroke-width='1.4'/><circle r='3.4' fill='none' stroke='{ink}' stroke-width='0.9'/>"
+symbol "crate" name="Crate" "<rect x='-6' y='-6' width='12' height='12' fill='{fill}' stroke='{ink}' stroke-width='1.4'/><path d='M-6 -6L6 6' stroke='{ink}' stroke-width='1.1'/>"
+symbol "bones" name="Bones" "<path d='M-6 -6L6 6M6 -6L-6 6' stroke='{ink}' stroke-width='2.2' stroke-linecap='round'/><circle cx='-6.5' cy='-6.5' r='1.8' fill='{ink}'/><circle cx='6.5' cy='-6.5' r='1.8' fill='{ink}'/><circle cx='-6.5' cy='6.5' r='1.8' fill='{ink}'/><circle cx='6.5' cy='6.5' r='1.8' fill='{ink}'/>"
+symbol "chest" name="Chest / treasure" "<rect x='-7' y='-2' width='14' height='8' fill='{fill}' stroke='{ink}' stroke-width='1.4'/><path d='M-7 -2Q-7 -7 0 -7Q7 -7 7 -2M-1.5 -2V2H1.5V-2' fill='none' stroke='{ink}' stroke-width='1.4'/>"

@@ -1,8 +1,8 @@
 // The 3D dice. The result is already decided when this runs: the throw is simulated first, the numbers are then
 // painted so that the face that lands up shows it, and only then is the throw played.
 import * as THREE from 'three';
-import { Random } from 'display-engine/core';
-import { loadRapier } from 'display-engine/physics';
+import { Random } from './random';
+import RAPIER from '@dimforge/rapier3d-deterministic-compat';
 import { SIDES, type Part } from './dice';
 
 interface Face { normal: THREE.Vector3; centre: THREE.Vector3; ups: THREE.Vector3[]; corners: THREE.Vector3[]; size: number }
@@ -90,7 +90,7 @@ function bodies(parts: Part[], colour: string, ink: string): Body[] {
 const MOST = 40;
 
 export async function diceBox() {
-  const R = await loadRapier();
+  await RAPIER.init();
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   const canvas = renderer.domElement;
   canvas.setAttribute('aria-hidden', 'true');
@@ -138,16 +138,16 @@ export async function diceBox() {
     let best: { frames: Float32Array[]; flat: number } | null = null;
     const began = performance.now();
     for (let tries = 0; tries < 10 && (!best || performance.now() - began < 500); tries++) {
-      const world = new R.World({ x: 0, y: -70, z: 0 });
+      const world = new RAPIER.World({ x: 0, y: -70, z: 0 });
       world.timestep = STEP;
-      const wall = (hx: number, hy: number, hz: number, x: number, y: number, z: number) => world.createCollider(R.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRestitution(0.4).setFriction(0.7));
+      const wall = (hx: number, hy: number, hz: number, x: number, y: number, z: number) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRestitution(0.4).setFriction(0.7));
       wall(60, 1, 60, 0, -1, 0);
       const x = Math.min(w / 2 - 0.6, 9), z0 = -h / 2 + 2.6, z1 = h / 2 - 5; // clear of the bars at the top and bottom
       wall(1, 40, 60, -x - 1, 0, 0); wall(1, 40, 60, x + 1, 0, 0); wall(60, 40, 1, 0, 0, z0 - 1); wall(60, 40, 1, 0, 0, z1 + 1);
       const rolls = list.map((b, i) => {
         const n = Math.max(1, Math.floor((x * 2 - 1.5) / 2.4)), row = Math.floor(i / n), inRow = Math.min(n, list.length - row * n);
-        const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(((i % n) - (inRow - 1) / 2) * 2.4, 2.5 + row * 2.4, z1 - 1.3).setLinvel(rnd.range(-7, 7), rnd.range(-2, 5), -rnd.range(14, 24)).setAngvel({ x: rnd.range(-22, 22), y: rnd.range(-10, 10), z: rnd.range(-22, 22) }).setAngularDamping(0.5).setLinearDamping(0.25).setCcdEnabled(true));
-        const shape = R.ColliderDesc.convexHull(shapeOf(b.sides).points)!;
+        const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(((i % n) - (inRow - 1) / 2) * 2.4, 2.5 + row * 2.4, z1 - 1.3).setLinvel(rnd.range(-7, 7), rnd.range(-2, 5), -rnd.range(14, 24)).setAngvel({ x: rnd.range(-22, 22), y: rnd.range(-10, 10), z: rnd.range(-22, 22) }).setAngularDamping(0.5).setLinearDamping(0.25).setCcdEnabled(true));
+        const shape = RAPIER.ColliderDesc.convexHull(shapeOf(b.sides).points)!;
         world.createCollider(shape.setRestitution(0.32).setFriction(0.55).setDensity(1), body);
         return body;
       });

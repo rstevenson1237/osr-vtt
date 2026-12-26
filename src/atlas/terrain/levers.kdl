@@ -1,0 +1,54 @@
+// A terrain sheet's levers. Lengths are in squares, heights shares of the way from the water to the sheet's highest ground, and wetness from
+// 0 to 1, unless a line says otherwise.
+
+// The two kinds of sheet: the samples of ground along a square's side, the widths of a river at its mouth and of a road, whether it is drawn
+// with a compass, and the heights rock begins at and snow lies over (1: none).
+kind "regional" samples=8 river=0.16 road=0.08 compass=yes rock=0.64 snow=0.84
+kind "local" samples=6 river=0.35 road=0.5 compass=no rock=0.7 snow=1
+
+// The ground a kind of sheet has where its file states none: `sea` is the share of it under water; `moisture`, `roughness` and `relief` run
+// from 0 to 1; `simplify` merges small patches (0 keeps them all); `feature` is the size of a hill. And its heights: the highest, the step
+// between contours and how many steps to a heavy one.
+gen "regional" land=inland sea=0.3 moisture=0.5 roughness=0.5 relief=0.5 rivers=3 simplify=3 feature=10
+gen "local" land=inland sea=0.08 moisture=0.55 roughness=0.4 relief=0.3 rivers=1 simplify=2 feature=14
+topo "regional" highest=5000 interval=500 major-every=5 unit=ft
+topo "local" highest=40 interval=5 major-every=4 unit=ft
+
+// Which terrain ground is, first that holds: below `sand`, marsh where wetter than `marsh-shore` and else sand; snow and rock by their
+// heights above; marsh where wetter than `marsh` and lower than `marsh-height`; then by wetness, each terrain up to its own, and forest over all.
+ground sand=0.035 marsh-shore=0.72 marsh=0.78 marsh-height=0.2 desert=0.2 scrub=0.38 grass=0.6
+// What makes ground wet: the wander of its noise, nearness to water, the sheet's `moisture`; and what height takes from it.
+wetness noise=1.8 water=0.25 moisture=0.9 height=0.12
+
+// The ground a requirement for a terrain pulls towards, inside the bounds above: heights `low` to `high`, wetness `dry` to `wet`. With no
+// `high`, ground stays `under-rock` below where rock begins.
+under-rock 0.12
+pull "forest" low=0.08 dry=0.65 wet=0.75
+pull "grass" low=0.08 dry=0.42 wet=0.55
+pull "scrub" low=0.08 dry=0.25 wet=0.35
+pull "desert" low=0.08 dry=0.03 wet=0.15
+pull "marsh" low=0.008 high=0.15 dry=0.82 wet=0.95
+pull "sand" low=0.008 high=0.03 dry=0.05 wet=0.6
+pull "snow" low=0.88 high=1
+pull-rock "regional" low=0.68 high=0.8
+pull-rock "local" low=0.76 high=1
+// How a pull fades over its `blend`: the edge of ground known by its wetness wanders this share of it either side of a line `lead` inside the
+// outline, and that of the rest this share outwards, growing from the outline over `ramp`.
+edge wet=0.3 lead=0.2 land=0.4 ramp=0.25
+// A stream's valley: its reach to either side, as a share of the sheet's `feature`, and at the most.
+valley share=0.5 most=4
+
+// A road's way between its points: what a step costs for each share of the sheet's height it climbs or drops, and for each square of water.
+road-cost climb=40 water=3
+// A river: its width at its source as a share of its mouth's, how much wider it flares where it opens into water, and how far from its end
+// it is carried on to reach water.
+river source=0.6 flare=1.2 reach=3
+
+// What a sheet is asked to hold where the requirement does not say: the share of an area at a height, and how near a way passes its points.
+share 0.9
+tolerance 1
+
+// How slopes are named, by rise over run across one square: flat below the first, gentle below the second, steep below the third, and a cliff.
+slope flat=0.05 gentle=0.2 steep=0.6
+// A hilltop or hollow stands this many contour steps clear of the ground that joins it to higher, or lower.
+prominence 2

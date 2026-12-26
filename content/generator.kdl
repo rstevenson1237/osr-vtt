@@ -1,0 +1,18 @@
+// What "Generate" makes. Lengths are in squares or hexes, and shares run from 0 to 1. The dialog asks for the rest: rooms, caves, loops, doors, size.
+// A change here changes what every seed makes. Maps already made keep as they are.
+
+// A dungeon's sheet has room for its rooms: `base` squares, and `each` for the square root of their number; `wide` times as wide as it is high.
+sheet base=14 each=7 wide=1.25
+// A room's sides, the rock kept between two rooms, how many rooms are round, and how wide a passage is.
+rooms least=3 most=8 apart=2 round=0.1 passage=1
+// A passage beyond those that join every room is taken this often, from the nearest rooms first.
+loop 0.6
+// The doors in passages, by how many of a hundred are each kind of content/doors.kdl.
+doors door=70 secret=8 locked=10 portcullis=6 arch=6
+
+// A region's island: the share of its sheet under the sea, how high the land rises, and one river for so many hexes of its radius.
+island sea=0.6 relief=0.35 hexes-per-river=3
+// How far across its hills are: its radius, within these.
+hills least=4 most=10
+// What stands on it, each in a hex of its own, by the ids of content/sites.kdl.
+sites "town" "village" "village" "ruin" "dungeon" "tower-keep" "cave" "shrine"

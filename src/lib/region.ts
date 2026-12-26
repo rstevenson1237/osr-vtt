@@ -1,6 +1,7 @@
 // Reads a region from a setting's own site: its maps, with every location keyed by its code and its write-up.
 // setting_builder writes the file in tools/tabletop.py; a change to the format is a change to both.
-import type { DungeonSpec } from 'artgen-mapgen/dungeon/spec.js';
+import { layoutDungeon } from '../atlas/dungeon/layout';
+import { parseDungeon } from '../atlas/dungeon/spec';
 import { creatures, map as clean, place, scales } from './backup';
 import { SYMBOLS } from './content';
 import { dungeonItems, entranceOf } from './generate';
@@ -22,7 +23,7 @@ const slug = (v: unknown) => String(v ?? '').replace(/[^\w.-]+/g, '-').slice(0, 
 
 export const isRegion = (j: any): boolean => !!j && typeof j === 'object' && j.format === FORMAT;
 
-/** The marks artgen's file draws in its rooms, and each stair or shaft that leaves the map, against its wall. */
+/** The marks a dungeon's file has in its rooms, and each stair or shaft that leaves the map, against its wall. */
 function marks(spec: any): Item[] {
   const sym = (kind: unknown, x: number, y: number): Item[] => (SYMBOLS.some((s) => s.id === kind) ? [{ id: uid(), t: 'symbol', kind: String(kind), x, y, a: 0, s: 1 }] : []);
   const wall: Record<string, (r: any) => Pt> = { n: (r) => [r.x + r.w / 2, r.y + 1], s: (r) => [r.x + r.w / 2, r.y + r.h - 1], w: (r) => [r.x + 1, r.y + r.h / 2], e: (r) => [r.x + r.w - 1, r.y + r.h / 2] };
@@ -46,10 +47,10 @@ export function readRegion(j: any): Region {
       const lines = (t: 'river' | 'road' | 'pen', v: unknown) => { for (const pts of Array.isArray(v) ? v.slice(0, 500) : []) items.push({ id: uid(), t, pts }); };
       lines('river', m.rivers); lines('road', m.roads); lines('pen', [m.border]);
     } else if (m.dungeon) {
-      // artgen's cells are its own: the map's squares are what the setting's scale says.
+      // The dungeon's cells are its own: the map's squares are what the setting's scale says.
       const size = ratio({ per: Number(m.dungeon.scale?.perCell), unit: String(m.dungeon.scale?.unit) }, { per: Number(m.scale?.per), unit: String(m.scale?.unit) });
       if (!(size > 0)) continue;
-      try { items.push(...dungeonItems(m.dungeon as DungeonSpec, size).items, ...marks(m.dungeon).map((i) => resized(i, size))); } catch { continue; }
+      try { items.push(...dungeonItems(layoutDungeon(parseDungeon(m.dungeon)), size), ...marks(m.dungeon).map((i) => resized(i, size))); } catch { continue; }
       base.fog.on = true;
     } else if (typeof m.picture === 'string' && m.picture.startsWith('<svg ')) base.image = { src: svgUrl(m.picture), x: 0, y: 0, w: m.cols, h: m.rows, opacity: 1, locked: true, ground: true };
     else continue;
@@ -61,7 +62,7 @@ export function readRegion(j: any): Region {
     const made = clean({ ...base, scale: m.scale, items, source: `${book}/${slug(m.id)}`, ...(here ? { region: here.id } : {}) }, base.id);
     made.fog.radius = sightOf(made.kind, made.scale); maps.push(made);
   }
-  if (!maps.length) throw new Error('That region holds no map that can be drawn.');
+  if (!maps.length) throw new Error('That region holds no map that can be drawn. If you saved the file a while ago, open the region from its book again.');
   return { book, title: String(j.title ?? '').slice(0, 200) || 'Untitled campaign', name: [code, j.name].filter(Boolean).join(' ').slice(0, 200), maps, leads, creatures: creatures(j.creatures), place: here, scales: scales(j.scales) };
 }
 

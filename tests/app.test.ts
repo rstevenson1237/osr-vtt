@@ -1,12 +1,20 @@
 import { describe, expect, test } from 'vitest';
-import { contrast } from 'display-engine/ui';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { DOORS, LOOKS, OFTEN, SITES, STARTER_TABLES, SYMBOLS, TERRAIN, TOOLS, toolsFor } from '../src/lib/content';
 import { entranceOf, makeDungeon, makeRegion } from '../src/lib/generate';
-import { HEX_TILE_KINDS } from 'artgen-mapgen/map/index.js';
-import { floorOf, hexAt, hexKey, inFloor } from '../src/lib/geo';
+import { ICONS } from '../src/atlas/terrain/hexes';
+import { floorOf, hexAt, hexKey, inFloor, inRing } from '../src/lib/geo';
 import { batchNames, clockText, newCampaign, newMap, nextKey } from '../src/lib/model';
 import { readBackup } from '../src/lib/backup';
 import { sampleCampaign } from '../src/lib/sample';
+
+/** The contrast ratio of two colours by WCAG 2.2, from 1 to 21. */
+function contrast(a: string, b: string): number {
+  const [hi, lo] = [a, b].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255).map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)))
+    .map(([r, g, b]) => .2126 * r! + .7152 * g! + .0722 * b!).sort((x, y) => y - x) as [number, number];
+  return (hi + .05) / (lo + .05);
+}
 
 describe('content', () => {
   test('no two tools share a key on the same map, and none takes a global one', () => {
@@ -19,8 +27,14 @@ describe('content', () => {
     expect(TERRAIN.size).toBeGreaterThan(40); expect(DOORS.length).toBeGreaterThan(5); expect(STARTER_TABLES.every((t) => t.rows.length)).toBe(true);
   });
   test.each(LOOKS)('$label is readable', ({ ui }) => {
-    const n = (c: string) => parseInt(c.slice(1), 16);
-    for (const [a, b] of [['text', 'panel'], ['text', 'inset'], ['dim', 'panel'], ['dim', 'inset'], ['accent-text', 'accent'], ['panel', 'text']] as const) expect(contrast(n(ui[a]!), n(ui[b]!)), `${a} on ${b}`).toBeGreaterThanOrEqual(4.5);
+    for (const [a, b] of [['text', 'panel'], ['text', 'inset'], ['dim', 'panel'], ['dim', 'inset'], ['accent-text', 'accent'], ['panel', 'text']] as const) expect(contrast(ui[a]!, ui[b]!), `${a} on ${b}`).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('the map modules', () => {
+  test('are as setting_builder has them: a change is made there, then `npm run atlas`', () => {
+    const at = (file: string) => new URL(`../src/atlas/${file}`, import.meta.url), copied = JSON.parse(readFileSync(at('copied.json'), 'utf8')).files as Record<string, string>;
+    for (const [file, sum] of Object.entries(copied)) expect(createHash('sha256').update(readFileSync(at(file))).digest('hex').slice(0, 16), file).toBe(sum);
   });
 });
 
@@ -30,6 +44,14 @@ describe('maps made for you', () => {
   test('the same seed gives the same dungeon', () => expect(bare(makeDungeon(ask))).toBe(bare(makeDungeon(ask))));
   test('you start on the floor, whatever the settings', () => {
     for (let seed = 1; seed <= 25; seed++) { const m = makeDungeon({ seed, rooms: 3 + (seed % 20), caves: (seed % 5) / 4, loops: (seed % 3) / 2, doors: (seed % 4) / 3 }); expect(inFloor(floorOf(m.items), ...entranceOf(m)), `seed ${seed}`).toBe(true); }
+  });
+  test('every room can be reached, whatever the settings', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const m = makeDungeon({ seed, rooms: 3 + (seed % 22), caves: (seed % 5) / 4, loops: 0, doors: 1 }), rings = floorOf(m.items), keys = m.items.filter((i) => i.t === 'key');
+      // One floor holds them all: every key stands inside the same outer ring.
+      const outer = rings.filter((r) => keys.some((k) => inRing(r, k.x, k.y)));
+      expect(keys.length, `seed ${seed}`).toBeGreaterThan(2); expect(outer.some((r) => keys.every((k) => inRing(r, k.x, k.y))), `seed ${seed}`).toBe(true);
+    }
   });
   test('the same seed gives the same region', () => expect(bare(makeRegion(7, 6))).toBe(bare(makeRegion(7, 6))));
   test('regions are whole, use known terrain, and keep sites and rivers on their land', () => {
@@ -42,7 +64,7 @@ describe('maps made for you', () => {
     }
     for (const t of ['deep-water', 'mountains', 'forest-heavy']) expect(seen).toContain(t);
   });
-  test('every terrain artgen can choose is one here', () => { for (const id of HEX_TILE_KINDS) expect(TERRAIN.has(id), id).toBe(true); });
+  test('every terrain a region can choose is one here', () => { for (const id of ICONS.keys()) expect(TERRAIN.has(id), id).toBe(true); });
   test('a backup keeps deep water and beaches', () => {
     const c = newCampaign('x', { ...newMap('hex', 'y'), hexes: { '0,0': { t: 'deep-water' }, '1,0': { t: 'beach' } } });
     expect(readBackup(JSON.stringify(c)).maps[0]!.hexes).toEqual({ '0,0': { t: 'deep-water' }, '1,0': { t: 'beach' } });

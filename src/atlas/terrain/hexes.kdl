@@ -1,0 +1,137 @@
+// A sheet in hexes: each hex takes the icon whose ground is the closest fit to its own. The ids are the hexes of the table (osr-vtt).
+
+// How much a height counts against ground: at 2.5, 0.1 off a fit's heights weighs as much as a quarter of the hex being other ground.
+height-weight 2.5
+// The space between an icon's drawings and its hex's edge, as a share of the hex's radius.
+margin 0.2
+
+// Grounds a fit may name as one.
+grounds sea deep water
+grounds grassy grass scrub
+grounds dry scrub desert
+grounds open grass scrub desert sand marsh
+
+// An icon: its colours, its one to four drawings, and the grounds it fits - the shares of each, and the heights above the water from
+// `low` to `high`, as shares of the sheet's highest (unset, any). `sea` icons are for hexes at least half under water. `jungle` is
+// the icon that takes its place where a sheet's woods are jungle.
+hex "plains" name="Plains" fill="#d8cf94" ink="#2b2b2b" draw="tuft tuft" {
+    fit scrub=1 low=0 high=0.4
+    fit grass=0.5 scrub=0.5 low=0 high=0.4
+}
+hex "grassland" name="Grassland" fill="#9ecd70" ink="#243616" draw="tuft tuft tuft" {
+    fit grass=1 low=0 high=0.4
+}
+hex "barren" name="Barren" fill="#a89a78" ink="#2b2b2b" draw="stone stone" {
+    fit scrub=0.5 desert=0.5 low=0.25 high=0.5
+}
+hex "badlands" name="Badlands" fill="#a49a94" ink="#2a2522" draw="mesa" {
+    fit desert=1 low=0.45 high=0.64
+}
+hex "brokenlands" name="Brokenlands" fill="#9a928d" ink="#272321" draw="mesa stone" {
+    fit dry=0.6 rock=0.4 low=0.5 high=0.7
+}
+hex "forest" name="Forest" fill="#5fbc5c" ink="#1e2c17" draw="tree tree" jungle="jungle" {
+    fit forest=0.6 open=0.4 low=0 high=0.3
+}
+hex "forest-heavy" name="Heavy Forest" fill="#4bb847" ink="#162310" draw="tree tree tree tree" jungle="jungle-heavy" {
+    fit forest=1 low=0 high=0.3
+}
+hex "forest-mixed" name="Mixed Forest" fill="#77b96a" ink="#232c16" draw="tree pine" jungle="jungle" {
+    fit forest=0.6 open=0.4 low=0.3 high=0.42
+}
+hex "forest-mixed-heavy" name="Heavy Mixed Forest" fill="#5fb04f" ink="#1b2310" draw="tree pine tree pine" jungle="jungle-heavy" {
+    fit forest=1 low=0.3 high=0.42
+}
+hex "forested-hills" name="Forested Hills" fill="#83c37f" ink="#2f2d18" draw="hill tree" jungle="jungle-hills" {
+    fit forest=1 low=0.42 high=0.53
+    fit forest=0.6 open=0.4 low=0.42 high=0.53
+}
+hex "evergreen-hills" name="Evergreen Hills" fill="#6bb3a1" ink="#142e29" draw="hill pine" jungle="jungle-hills" {
+    fit forest=1 low=0.53 high=0.66
+    fit forest=0.6 open=0.4 low=0.53 high=0.66
+}
+hex "evergreen-mountain" name="Evergreen Mountain" fill="#90bbb5" ink="#372b20" draw="peak pine" jungle="jungle-mountain" {
+    fit forest=0.55 rock=0.45 low=0.55 high=0.75
+}
+hex "jungle" name="Jungle" fill="#8ab536" ink="#242b0d" draw="palm palm"
+hex "jungle-heavy" name="Heavy Jungle" fill="#85af31" ink="#1a2009" draw="palm palm palm palm"
+hex "jungle-hills" name="Jungle Hills" fill="#96bb3e" ink="#282e0f" draw="hill palm"
+hex "jungle-mountain" name="Jungle Mountain" fill="#9bb663" ink="#34291d" draw="peak palm"
+hex "deep-water" name="Deep Water" fill="#4a93bf" ink="#143a52" draw="wave wave wave" sea=yes {
+    fit deep=1
+}
+hex "water" name="Water" fill="#64b1d8" ink="#1c4a66" draw="wave wave" sea=yes {
+    fit water=1
+    fit water=0.5 deep=0.5
+}
+hex "marsh" name="Marsh" fill="#98c3ad" ink="#1d3525" draw="reed wave" {
+    fit marsh=1
+    fit marsh=0.6 open=0.4
+}
+hex "swamp" name="Swamp" fill="#7ab8a1" ink="#183024" draw="reed tree wave" {
+    fit marsh=0.55 forest=0.45
+}
+hex "reefs" name="Reefs" fill="#8cc9de" ink="#153647" draw="stone wave stone" sea=yes {
+    fit sea=0.7 rock=0.3
+}
+hex "hills" name="Hills" fill="#d3b769" ink="#3b2816" draw="hill hill" {
+    fit grassy=1 low=0.4 high=0.64
+}
+hex "mountain" name="Mountain" fill="#c79c57" ink="#392314" draw="peak" {
+    fit rock=0.6 grassy=0.4 low=0.58 high=0.74
+}
+hex "mountains" name="Mountains" fill="#c69a53" ink="#392314" draw="peak peak" {
+    fit rock=1 low=0 high=0.77
+}
+hex "mountain-minor" name="Mountains (Minor)" fill="#a08f74" ink="#2b2b2b" draw="peak hill" {
+    fit rock=0.35 grassy=0.65 low=0.5 high=0.68
+}
+hex "mountain-major" name="Mountains (Major)" fill="#75757a" ink="#f2f2f2" draw="peak peak peak" {
+    fit rock=1 low=0.77 high=1
+}
+hex "mountain-snow" name="Snow-capped Mountain" fill="#c2aa8e" ink="#212c3b" draw="snow" {
+    fit rock=0.55 snow=0.45 low=0.75 high=1
+}
+hex "mountains-snow" name="Snow-capped Mountains" fill="#bba081" ink="#1d2734" draw="snow snow" {
+    fit snow=1 low=0.7 high=1
+}
+hex "snowfields" name="Snowfields" fill="#d9e3e8" ink="#1e3448" draw="dot dot dot" {
+    fit snow=1 low=0 high=0.7
+}
+hex "beach" name="Beach" fill="#ecdca6" ink="#5a4522" draw="dune dot" {
+    fit sand=1
+}
+hex "desert" name="Desert" fill="#e0ce85" ink="#422d15" draw="dot dot" {
+    fit desert=1 low=0 high=0.32
+}
+hex "dunes" name="Sand Dunes" fill="#d9c278" ink="#3d2914" draw="dune dune" {
+    fit desert=0.55 sand=0.45 low=0 high=0.3
+}
+hex "desert-rocky" name="Rocky Desert" fill="#c0955d" ink="#362216" draw="dune stone" {
+    fit desert=1 low=0.32 high=0.45
+}
+hex "cactus" name="Cactus" fill="#bebe74" ink="#283319" draw="cactus cactus" {
+    fit scrub=0.5 desert=0.5 low=0 high=0.25
+}
+
+// The drawings: paths in a box about one across round its middle, in the hex's ink.
+drawing "tree" "M0 .5V.15M.32 -.1A.32 .32 0 1 1 -.32 -.1A.32 .32 0 1 1 .32 -.1Z"
+drawing "pine" "M0 .5V.3M-.3 .3L0 -.45L.3 .3ZM-.12 .05H.12"
+drawing "palm" "M-.05 .5Q.08 .1 0 -.15M-.38 .05Q-.25 -.35 0 -.15Q.25 -.35 .38 .05M-.28 -.4Q-.05 -.42 0 -.15Q.05 -.42 .28 -.4"
+drawing "hill" "M-.5 .3Q0 -.6 .5 .3M.12 .05L.2 .28"
+drawing "peak" "M-.5 .45L-.05 -.5L.45 .45M-.05 -.5L.08 -.05L-.03 .12L.12 .42"
+drawing "snow" "M-.5 .45L-.05 -.5L.45 .45M-.05 -.5L.08 -.05L-.03 .12L.12 .42M-.24 -.08L-.12 .02L0 -.12L.16 -.08"
+drawing "mesa" "M-.5 .35L-.32 -.15H.28L.5 .35M-.1 -.15L-.16 .2M.12 -.15L.18 .1"
+drawing "wave" "M-.45 -.12Q-.22 -.34 0 -.12Q.22 .1 .45 -.12M-.45 .14Q-.22 -.08 0 .14Q.22 .36 .45 .14"
+drawing "reed" "M0 .4V-.4M-.18 .4L-.26 -.15M.18 .4L.26 -.2M-.35 .4H.35"
+drawing "tuft" "M0 .2V-.22M-.06 .2L-.24 -.1M.06 .2L.24 -.1"
+drawing "stone" "M-.3 .2L-.2 -.1L.08 -.18L.28 .2Z"
+drawing "dune" "M-.5 .15Q-.05 -.4 .2 .05Q.32 .2 .5 .15"
+drawing "dot" "M-.2 0A.05 .05 0 1 1 -.3 0A.05 .05 0 1 1 -.2 0ZM.15 -.15A.05 .05 0 1 1 .05 -.15A.05 .05 0 1 1 .15 -.15ZM.25 .2A.05 .05 0 1 1 .15 .2A.05 .05 0 1 1 .25 .2Z"
+drawing "cactus" "M0 .45V-.45M0 .15H-.24V-.12M0 0H.24V-.25"
+
+// Where one, two, three or four drawings stand in a hex, right and down from its middle, and how large each is.
+spots 0.95 "0 0.05"
+spots 0.68 "-0.34 0.12" "0.34 -0.08"
+spots 0.58 "-0.4 0.18" "0.4 0.18" "0 -0.34"
+spots 0.52 "-0.42 0.28" "0.3 0.34" "-0.24 -0.34" "0.42 -0.26"

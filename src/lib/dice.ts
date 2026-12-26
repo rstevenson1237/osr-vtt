@@ -1,5 +1,5 @@
 // Dice and tables. The seed decides every face; the 3D dice only act it out.
-import { Random } from 'display-engine/core';
+import { Random } from './random';
 import type { Table } from './content';
 
 export const SIDES = [4, 6, 8, 10, 12, 20, 100];

@@ -1,0 +1,78 @@
+// How a terrain sheet looks: a theme in colour and one in black and white, its patterns, its symbols and its lettering.
+
+// A theme: the page; what is drawn on it, a `width` in pixels on the page; and the fill of each terrain, with the pattern laid over it and
+// the pattern's ink (unset, the page's). `pattern-size` scales every pattern; `hex-river` is a river over hexes, and the line beside it.
+theme "color" {
+    page paper="#f6f0e1" ink="#2a241c" halo="#ffffff" symbol="#fbf7ee" pattern-size=1
+    grid "#2b2b2b" opacity=0.3
+    coast "#3d6a8f" width=1.3
+    contour "#7f5f3f" opacity=0.65 width=0.75 major=1.5
+    river-bank "#3d6a8f" width=0.9
+    road "#7a4f2a"
+    hex-river "#2f74a3" bank="#ffffff" opacity=0.7
+    label region="#3b2a1a" place="#1e1e1e"
+    edge own width=1   // round each land in its own fill
+    ground "deep" fill="#5d8db5"
+    ground "water" fill="#9cc5df"
+    ground "marsh" fill="#a9bb93" pattern=marsh ink="#4f6a45"
+    ground "sand" fill="#f0e2b6"
+    ground "desert" fill="#e6cc8f" pattern=sparse ink="#a8854a"
+    ground "grass" fill="#cddca3"
+    ground "scrub" fill="#c2bf82" pattern=tufts ink="#77733c"
+    ground "forest" fill="#86ad6f" pattern=trees ink="#3f6534"
+    ground "rock" fill="#b3a998" pattern=hatch ink="#7d7263"
+    ground "snow" fill="#f8f8f4"
+}
+theme "bw" {
+    page paper="#ffffff" ink="#000000" halo="#ffffff" symbol="#ffffff" pattern-size=1.4
+    grid "#000000" opacity=0.3
+    coast "#000000" width=1.6
+    contour "#555555" opacity=0.8 width=0.75 major=1.5
+    river-bank "#000000" width=1.1
+    road "#000000"
+    hex-river "#ffffff" bank="#000000" opacity=1
+    label region="#000000" place="#000000"
+    edge "#000000" width=0.7
+    ground "deep" fill="#ffffff" pattern=lines
+    ground "water" fill="#ffffff" pattern=waves
+    ground "marsh" fill="#ffffff" pattern=marsh
+    ground "sand" fill="#ffffff" pattern=sparse
+    ground "desert" fill="#ffffff" pattern=dots
+    ground "grass" fill="#ffffff"
+    ground "scrub" fill="#ffffff" pattern=tufts
+    ground "forest" fill="#ffffff" pattern=trees
+    ground "rock" fill="#ffffff" pattern=hatch
+    ground "snow" fill="#ffffff" pattern=snow
+}
+
+// What the legend calls each terrain.
+names deep="Deep water" water="Shallow water" marsh="Marsh" sand="Sand / beach" desert="Desert" grass="Grassland" scrub="Scrub" forest="Forest" rock="Rock / mountain" snow="Snow"
+
+// A pattern is a tile 10 by 10, {ink} for its colour; its quotes are written '. Drawn, a tile is `cells` squares across, within `least` and `most` pixels.
+tile cells=0.4 least=9 most=24
+pattern "lines" "<path d='M0 2.5H10M0 7.5H10' stroke='{ink}' stroke-width='0.7'/>"
+pattern "waves" "<path d='M0.5 3.5q1.25 -1.4 2.5 0t2.5 0M5.5 8.5q1.25 -1.4 2.5 0t2.5 0' fill='none' stroke='{ink}' stroke-width='0.6'/>"
+pattern "marsh" "<path d='M1 4H5M2 4V2.6M3.5 4V2.3M6 9H9.5M7 9V7.6M8.5 9V7.3' fill='none' stroke='{ink}' stroke-width='0.6'/>"
+pattern "sparse" "<circle cx='2.5' cy='3' r='0.55' fill='{ink}'/><circle cx='7.5' cy='8' r='0.55' fill='{ink}'/>"
+pattern "dots" "<circle cx='2' cy='2' r='0.6' fill='{ink}'/><circle cx='7' cy='2.5' r='0.6' fill='{ink}'/><circle cx='4.5' cy='7' r='0.6' fill='{ink}'/><circle cx='9.3' cy='7.8' r='0.6' fill='{ink}'/><circle cx='0.5' cy='8.8' r='0.6' fill='{ink}'/>"
+pattern "tufts" "<path d='M1.5 5.5l1 -2 1 2M6.5 10l1 -2 1 2' fill='none' stroke='{ink}' stroke-width='0.6' stroke-linejoin='round'/>"
+pattern "trees" "<circle cx='3' cy='3' r='1.7' fill='none' stroke='{ink}' stroke-width='0.6'/><circle cx='8' cy='8' r='1.7' fill='none' stroke='{ink}' stroke-width='0.6'/>"
+pattern "hatch" "<path d='M0 10L10 0M-2.5 2.5L2.5 -2.5M7.5 12.5L12.5 7.5' stroke='{ink}' stroke-width='0.6'/>"
+pattern "snow" "<path d='M3 2V4.4M1.8 3.2H4.2M8 7V9.4M6.8 8.2H9.2' stroke='{ink}' stroke-width='0.5'/>"
+
+// A symbol is drawn 20 by 20 about its middle, {ink} and {fill} the page's ink and symbol fill. The legend names those with a `legend`.
+symbol "poi" "<path d='M0 -8L2.35 -3.2L7.6 -2.5L3.8 1.2L4.7 6.5L0 4L-4.7 6.5L-3.8 1.2L-7.6 -2.5L-2.35 -3.2Z' fill='{fill}' stroke='{ink}' stroke-width='1.4' stroke-linejoin='round'/>"
+symbol "camp" "<path d='M-8 7L0 -7L8 7Z' fill='{fill}' stroke='{ink}' stroke-width='1.5' stroke-linejoin='round'/><path d='M0 -7V7M-2.5 7L0 2L2.5 7' fill='none' stroke='{ink}' stroke-width='1.3'/>"
+symbol "ruin" "<path d='M-7 8V-2A7 7 0 0 1 3 -6.3M7 8V0' fill='none' stroke='{ink}' stroke-width='1.8' stroke-linecap='round' stroke-dasharray='4 2.2'/><path d='M-8.5 8H8.5' stroke='{ink}' stroke-width='1.6'/>"
+symbol "castle" "<path d='M-7 8V-3H-5V-6H-2.5V-3H-1V-6H1V-3H2.5V-6H5V-3H7V8Z' fill='{fill}' stroke='{ink}' stroke-width='1.4' stroke-linejoin='round'/><path d='M-1.8 8V3A1.8 1.8 0 0 1 1.8 3V8' fill='{ink}'/>"
+symbol "cave-mouth" legend="Cave mouth" "<path d='M-3 -9.5V9.5' fill='none' stroke='{ink}' stroke-width='1.8' stroke-linecap='round'/><path d='M-3 -6A6 6 0 0 1 -3 6Z' fill='{ink}' stroke='{ink}' stroke-width='1' stroke-linejoin='round'/><path d='M-3 -3.4A3.4 3.4 0 0 1 -3 3.4Z' fill='{fill}'/>"
+symbol "gate" legend="Gate" "<path d='M-9.5 0H-5M5 0H9.5' fill='none' stroke='{ink}' stroke-width='3' stroke-linecap='butt'/><rect x='-6' y='-3.2' width='3' height='6.4' fill='{fill}' stroke='{ink}' stroke-width='1.2'/><rect x='3' y='-3.2' width='3' height='6.4' fill='{fill}' stroke='{ink}' stroke-width='1.2'/><path d='M-3 0H3' stroke='{ink}' stroke-width='1' stroke-dasharray='1.4 1.2'/>"
+
+// On the page: a label's size in points, and a symbol's in millimetres.
+label region=12 place=9
+symbol-size 5
+
+// Contours: how often the ground is smoothed before they are drawn, once and then `per-simplify` for each step of a sheet's `simplify`.
+// A line shorter than its kind's `least-contour`, in squares, is left out.
+contours per-simplify=0.5
+least-contour regional=1.5 local=2
