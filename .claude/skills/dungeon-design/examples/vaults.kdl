@@ -1,0 +1,117 @@
+map "V.a" name="The Drowned Vaults" square="10 feet"
+// The Water Gate
+use "gatehouse" at="28,2" codes="V.1, V.2, V.3, V.4"
+name "V.1" "The Barbican"
+name "V.2" "The West Watch"
+name "V.3" "The East Watch"
+name "V.4" "The Muster Hall"
+// The Crossing
+use "crossroads" at="26,16" codes="V.5, V.6, V.7, V.8, V.9"
+name "V.5" "The Tollkeeper's Round"
+name "V.6" "The Lamp Store"
+name "V.7" "The Weighing Room"
+name "V.8" "The Rope Walk"
+name "V.9" "The Locksmith's"
+// The Sunken Cloister
+use "cloister" at="4,12" codes="V.10, V.11, V.12, V.13, V.14, V.15, V.16, V.17, V.18"
+name "V.10" "The Flooded Garth"
+name "V.11" "The Scriptorium"
+name "V.12" "The North Walk"
+name "V.13" "The Prior's Parlour"
+name "V.14" "The Refectory"
+name "V.15" "The Infirmary"
+name "V.16" "The South Walk"
+name "V.17" "The Laundry"
+name "V.18" "The Dormitory"
+// The Lock-up
+use "cells" at="44,14" codes="V.19, V.20, V.21, V.22, V.23, V.24, V.25, V.26"
+name "V.19" "The Long Passage"
+name "V.20" "The Turnkey's Room"
+name "V.21" "The First Cell"
+name "V.22" "The Second Cell"
+name "V.23" "The Third Cell"
+name "V.24" "The Fourth Cell"
+name "V.25" "The Fifth Cell"
+name "V.26" "The Sixth Cell"
+// The Chapel of the Tide
+use "chapel" at="24,31" codes="V.27, V.28, V.29, V.30, V.31" turn=180
+name "V.27" "The Porch"
+name "V.28" "The Nave"
+name "V.29" "The Sanctuary"
+name "V.30" "The East Aisle"
+name "V.31" "The West Aisle"
+// The Reliquary
+use "rings" at="6,31" codes="V.32, V.33, V.34, V.35, V.36, V.37, V.38"
+name "V.32" "The Reliquary"
+name "V.33" "The Inner North"
+name "V.34" "The Inner East"
+name "V.35" "The Inner South"
+name "V.36" "The Inner West"
+name "V.37" "The Pilgrims' Way"
+name "V.38" "The Vestry"
+// The Drowned Caves
+use "caves" at="40,27" codes="V.39, V.40, V.41, V.42, V.43, V.44"
+name "V.39" "The Black Lake"
+name "V.40" "The Drip Cave"
+name "V.41" "The Net Cave"
+name "V.42" "The Spawning Cave"
+name "V.43" "The Whirlpool"
+name "V.44" "The Bone Shore"
+// The Stewards' Range
+use "service-hall" at="42,2" codes="V.45, V.46, V.47, V.48, V.49"
+name "V.45" "The Feast Hall"
+name "V.46" "The Buttery"
+name "V.47" "The Kitchen"
+name "V.48" "The Plate Room"
+name "V.49" "The Servants' Way"
+// The Abbot's Lodging
+use "suite" at="8,1" codes="V.50, V.51, V.52, V.53"
+name "V.50" "The Audience Room"
+name "V.51" "The Study"
+name "V.52" "The Bedchamber"
+name "V.53" "The Oratory"
+// From district to district
+way "V.4" "V.6" from="south" via="28.5,13" to="north" door="door"
+way "V.4" "V.7" from="south" via="35.5,13" to="north" doors="arch, none"
+way "V.4" "V.45" from="east" via="39,8.5" to="west" doors="none, double"
+way "V.2" "V.52" from="west" via="24,3.5" to="east" doors="secret, locked"
+way "V.53" "V.13" from="south" via="16.5,10" to="north" door="door"
+way "V.14" "V.6" from="east" via="22,17.5" to="west" doors="door, none"
+way "V.15" "V.8" from="east" via="22,25.5" to="west" doors="none, door"
+way "V.17" "V.37" from="south" via="7.5,29" to="north" doors="secret, none"
+way "V.7" "V.19" from="east" via="41,17.5" to="west" doors="none, portcullis"
+way "V.9" "V.40" from="east" via="41.5,26.5" to="north" doors="locked, none" rough="after 3"
+way "V.20" "V.42" from="south" via="55.5,24" to="north" doors="secret, none" rough="after 4" wander=0.3
+way "V.8" "V.27" from="south" via="28.5,29.5" to="north" doors="none, double"
+way "V.34" "V.31" from="east" via="20,37.5" to="west" doors="none, secret"
+way "V.30" "V.44" from="east" via="36,39.5" to="west" doors="door, none" rough="after 4" wander=0.3
+way "V.45" "V.20" from="south" via="54.5,12" to="north" doors="door, none"
+exit "V.1" stairs-up to="U.1" against="north"
+exit "V.49" stairs-up to="U.20" against="west"
+exit "V.32" stairs-down to="W.1" at="12,37"
+exit "V.43" shaft-down to="W.30" at="55.5,39.5"
+area none in="V.10"
+area water in="V.10"
+area water in="V.39" at="45.5,33.5" size="5x4" shape=round
+area water in="V.43" at="53.3,39.6" size="1.5x1.3" shape=round
+put altar in="V.29" at="28,41.8"
+put statue in="V.5" at=centre
+put fountain in="V.10" at=centre size=0.9
+put table in="V.45" at="48,8.3" size=0.8
+put fire in="V.47" at=north-east
+put chest in="V.48" at=north-east
+put throne in="V.50" at="9,2.5" turn=90
+put bed in="V.52" at="19.3,1.7"
+put chest in="V.53" at=south-east
+put trap in="V.33" at="13.5,33.5"
+put bones in="V.44" at=south
+put bed in="V.18" at="5.7,17"
+put bed in="V.18" at="5.7,19"
+put table in="V.14" at="15.5,18.7"
+put chest in="V.38" at="17,31.5"
+put table in="V.20" at="55.9,17.6"
+put crate in="V.6" at="26.8,18.2"
+put barrel in="V.46" at="43,4.8"
+answer "each of the nine districts can be told by its shape before a word is read" "a cloister round a court, a row of cells, bands round a heart, an aisled chapel, two ranges of chambers, a crossing, a gatehouse and a natural cave system"
+answer "each border between districts is a way that one side can shut or watch" "fifteen ways cross from one district to another; fourteen have a door, bars or a hidden door at an end, and the other is the arch from the gate to the weighing room"
+answer "no district has only one way in" "the lodging, the reliquary, the lock-up, the chapel, the caves, the cloister, the range and the gate each have at least two, and the crossing has seven"

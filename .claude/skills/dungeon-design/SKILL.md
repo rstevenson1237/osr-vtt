@@ -66,7 +66,7 @@ You decide where everything goes. The tools draw what you say, measure it, and h
 
 ## Learning
 
-- A map the person approves goes into `examples/` here, as its brief and its script, with a line on what it teaches.
+- `examples/README.md` says what each approved map teaches. A map the person approves goes in there, as its brief and its script, with such a line.
 - What the person corrects becomes a rule above, stated for every map. Change a rule that is there before adding one.
 - A map the person drew is read for its shapes and its graph. What it teaches becomes a rule or a layout in `content/layouts.kdl`, never a copy.
 - A fault you had to find by eye twice, and that can be measured, belongs in `src/map/brief.ts`.

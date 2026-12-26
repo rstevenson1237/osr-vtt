@@ -1,0 +1,27 @@
+map "J.a" kind=dungeon name="The Warren" square="10 feet" {
+  why "A lair in living rock. The sinkhole's foot is the one lit place, watched from the dark; every way in is low and leads to the hall, where the band sleeps, and the chief keeps the best of it behind him."
+  look paper="#ffffff" rock="#ffffff" hatch="#000000" floor="#ffffff" ink="#000000" wall="#000000" grid="#a9b8c4" thick=1.4 fine=#true squares=#true
+  place "J.1" "The Sinkhole Floor. Root-hung floor of a deep rank sinkhole" size="medium"
+  place "J.2" "The Rope Cave. Low damp cave strung with rope snares" size="small" { holds pit "Pit" }
+  place "J.3" "The Guard Gallery. Narrow rank gallery with watch-niches" size="small"
+  place "J.4" "The Warren Hall. Broad fouled cavern crowded with hide beds" size="large" { holds trap "Gas"; holds chest "the cook-pit stores" }
+  place "J.5" "The Captives' Pit. Deep wet pit barred with root-logs"
+  place "J.6" "The Bone Midden. Heaped bones and refuse, a net-painted bow-case" { holds chest "bone-heap trinkets" }
+  place "J.7" "The Chief's Cave. Raised hide-hung cave, a throne of bones" size="medium" { holds chest "the chief's hide bed"; holds chest "a stained leather bundle" }
+  place "J.8" "The Loot Cave. Narrow cave heaped with stolen goods" size="small" { holds chest "heaped stolen goods" }
+  way "J.1" "J.2" by="open"
+  way "J.1" "J.3" by="open"
+  way "J.1" "J.4" by="open"
+  way "J.4" "J.5" by="open"
+  way "J.4" "J.6" by="open"
+  way "J.4" "J.7" by="open"
+  way "J.7" "J.8" by="secret"
+  way "J.1" by="up" out="D.6"
+  must apart="J.1,J.7" least=120
+  must unseen="J.4,J.1"
+  must seen="J.1,J.3"
+  must unseen="J.8,J.7"
+  must "the chief's cave lies at the far end from the sinkhole, past the whole band"
+  must "no wall is straight and no two caves are alike"
+  wish "J.4 is a bent cavern with bays, so its three troglodytes are not all in sight at once"
+}

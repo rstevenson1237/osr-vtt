@@ -1,0 +1,47 @@
+map "HB" kind=dungeon name="The Pyramid's Halls" square="10 feet" {
+  why "The cult lives here between the temple above and the god below. A party comes down the shaft into the watch, and must pass it by stealth, by the captives' side or by force before the bell brings every snake man; the pens, the treasury and the stair pull it three different ways."
+  look paper="#ffffff" rock="#ffffff" hatch="#000000" floor="#ffffff" ink="#000000" wall="#000000" grid="#a9b8c4" thick=1.4 fine=#true squares=#true
+  place "HB.1" "The Shaft Foot. Cold stone chamber below the shaft's foot"
+  place "HB.2" "The Loading Room. Worn loading room, bound men at a bench"
+  place "HB.3" "The Guard Room. Lamp-lit guard room, spears racked by the door" { holds chest "guard's key board" }
+  place "HB.4" "The Long Hall. Vaulted hall eighty feet long, lamp-lit" size="10x80"
+  place "HB.7" "The Cult Barracks. Bunked room reeking of musk and sweat"
+  place "HB.12" "The Armoury. Racks of bronze blades and spears" { holds trap "Hammer"; holds chest "locked weapon racks" }
+  place "HB.5" "The Captives' Pens. Barred pens packed with captives on straw" size="large" { holds chest "dead captives' bundles" }
+  place "HB.6" "The Feeding Cell. Small bare cell, drain in stained floor"
+  place "HB.10" "The Meat Larder. Cold cellar hung with sides of meat"
+  place "HB.8" "The Snake People's Quarters. Warm musky halls of coiled nest-beds" size="large" { holds trap "Gas"; holds chest "coiled brood-nest hoard"; holds chest "hide-wrapped bundle" }
+  place "HB.9" "The Treasury. Vaulted strongroom, banded door, glittering heaps" { holds trap "Spike"; holds chest "banded cult chests"; holds chest "iron-bound coffer" }
+  place "HB.11" "The Priests' Study. Cluttered lamp-lit study of scrolls and carvings" { holds chest "codex on the lectern" }
+  place "HB.13" "The Sanctum Stair Head. Steep braziered stair mouth, guards on watch"
+  place "HB.14" "The Cistern. Dark pool in a dripping cave"
+  way "HB.1" "HB.2" by="door"
+  way "HB.2" "HB.3" by="door"
+  way "HB.2" "HB.4" by="open"
+  way "HB.3" "HB.4" by="door"
+  way "HB.12" "HB.4" by="door"
+  way "HB.4" "HB.7" by="door"
+  way "HB.4" "HB.5" by="door"
+  way "HB.4" "HB.8" by="open"
+  way "HB.5" "HB.6" by="door"
+  way "HB.10" "HB.5" by="door"
+  way "HB.10" "HB.6" by="secret"
+  way "HB.6" "HB.8" by="secret"
+  way "HB.14" "HB.7" by="open, door"
+  way "HB.8" "HB.9" by="locked, door"
+  way "HB.13" "HB.8" by="archway"
+  way "HB.11" "HB.9" by="secret"
+  way "HB.11" "HB.13" by="door, open"
+  way "HB.13" "HB.14" by="open"
+  way "HB.1" by="up" out="HA.10" at="55,65.5"
+  way "HB.13" by="down" out="HC.1" at="20,-24.5"
+  must loops=5
+  must apart="HB.1,HB.9" least=200
+  must apart="HB.1,HB.13" least=150
+  must unseen="HB.1,HB.4"
+  must unseen="HB.13,HB.4"
+  must "the watch, the pens and the quarters each open off the Long Hall, so whoever holds it holds the level"
+  must "a party can come from the pens to the quarters or the stair without setting foot in the Long Hall"
+  must "the winch rope and the sanctum stair lie at opposite ends, with the guards between"
+  wish "built rooms are square and set close; only the cistern and the ways to it are natural rock"
+}

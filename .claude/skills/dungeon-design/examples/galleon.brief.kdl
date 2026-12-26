@@ -1,0 +1,23 @@
+map "I.a" kind=dungeon name="The Galleon" square="10 feet" {
+  why "A wreck gone down by the bow across the reef gap. A party goes from the dry stern forward into deeper water, and the strongbox lies at the deepest end behind the beast."
+  look paper="#ffffff" rock="#ffffff" hatch="#000000" floor="#ffffff" ink="#000000" wall="#000000" grid="#a9b8c4" thick=1.4 fine=#true squares=#true
+  place "I.1" "The Stern Deck. Slanted rotten stern deck, gilded rails" sky="yes" { holds chest "the lantern's brass" }
+  place "I.2" "The Captain's Cabin. Panelled cabin knee-deep in water" water="yes" { holds pool "Water"; holds chest "the cabin's key-hook"; holds chest "a lead log-tube" }
+  place "I.3" "The Lower Deck. Low long deck of rotting oar-ports" { holds rubble "Broken/Weak Floor" }
+  place "I.4" "The Flooded Hold. Black water filling a deep echoing hold" water="yes" { holds crate "sunken cargo crates" }
+  place "I.5" "The Cargo Hold. Stacked crates, half-flooded, stripped in places" water="yes" { holds chest "stacked silk bales" }
+  place "I.6" "The Galley. Blackened galley, a cold stove and pans" { holds chest "a pewter cupboard" }
+  place "I.7" "The Bilge. Foul low bilge sloshing with dark water" size="20x10" water="yes" { holds chest "bolted iron strongbox" }
+  way "I.1" "I.2" by="door"
+  way "I.2" "I.3" by="door"
+  way "I.3" "I.5" by="door"
+  way "I.3" "I.6" by="door"
+  way "I.4" "I.5" by="door"
+  way "I.4" "I.7" by="locked, door"
+  way "I.1" by="passage" out="out to the reef"
+  must "it reads at once as a ship: one hull, bluff at the stern and drawn in to the bow, with the sea round it"
+  must "the way runs from the stern to the bow, each room wetter than the last but the galley"
+  must apart="I.1,I.7" least=100
+  must unseen="I.7,I.5"
+  wish "masts, hatches and ribs stand where a ship has them"
+}
