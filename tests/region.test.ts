@@ -101,7 +101,7 @@ describe('regions from a setting', () => {
   });
   test('damaged and foreign files are refused, and what is sound is kept', () => {
     for (const bad of [null, {}, { format: 'solo-vtt' }]) { expect(isRegion(bad)).toBe(false); expect(() => readRegion(bad)).toThrow(); }
-    expect(() => readRegion(vault({ version: 3 }))).toThrow('newer version'); expect(() => readRegion(vault({ maps: [{ id: 'x', cols: 5, rows: 5, picture: 'https://example.com/a.svg' }] }))).toThrow('no map');
+    expect(() => readRegion(vault({ version: 4 }))).toThrow('newer version'); expect(() => readRegion(vault({ maps: [{ id: 'x', cols: 5, rows: 5, picture: 'https://example.com/a.svg' }] }))).toThrow('no map');
     expect(readRegion(vault({ maps: [null, { id: 'q', cols: 1e9, rows: 1 }, { id: 'b', cols: 5, rows: 5, dungeon: { rooms: 7 } }, vault().maps[0]] })).maps.map((m) => m.source)).toEqual(['the-isle/HA']);
   });
 });

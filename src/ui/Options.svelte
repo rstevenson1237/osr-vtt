@@ -14,8 +14,8 @@
   const SHAPES = [[0, 'room', 'Rectangle'], [1, 'round', 'Round'], [6, 'hexagon', 'Six sides'], [8, 'octagon', 'Eight sides'], [-1, 'points', 'Point by point']] as const;
   const widths = [0.5, 1, 2, 3], brushes = $derived(hex ? [1, 2, 3] : [1, 2, 3, 5]);
   const sym = $derived(SYMBOLS.find((s) => s.id === app.set.symbol)), oftenSet = $derived(OFTEN.includes(app.set.symbol) ? OFTEN : [app.set.symbol, ...OFTEN.slice(0, -1)]);
-  const NAMES: Record<string, string> = { shape: 'Room', wall: 'Wall', door: 'Door', symbol: 'Symbol', text: 'Text', pen: 'Drawing', key: 'Key', road: 'Road', river: 'River' };
-  const nameOf = (i: any) => (i.t === 'shape' ? (i.cut ? 'Rock' : i.form === 'corridor' ? 'Corridor' : i.form === 'cave' ? 'Cave' : 'Room') : i.t === 'symbol' ? SYMBOLS.find((s) => s.id === i.kind)?.label : i.t === 'key' ? `Key ${i.n}${i.name ? `, ${i.name}` : ''}` : NAMES[i.t]);
+  const NAMES: Record<string, string> = { shape: 'Room', wall: 'Wall', door: 'Door', symbol: 'Symbol', text: 'Text', pen: 'Drawing', key: 'Key', road: 'Road', river: 'River' }, GROUND: Record<string, string> = { water: 'Water', sky: 'Open to the sky', deck: 'Deck' };
+  const nameOf = (i: any) => (i.t === 'shape' ? (i.cut ? 'Rock' : i.form === 'corridor' ? 'Corridor' : i.form === 'cave' ? 'Cave' : 'Room') : i.t === 'area' ? GROUND[i.kind] : i.t === 'symbol' ? SYMBOLS.find((s) => s.id === i.kind)?.label : i.t === 'key' ? `Key ${i.n}${i.name ? `, ${i.name}` : ''}` : NAMES[i.t]);
   function numberIt() {
     const [x0, y0, x1, y1] = boxOf((one as any).pts), id = uid();
     app.add({ id, t: 'key', n: nextKey(app.map), name: '', note: '', x: Math.floor((x0 + x1) / 2 - .01) + .5, y: Math.floor((y0 + y1) / 2 - .01) + .5 });

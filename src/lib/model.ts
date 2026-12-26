@@ -1,20 +1,26 @@
 // What a campaign is. Everything here is plain JSON: it is what the browser stores and what a backup file holds.
-import type { MapKind, Table } from './content';
+import type { MapColours, MapKind, Table } from './content';
 import { RULES, STARTER_TABLES } from './content';
 
 /** Square maps use grid cells, hex maps use hex-widths-from-centre units. Never pixels. */
 export type Pt = [number, number];
 export interface Shape { id: string; t: 'shape'; form: 'rect' | 'round' | 'poly' | 'cave' | 'corridor'; cut?: boolean; pts: Pt[]; line?: Pt[]; w?: number;
   /** A passage with cave walls. */
-  rough?: boolean }
+  rough?: boolean;
+  /** Its squares, turned by so many degrees about its first corner. */
+  turn?: number }
 export interface Wall { id: string; t: 'wall'; pts: Pt[] }
 export interface Door { id: string; t: 'door'; x: number; y: number; a: number; kind: string; open?: boolean; w: number }
 export interface Sym { id: string; t: 'symbol'; kind: string; x: number; y: number; a: number; s: number;
-  /** Where a stair or shaft leads, off this map. */
+  /** Where a stair, a shaft or a way out leads, off this map. */
   to?: string }
+/** Ground that differs: water or open sky over the floor, or the deck of a ship under it. */
+export interface Area { id: string; t: 'area'; kind: 'water' | 'sky' | 'deck'; pts: Pt[] }
 export interface Text { id: string; t: 'text'; x: number; y: number; text: string; size: number }
 export interface Pen { id: string; t: 'pen'; pts: Pt[] }
 export interface Key { id: string; t: 'key'; n: string; name: string; note: string; x: number; y: number; link?: string;
+  /** From floor to ceiling, in the map's unit. */
+  high?: number;
   /** Creatures its setting puts here, by name, and how many: 4, or 3-6. */
   who?: Met[] }
 export interface Met { name: string; count: string }
@@ -22,8 +28,8 @@ export interface Met { name: string; count: string }
 export interface Creature { name: string; ad: string; ma: number; special: string; numbers: string; note: string; named?: boolean }
 export interface Line { id: string; t: 'road' | 'river'; pts: Pt[] }
 /** `o` is a thing's place among the others. Only rooms use it, where lists are put together from pieces that arrive in any order. */
-export type Item = (Shape | Wall | Door | Sym | Text | Pen | Key | Line) & { o?: number;
-  /** The room it belongs to by its key's number, or the two rooms a passage joins, as A>B. Drawn by hand it has none, and level.ts reads the map for it. */
+export type Item = (Shape | Area | Wall | Door | Sym | Text | Pen | Key | Line) & { o?: number;
+  /** The place it belongs to, by its key's number. Without one, the key that stands on a floor says it. */
   of?: string };
 
 export interface Scale { per: number; unit: string }
@@ -37,6 +43,12 @@ export interface GameMap {
   source?: string;
   /** The setting's region it lies in, as setting/code. */
   region?: string;
+  /** The colours it was made in, over those of the look the app is in. */
+  look?: Partial<MapColours>;
+  /** What lies round the floors in place of rock. */
+  around?: 'sea';
+  /** Where its corner stands in the world: east, north and up. */
+  at?: [number, number, number];
   items: Item[];
   hexes: Record<string, Hex>;
   /** What has been explored, as "x,y" cells or "q,r" hexes. Only used while `on`. */

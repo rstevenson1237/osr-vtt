@@ -3,7 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { parse } from '@bgotink/kdl';
 
 /** Compiles `import x from './x.kdl'` to plain data, so no parser ships to the browser. */
-const kdl = () => ({
+export const kdl = () => ({
   name: 'kdl',
   transform(code: string, id: string) {
     if (!id.endsWith('.kdl')) return;

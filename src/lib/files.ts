@@ -7,6 +7,7 @@ import { fitted, packed, ROOM_PICTURE } from './pictures';
 import { isSheetFile, readSheet, tokenOf, type Sheet } from './sheets';
 import { setRules, startFields } from './rules';
 import { nearestFloor, standing } from './walk';
+import { isMapFile, open as openMap } from '../map/file';
 import { isUvtt, readUvtt, type Imported } from './uvtt';
 
 export function download(name: string, data: Blob | string, type = 'application/json') {
@@ -54,6 +55,11 @@ export async function takeFile(input: HTMLInputElement, add = false) {
     const text = await f.text();
     let j: unknown; try { j = JSON.parse(text); } catch { throw new Error(add ? 'That file is not a map.' : 'That file is not an OSR VTT backup or a map.'); }
     if (isRegion(j)) { await takeRegion(j, add); return; }
+    if (isMapFile(j)) {
+      const m = { ...openMap(j), id: uid() };
+      if (add) app.addMap(m); else app.begin(newCampaign(m.name, m, app.set.rules));
+      app.say(`${m.name} is in.`, { label: 'Hide unexplored', run: () => app.editMap((x) => { x.fog.on = true; }) }); return;
+    }
     if (isUvtt(j)) {
       const got = readUvtt(j, f.name.replace(/\.\w+$/, '').replace(/_/g, ' '));
       if (got.map.image) got.map.image.src = await packed(got.map.image.src).catch(() => { throw new Error('The picture inside that map file is damaged.'); });
@@ -67,7 +73,7 @@ export async function takeFile(input: HTMLInputElement, add = false) {
       if (!app.open) throw new Error('That file is a character. Start a campaign first, then bring it in from the Party page.');
       app.dialog = ''; takeSheets([s]); return;
     }
-    if (add) throw new Error('That file is not a map from a setting or a Universal VTT map.');
+    if (add) throw new Error('That file is not a map file, a region from a setting or a Universal VTT map.');
     const c = readBackup(text);
     // Opening a backup never overwrites the copy already here: it comes in beside it.
     if ((await app.library()).some((s) => s.id === c.id)) { c.id = uid(); c.name = `${c.name} (from backup)`; }

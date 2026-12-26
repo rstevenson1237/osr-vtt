@@ -146,6 +146,17 @@ test('a Universal VTT map comes in with its walls, and can be walked', async ({ 
   await saved(page); await page.reload(); await expect(page.getByRole('button', { name: 'Maps' })).toContainText('Old Crypt');
   await page.getByTestId('map-file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{}') }); await expect(page.getByTestId('toast')).toContainText('not a map');
 });
+test('a map is saved as a map file and opens again as it was drawn', async ({ page }) => {
+  await page.goto('/'); await page.getByTestId('start-dungeon').click(); await drag(page, 260, 200, 580, 480); await page.keyboard.press('k'); await page.mouse.click(400, 340); await expect(page.getByLabel('Name', { exact: true })).toBeFocused(); await page.keyboard.type('Guard room'); await page.keyboard.press('Tab'); await saved(page);
+  await page.getByRole('button', { name: 'Save or print the map' }).click(); await page.getByRole('button', { name: 'Map file', exact: true }).click();
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save map file' }).click()]), json = JSON.parse((await import('fs')).readFileSync(await file.path(), 'utf8'));
+  expect(json).toMatchObject({ format: 'osr-map', places: [{ code: '1', name: 'Guard room' }] });
+  json.name = 'Handed over'; json.look = { floor: '#aaccee' };
+  await page.getByTestId('map-file').setInputFiles({ name: 'x.map.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
+  await expect(page.getByTestId('toast')).toContainText('Handed over is in.');
+  const own = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 40) if (d[i] === 170 && d[i + 1] === 204 && d[i + 2] === 238) n++; return n; });
+  await expect.poll(own).toBeGreaterThan(500);
+});
 test('one goblin\'s picture can go to all of them, and to the next', async ({ page }) => {
   await page.goto('/?scene=play'); await page.getByRole('tab', { name: 'Party' }).click(); await page.getByRole('button', { name: /Goblin 2/ }).first().click();
   await page.getByRole('button', { name: 'Picture…' }).click(); await page.getByTestId('token-file').setInputFiles({ name: 'g.png', mimeType: 'image/png', buffer: Buffer.from(await TILE(page, 60, 90), 'base64') });

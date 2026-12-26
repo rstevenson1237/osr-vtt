@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { app } from '../lib/store.svelte';
-  import { paint, drawDoor, isSeen, picture, wallsShow, type View } from '../lib/draw';
+  import { canvasSurface, paint, isSeen, wallsShow, type View } from '../lib/draw';
+  import { door as drawDoor, mark, unfound } from '../map/paint';
   import {
     band, boxOf, dist, groundOf, inFloor, doorsAlong, doorSpot, hexAt, hexCentre, hexCorners, hexDistance, hexKey, hexesWithin, inRing, itemBox,
     lineDistance, mapBox, seenBox, moveItem, rect, roughen, round, seenFrom, type Box,
@@ -44,10 +45,10 @@
   const dark = (p: Pt) => map.fog.on && !app.peek && !isSeen(map, p[0], p[1]);
   function hit(p: Pt, floors = true): Item | undefined {
     if (dark(p)) return undefined;
-    const near = Math.max(0.12, (touch ? 16 : 7) / app.view.k), list = map.items.filter((i) => (walls || i.t !== 'wall') && ('pts' in i || !dark([i.x, i.y]))).reverse();
-    const rank = ['key', 'text', 'door', 'symbol', 'pen', 'road', 'river', 'wall'];
+    const near = Math.max(0.12, (touch ? 16 : 7) / app.view.k), list = map.items.filter((i) => (walls || i.t !== 'wall') && (app.referee || !unfound(i)) && ('pts' in i || !dark([i.x, i.y]))).reverse();
+    const rank = ['key', 'text', 'door', 'symbol', 'pen', 'road', 'river', 'wall', 'area'];
     for (const t of rank) {
-      const found = list.find((i) => i.t === t && ('pts' in i ? lineDistance(i.pts, p[0], p[1]) < near
+      const found = list.find((i) => i.t === t && ('pts' in i ? lineDistance(i.pts, p[0], p[1], i.t === 'area') < near
         : i.t === 'door' ? dist([i.x, i.y], p) < Math.max(0.42, near)
         : (() => { const b = itemBox(i); return p[0] >= b[0] && p[0] <= b[2] && p[1] >= b[1] && p[1] <= b[3]; })()));
       if (found) return found;
@@ -385,7 +386,7 @@
   });
   let frame = 0;
   $effect(() => {
-    const o = { look: app.look, w: app.size.w, h: app.size.h, view: app.view, grid: app.set.grid, walls, selected: app.selected, actorId: app.actorId, turnIds,
+    const o = { look: app.look, w: app.size.w, h: app.size.h, view: app.view, grid: app.set.grid, plain: app.set.plain, walls, players: !app.referee, selected: app.selected, actorId: app.actorId, turnIds,
       tokens: app.here.map((a) => { const p = a.id === ghost?.id ? ghost.at : app.held[a.id]; return p ? { ...a, x: p[0], y: p[1] } : a; }), fog: app.peek ? 0.55 : 1, images: image, onImage: () => { pics++; } };
     const state = { map, draft, hover, alt, ghost, handles, tool: app.tool, set: { ...app.set }, pics, touching: touch };
     cancelAnimationFrame(frame);
@@ -421,7 +422,7 @@
     if (!hv || down || d || s.touching) return;
     // What a click would do, shown before it is made.
     if (s.tool === 'door') { const q = doorSpot(s.map, hv[0], hv[1]); if (!q.ok) return; c.save(); c.globalAlpha = .75; c.translate(q.x, q.y); c.rotate((q.a * Math.PI) / 180); drawDoor(c, { kind: s.set.door, w: 1, a: q.a }, col.select, col.floor); c.restore(); }
-    else if (s.tool === 'symbol') { const q = middle(hv); c.save(); c.translate(...q); c.rotate((s.set.symbolAngle * Math.PI) / 180); const art = picture(s.set.symbol, col.wall, col.floor, () => pics++); if (art) { c.globalAlpha = .7; c.drawImage(art, -.5, -.5, 1, 1); c.globalAlpha = 1; } c.strokeRect(-.5, -.5, 1, 1); c.restore(); }
+    else if (s.tool === 'symbol') { const q = middle(hv); c.save(); c.translate(...q); c.rotate((s.set.symbolAngle * Math.PI) / 180); c.globalAlpha = .7; mark(canvasSurface(c), s.set.symbol, 1, col.wall, col.floor); c.globalAlpha = 1; c.strokeRect(-.5, -.5, 1, 1); c.restore(); }
     else if (s.tool === 'erase' && s.map.kind === 'square' && !s.set.eraseBrush) { const i = hitToken(hv) ? undefined : hit(hv); if (i) { if (i.t === 'shape') tint(i.pts); else if ('pts' in i) { c.lineWidth = 4 * px; line(i.pts as Pt[]); c.stroke(); } else { const b = itemBox(i); c.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); } } }
     else if (s.tool === 'room' && s.set.sides >= 0) { const [a, b] = boxFrom(hv, hv); if (unit) { line(rect(a, b), true); c.stroke(); } }
     else if (s.tool === 'corridor') { line(band([inLane(hv)], s.set.width), true); c.stroke(); }

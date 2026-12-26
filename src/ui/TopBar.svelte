@@ -67,7 +67,7 @@
         <button class="btn" onclick={() => { addBlank('square'); close(); }}><Icon name="plus" size={16} />Dungeon</button>
         <button class="btn" onclick={() => { addBlank('hex'); close(); }}><Icon name="plus" size={16} />Hex map</button>
         <button class="btn" onclick={() => { close(); app.dialog = 'generate'; }}><Icon name="wand" size={16} />Generate</button>
-        <button class="btn" title="A region from the setting's site, or a Universal VTT map from Dungeondraft, Dungeon Alchemist and others: .dd2vtt, .df2vtt or .uvtt" onclick={() => mapPicker.click()}><Icon name="file" size={16} />Map file…</button>
+        <button class="btn" title="A region from the setting's site, a finished map, or a Universal VTT map from Dungeondraft, Dungeon Alchemist and others: .dd2vtt, .df2vtt or .uvtt" onclick={() => mapPicker.click()}><Icon name="file" size={16} />Map file…</button>
       </div>
       <hr />
       <span class="small dim">This map</span>
@@ -75,6 +75,7 @@
       <div class="row" title={!map.source ? 'New maps start at this scale too' : map.kind === 'hex' ? "The setting's own scale, from its Maps.md" : "The map goes on squares of this size, and every distance stays. Opening it from the setting again brings back the setting's own."}><label class="field grow"><span>One {map.kind === 'hex' ? 'hex' : 'square'} is</span><input type="number" min="0" step="any" value={map.scale.per} disabled={!!map.source && map.kind === 'hex'} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) app.setScale({ ...map.scale, per: v }); e.currentTarget.value = String(app.map.scale.per); }} /></label>
         <label class="field grow"><span>Unit</span><input value={map.scale.unit} disabled={!!map.source} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.setScale({ ...map.scale, unit: v }); }} /></label></div>
       <label class="check"><input type="checkbox" bind:checked={app.set.grid} />Show the grid</label>
+      {#if map.look}<label class="check"><input type="checkbox" checked={!app.set.plain} onchange={(e) => (app.set.plain = !e.currentTarget.checked)} />In its own colours</label>{/if}
       {#if app.referee}<label class="check"><input type="checkbox" checked={map.fog.on} onchange={(e) => { const on = e.currentTarget.checked; app.editMap((m) => { m.fog.on = on; }); }} />Hide what is not explored</label>{/if}
       {#if map.image}
         <label class="field"><span>Picture strength</span><input type="range" min=".1" max="1" step=".05" value={map.image.opacity} oninput={(e) => { const v = +e.currentTarget.value; app.editMap((m) => { m.image!.opacity = v; }, 'opacity'); }} /></label>

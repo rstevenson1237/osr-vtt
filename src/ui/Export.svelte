@@ -7,16 +7,21 @@
   import { layOut, PAPERS } from '../lib/paper';
   import { loadPictures } from '../lib/pictures';
   import { printPdf, used } from '../lib/print';
+  import { text, write } from '../map/file';
   import Dialog from './Dialog.svelte';
   const map = $derived(app.map), hex = $derived(app.map.kind === 'hex'), cell = $derived(hex ? 'hex' : 'square');
-  let how = $state<'picture' | 'paper'>('picture'), k = $state(70), grid = $state(true), keys = $state(true), tokens = $state(false), explored = $state(app.map.fog.on), look = $state(app.look.id), busy = $state(''), sketch = $state<HTMLCanvasElement>();
+  let how = $state<'picture' | 'paper' | 'file'>('picture'), k = $state(70), grid = $state(true), keys = $state(true), tokens = $state(false), explored = $state(app.map.fog.on), look = $state(app.map.look && !app.set.plain ? '' : app.look.id), busy = $state(''), sketch = $state<HTMLCanvasElement>();
   const box = $derived((explored && seenBox(map)) || mapBox(map, tokens ? app.here.map((a) => [a.x, a.y]) : [])), w = $derived(box ? Math.ceil((box[2] - box[0] + 2.4) * k) : 0), h = $derived(box ? Math.ceil((box[3] - box[1] + 2.4) * k) : 0);
   const say = (e: unknown, or: string) => app.say(e instanceof Error ? e.message : or);
-  const paints = $derived({ look: LOOKS.find((l) => l.id === look)!, grid, keys, tokens: tokens ? app.here : [], fog: explored ? 1 : 0 });
+  const paints = $derived({ look: LOOKS.find((l) => l.id === look) ?? app.look, plain: !!look, players: !app.referee, grid, keys, tokens: tokens ? app.here : [], fog: explored ? 1 : 0 });
   async function go() {
     busy = 'Drawing…';
     try { download(`${fileName(map.name)}.png`, await toPng(map, box!, k, { ...paints, images: await loadPictures(map, paints.tokens) })); app.dialog = ''; } catch (e) { say(e, 'The picture could not be made.'); }
     busy = '';
+  }
+
+  function saveMap() {
+    try { download(`${fileName(map.name)}.map.json`, text(write(map, map.source?.split('/')[1] ?? fileName(map.name)))); app.dialog = ''; } catch (e) { say(e, 'The map file could not be made.'); }
   }
 
   // ---- paper ----
@@ -44,7 +49,7 @@
     if (!el || !l?.sheets.length) return;
     let stale = false;
     void (async () => {
-      const images = await loadPictures(m, o.tokens); await preload(m, o.look); if (stale) return;
+      const images = await loadPictures(m, o.tokens); await preload(m); if (stale) return;
       const a = l.sheets[0]!.box, b = l.sheets[l.sheets.length - 1]!.box, W = b[2] - a[0], H = b[3] - a[1], z = Math.min(456 / W, 260 / H), dpr = Math.min(2, devicePixelRatio || 1), pad = 1;
       el.width = Math.ceil((W * z + 2 * pad) * dpr); el.height = Math.ceil((H * z + 2 * pad) * dpr); el.style.width = `${el.width / dpr}px`;
       const c = el.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -63,14 +68,18 @@
 </script>
 <Dialog title="Save or print {map.name}" close={() => (app.dialog = '')}>
   {#if box}
-    <div class="seg how" role="group" aria-label="What to make"><button aria-pressed={how === 'picture'} onclick={() => (how = 'picture')}>Picture</button><button aria-pressed={how === 'paper'} onclick={() => (how = 'paper')}>Print to scale</button></div>
+    <div class="seg how" role="group" aria-label="What to make"><button aria-pressed={how === 'picture'} onclick={() => (how = 'picture')}>Picture</button><button aria-pressed={how === 'paper'} onclick={() => (how = 'paper')}>Print to scale</button>{#if app.referee && !hex && !map.image}<button aria-pressed={how === 'file'} onclick={() => (how = 'file')}>Map file</button>{/if}</div>
+    {#if how === 'file'}
+      <p class="small">Everything drawn, with its places, its ways and what a visitor finds put in words. A setting's book can draw it, and any table can open it to change it.</p>
+      <div class="row"><span class="grow"></span><button class="btn main" onclick={saveMap}>Save map file</button></div>
+    {:else}
     {#if how === 'picture'}
       <label class="field"><span>Size</span><select bind:value={k}><option value={40}>Small, 40 pixels a {hex ? 'hex side' : 'square'}</option><option value={70}>Table, 70 pixels</option><option value={140}>Large, 140 pixels</option></select></label>
     {:else}
       <div class="two"><label class="field"><span>One {cell} is{hex ? ' (flat to flat)' : ''}</span><select bind:value={size}>{#each SIZES as [v, l]}<option value={v}>{l}</option>{/each}</select></label>
         <label class="field"><span>Paper</span><select bind:value={paper}>{#each PAPERS as p}<option value={p.id}>{p.label}</option>{/each}</select></label></div>
     {/if}
-    <label class="field"><span>Look</span><select bind:value={look}>{#each LOOKS as l}<option value={l.id}>{l.label}</option>{/each}</select></label>
+    <label class="field"><span>Look</span><select bind:value={look}>{#if map.look}<option value="">The map's own</option>{/if}{#each LOOKS as l}<option value={l.id}>{l.label}</option>{/each}</select></label>
     <div class="two"><label class="check"><input type="checkbox" bind:checked={grid} />Grid</label><label class="check"><input type="checkbox" bind:checked={keys} />Keys</label><label class="check"><input type="checkbox" bind:checked={tokens} />Tokens</label><label class="check"><input type="checkbox" bind:checked={explored} disabled={!map.fog.on || !app.referee} />Only what is explored</label></div>
     {#if how === 'picture'}
       <div class="row"><span class="small dim num grow">{w} × {h} pixels, PNG</span><button class="btn main" disabled={!!busy} onclick={go}>{busy || 'Save picture'}</button></div>
@@ -78,6 +87,7 @@
       {#if layout && layout.sheets.length <= 400}<canvas bind:this={sketch} aria-hidden="true"></canvas>{/if}
       <div class="row"><span class="small dim num grow" data-testid="sheets">{#if !layout}That size does not fit the paper.{:else if sheets.length > MOST}{sheets.length} sheets is too many. Choose a smaller size or larger paper.{:else}{sheets.length} {sheets.length === 1 ? 'sheet' : 'sheets'}, {layout.w > layout.h ? 'sideways' : 'upright'}{layout.sheets.length > sheets.length ? `. ${layout.sheets.length - sheets.length} blank left out` : ''}{/if}</span>
         <button class="btn main" disabled={!!busy || !sheets.length || sheets.length > MOST} onclick={print}>{busy || 'Save PDF to print'}</button></div>
+    {/if}
     {/if}
   {:else}<p class="empty">This map is still blank. Draw something first.</p>{/if}
 </Dialog>

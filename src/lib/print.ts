@@ -28,7 +28,7 @@ function seenOn(map: GameMap, box: Box): boolean {
 
 /** One PDF page a sheet: the map, cut marks, the sheet's name, and a ruler to check the printer against. */
 export async function printPdf(map: GameMap, layout: Layout, sheets: Sheet[], o: Look, inches: boolean, said: (done: number) => void): Promise<Blob> {
-  await document.fonts.ready; await preload(map, o.look);
+  await document.fonts.ready; await preload(map);
   const dots = (sheets.length > 40 ? 150 : 200) / 25.4, page = document.createElement('canvas'), part = document.createElement('canvas');
   page.width = Math.round(layout.w * dots); page.height = Math.round(layout.h * dots);
   const c = page.getContext('2d')!, pages: { jpeg: Uint8Array; px: [number, number] }[] = [];

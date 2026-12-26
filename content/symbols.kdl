@@ -1,47 +1,51 @@
-// Dungeon symbols by what they are for. Art comes from artgen, the art tool display-engine uses:
-// every name here is one of its dungeon symbols. "often" is what the tray shows before you open the rest.
+// Dungeon symbols by what they are for, and how each is drawn: SVG paths in a square from -10 to 10, laid down in order.
+// "line" is a stroke of ink, "solid" is filled with ink, "blank" is a stroke filled with the floor's colour.
+// A symbol with secret=#true is left off a map drawn for players. "often" is what the tray shows before you open the rest.
 often "stairs-down" "stairs-up" "chest" "trap" "pit" "pillar" "statue" "altar"
 group "Ways" {
-    symbol "stairs" label="Stairs"
-    symbol "stairs-up" label="Stairs up"
-    symbol "stairs-down" label="Stairs down"
-    symbol "spiral-stair" label="Spiral stair"
-    symbol "arch-stair" label="Curved stair"
-    symbol "ladder" label="Ladder"
-    symbol "shaft-up" label="Shaft up"
-    symbol "shaft-down" label="Shaft down"
-    symbol "gate" label="Gate"
-    symbol "curtain" label="Curtain"
-    symbol "arrow" label="Arrow"
-    symbol "curved-arrow" label="Curved arrow"
+    symbol "stairs" label="Stairs" { blank "M-7 -8H7V8H-7Z"; line "M-7 -4.8H7M-7 -1.6H7M-7 1.6H7M-7 4.8H7" }
+    symbol "stairs-up" label="Stairs up" { blank "M-8 8L-4 -8H4L8 8Z"; line "M-7.2 4.8H7.2M-6.4 1.6H6.4M-5.6 -1.6H5.6M-4.8 -4.8H4.8"; solid "M0 -5L3 -.5H1V6H-1V-.5H-3Z" }
+    symbol "stairs-down" label="Stairs down" { blank "M-8 -8L-4 8H4L8 -8Z"; line "M-7.2 -4.8H7.2M-6.4 -1.6H6.4M-5.6 1.6H5.6M-4.8 4.8H4.8"; solid "M0 5L3 .5H1V-6H-1V.5H-3Z" }
+    symbol "spiral-stair" label="Spiral stair" { blank "M8 0A8 8 0 1 1 -8 0A8 8 0 1 1 8 0Z"; line "M0 0V-8M0 0L5.7 -5.7M0 0H8M0 0L5.7 5.7M0 0V8M0 0L-5.7 5.7M0 0H-8M0 0L-5.7 -5.7"; solid "M2 0A2 2 0 1 1 -2 0A2 2 0 1 1 2 0Z" }
+    symbol "arch-stair" label="Curved stair" { blank "M-8 8A16 16 0 0 1 8 -8V-1A9 9 0 0 0 -1 8Z"; line "M-7.4 3.6L-.4 5.4M-5.6 -.6L.8 3M-2.5 -4.2L2.8 .8M1.8 -6.7L5.2 -.4" }
+    symbol "ladder" label="Ladder" { line "M-4 -8V8M4 -8V8M-4 -5.5H4M-4 -2H4M-4 1.5H4M-4 5H4" }
+    symbol "rope" label="Rope" { line "M0 -8C3 -5 -3 -3 0 0S-3 5 0 8"; solid "M1.8 -8A1.8 1.8 0 1 1 -1.8 -8A1.8 1.8 0 1 1 1.8 -8Z" }
+    symbol "chute" label="Chute" { blank "M-5 -8H5L2.5 8H-2.5Z"; line "M-3 -4L0 -1.5L3 -4M-2.4 0L0 2L2.4 0M-1.8 4L0 5.6L1.8 4" }
+    symbol "shaft-up" label="Shaft up" { blank "M8 0A8 8 0 1 1 -8 0A8 8 0 1 1 8 0Z"; solid "M0 -5.5L4.5 0H1.5V5.5H-1.5V0H-4.5Z" }
+    symbol "shaft-down" label="Shaft down" { solid "M8.6 0A8.6 8.6 0 1 1 -8.6 0A8.6 8.6 0 1 1 8.6 0Z"; paper "M0 5.5L4.5 0H1.5V-5.5H-1.5V0H-4.5Z" }
+    symbol "way-out" label="Way out" { solid "M0 -8L6 0H2.4V8H-2.4V0H-6Z" }
+    symbol "gate" label="Gate" { blank "M-8 -7H-4V7H-8ZM4 -7H8V7H4Z"; line "M-4 -4H4M-4 0H4M-4 4H4M0 -5.5V5.5" }
+    symbol "curtain" label="Curtain" { line "M-9 0Q-6.75 -5 -4.5 0T0 0T4.5 0T9 0" }
+    symbol "arrow" label="Arrow" { line "M0 8V-7M-4.5 -2.5L0 -7.5L4.5 -2.5" }
+    symbol "curved-arrow" label="Curved arrow" { line "M-6 7C-6 -2 -2 -4 6 -4M2 -8L6.5 -4L2 0" }
 }
 group "Hazards" {
-    symbol "trap" label="Trap"
-    symbol "pit" label="Pit"
-    symbol "pit-filled" label="Dark pit"
-    symbol "web" label="Web"
-    symbol "skull" label="Danger"
-    symbol "bones" label="Bones"
-    symbol "rubble" label="Rubble"
-    symbol "fire" label="Brazier"
+    symbol "trap" label="Trap" secret=#true { blank "M-7.5 -7.5H7.5V7.5H-7.5Z"; line "M-4 -4L4 4M4 -4L-4 4" }
+    symbol "pit" label="Pit" { blank "M-7.5 -7.5H7.5V7.5H-7.5Z"; line "M-7.5 -1.5L-1.5 -7.5M-7.5 4.5L4.5 -7.5M-4.5 7.5L7.5 -4.5M1.5 7.5L7.5 1.5" }
+    symbol "pit-filled" label="Dark pit" { solid "M-8 -8H8V8H-8Z" }
+    symbol "web" label="Web" { line "M-8 -8L8 8M8 -8L-8 8M0 -9V9M-9 0H9M0 -6L4 -4L6 0L4 4L0 6L-4 4L-6 0L-4 -4ZM0 -3L2 -2L3 0L2 2L0 3L-2 2L-3 0L-2 -2Z" }
+    symbol "skull" label="Danger" { blank "M-6.5 -1.5A6.5 6.5 0 1 1 6.5 -1.5C6.5 1 5 2.5 3.5 3.3V7.5H-3.5V3.3C-5 2.5 -6.5 1 -6.5 -1.5Z"; solid "M-1 -1A2 2 0 1 1 -5 -1A2 2 0 1 1 -1 -1ZM5 -1A2 2 0 1 1 1 -1A2 2 0 1 1 5 -1Z"; line "M-1.2 5V7.5M1.2 5V7.5" }
+    symbol "bones" label="Bones" { line "M-5.5 -5.5L5.5 5.5M5.5 -5.5L-5.5 5.5"; solid "M-3.9 -6.3A1.7 1.7 0 1 0 -6.3 -6.3A1.7 1.7 0 1 0 -6.3 -3.9ZM3.9 6.3A1.7 1.7 0 1 0 6.3 6.3A1.7 1.7 0 1 0 6.3 3.9ZM3.9 -6.3A1.7 1.7 0 1 1 6.3 -6.3A1.7 1.7 0 1 1 6.3 -3.9ZM-3.9 6.3A1.7 1.7 0 1 1 -6.3 6.3A1.7 1.7 0 1 1 -6.3 3.9Z" }
+    symbol "rubble" label="Rubble" { solid "M-7 -3L-3.5 -6L-1.5 -3L-4.5 -.5ZM2 -7L6 -6L5 -2.5L1.5 -3.5ZM-2 1L1.5 -.5L3 3L-.5 4.5ZM4.5 1L7.5 2.5L6 6L3.8 4ZM-7 3.5L-4 3L-3.6 6.5L-6.5 6.8Z" }
+    symbol "fire" label="Brazier" { blank "M8 0A8 8 0 1 1 -8 0A8 8 0 1 1 8 0Z"; solid "M0 -6.5C1 -3.5 4.3 -1.5 4.3 1.8A4.3 4.3 0 0 1 -4.3 1.8C-4.3 0 -3 -1.2 -2.4 -2.6C-1.6 -1.6 -1.2 -1.2 -.8 -.9C-.4 -3 -.8 -4.8 0 -6.5Z" }
 }
 group "Furnishings" {
-    symbol "chest" label="Chest"
-    symbol "table" label="Table"
-    symbol "bed" label="Bed"
-    symbol "throne" label="Throne"
-    symbol "barrel" label="Barrel"
-    symbol "crate" label="Crate"
+    symbol "chest" label="Chest" { blank "M-7.5 6.5V-1.5C-7.5 -5 -6 -6.5 -3.5 -6.5H3.5C6 -6.5 7.5 -5 7.5 -1.5V6.5Z"; line "M-7.5 -.8H-1.8M1.8 -.8H7.5"; solid "M-1.8 -2.6H1.8V2H-1.8Z" }
+    symbol "table" label="Table" { blank "M-8 -4.5H8V4.5H-8Z"; line "M-5.5 -2.2H5.5M-5.5 2.2H5.5" }
+    symbol "bed" label="Bed" { blank "M-5 -8.5H5V8.5H-5Z"; line "M-5 -2.5H5"; solid "M-3.2 -7H3.2V-4.2H-3.2Z" }
+    symbol "throne" label="Throne" { blank "M-6 -7.5H6V7H-6Z"; line "M-3 -2.5V7M3 -2.5V7M-3 -2.5H3"; solid "M-6 -8.5H6V-5.5H-6Z" }
+    symbol "barrel" label="Barrel" { blank "M7 0A7 7 0 1 1 -7 0A7 7 0 1 1 7 0Z"; line "M4.4 0A4.4 4.4 0 1 1 -4.4 0A4.4 4.4 0 1 1 4.4 0Z"; solid "M1.2 0A1.2 1.2 0 1 1 -1.2 0A1.2 1.2 0 1 1 1.2 0Z" }
+    symbol "crate" label="Crate" { blank "M-6.5 -6.5H6.5V6.5H-6.5Z"; line "M-6.5 -6.5L6.5 6.5" }
 }
 group "Holy and old" {
-    symbol "altar" label="Altar"
-    symbol "statue" label="Statue"
-    symbol "coffin" label="Coffin"
-    symbol "dais" label="Dais"
-    symbol "pillar" label="Pillar"
+    symbol "altar" label="Altar" { blank "M-8 -4.5H8V4.5H-8Z"; line "M0 -2.8V2.8M-1.9 -1H1.9" }
+    symbol "statue" label="Statue" { blank "M8 0A8 8 0 1 1 -8 0A8 8 0 1 1 8 0Z"; solid "M0 -6L1.5 -2L5.7 -1.9L2.4 .8L3.5 4.9L0 2.5L-3.5 4.9L-2.4 .8L-5.7 -1.9L-1.5 -2Z" }
+    symbol "coffin" label="Coffin" { blank "M-2.5 -8.5H2.5L5 -4L3 8.5H-3L-5 -4Z"; line "M0 -5.5V2.5M-2 -3H2" }
+    symbol "dais" label="Dais" { blank "M-8.5 -8.5H8.5V8.5H-8.5Z"; line "M-5.5 -5.5H5.5V5.5H-5.5Z" }
+    symbol "pillar" label="Pillar" { solid "M4 0A4 4 0 1 1 -4 0A4 4 0 1 1 4 0Z" }
 }
 group "Water" {
-    symbol "fountain" label="Fountain"
-    symbol "pool" label="Well"
-    symbol "pool-filled" label="Pool"
+    symbol "fountain" label="Fountain" { blank "M8 0A8 8 0 1 1 -8 0A8 8 0 1 1 8 0Z"; line "M0 -5.5V5.5M-5.5 0H5.5"; solid "M2.4 0A2.4 2.4 0 1 1 -2.4 0A2.4 2.4 0 1 1 2.4 0Z" }
+    symbol "pool" label="Well" { blank "M8 0A8 8 0 1 1 -8 0A8 8 0 1 1 8 0Z"; line "M5 0A5 5 0 1 1 -5 0A5 5 0 1 1 5 0ZM-2.8 .5Q-1.4 -1.2 0 .5T2.8 .5" }
+    symbol "pool-filled" label="Pool" { blank "M8.5 0C8.5 4 4 6.5 -1 6.2C-6 6 -8.8 3.5 -8.5 -.5C-8.2 -4.5 -4 -6.5 1 -6.2C5.5 -6 8.5 -4 8.5 0Z"; line "M-5 -1.5Q-3.3 -3.3 -1.7 -1.5T1.6 -1.5M-1.5 2.2Q.2 .4 1.8 2.2T5.1 2.2" }
 }

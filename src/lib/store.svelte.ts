@@ -77,7 +77,7 @@ class App {
   size = $state.raw({ w: 800, h: 600 });
 
   set = $state(saved('solo-vtt:settings', {
-    look: dark ? 'parchment' : 'graph', rules: 'dnd', grid: true, dice3d: true,
+    look: dark ? 'parchment' : 'graph', rules: 'dnd', grid: true, plain: false, dice3d: true,
     snap: 'cell' as 'cell' | 'half' | 'free',
     sides: 0, width: 1, brush: 2, autoDoors: false, autoKey: false, eraseBrush: false, together: true,
     door: 'door', symbol: 'chest', symbolAngle: 0, terrain: 'forest', site: 'village', lineOf: 0,
