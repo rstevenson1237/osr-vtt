@@ -1,5 +1,5 @@
 // Paints open country: its ground, coast, heights, waters, roads and borders. paint.ts hands it every map that is land.
-import { clipped, hexAt, hexCentre, hexCorners, hexKey, inFloor, inRing, joined, lineDistance, nearestOnSeg, rect, ringSegs } from '../lib/geo';
+import { clipped, hexAt, hexCentre, hexCorners, hexKey, inFloor, inRing, joined, lineDistance, nearestOnSeg, rect, ringSegs, boxOf, type Box } from '../lib/geo';
 import type { GameMap, Ground, Pt, Sym } from '../lib/model';
 import { TERRAIN, WET, type MapColours } from './catalog';
 import { drawGlyphs } from './glyphs';
@@ -19,9 +19,13 @@ export function dryOf(map: GameMap): Pt[][] {
 function lakesOf(map: GameMap): Pt[][] {
   let out: Pt[][] = []; for (const g of those(map.items, 'ground')) out = WET.has(g.kind) ? joined([...out, g.pts]) : out.flatMap((r) => clipped(r, [g.pts], true)); return out;
 }
+const boxes = new WeakMap<Pt[], Box>();
 /** What lies at a point: the last ground laid there. */
 export function groundAt(map: GameMap, x: number, y: number, laid: Ground[] = those(map.items, 'ground')): string {
-  for (let i = laid.length - 1; i >= 0; i--) if (inRing(laid[i]!.pts, x, y)) return laid[i]!.kind;
+  for (let i = laid.length - 1; i >= 0; i--) {
+    const { pts, kind } = laid[i]!; let b = boxes.get(pts); if (!b) boxes.set(pts, b = boxOf(pts));
+    if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && inRing(pts, x, y)) return kind;
+  }
   return map.land!.base;
 }
 /** The lines to draw along an outline. A ring that holds an island is cut through to reach it, and that cut is no shore. */

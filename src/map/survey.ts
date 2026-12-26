@@ -56,7 +56,7 @@ export function survey(map: GameMap): Reading {
       const most = Math.max(0, ...hs); if (most > 20) says.push(`Its highest ground is ${feet(most)} up.`);
       const beside = regions.filter((r) => r !== region && r.pts.some((q) => lineDistance(region.pts, ...q, true) < .3)); if (beside.length) says.push(`Borders ${and(beside.map((r) => `${r.code} ${r.key.name}`.trim()))}.`);
       const held = [...rivers, ...roads].filter((l) => l.name && l.pts.some((q) => inRing(region.pts, ...q))); if (held.length) says.push(`Crossed by ${and([...new Set(held.map((l) => l.name!))])}.`);
-      return { code: k.n, name: k.name, at: p, box, outline: [region.pts], says };
+      return { code: k.n, name: k.name, at: p, box, outline: [region.pts], says, high: Math.max(0, Math.round(height(p) / 10) * 10) };
     }
     const g = groundAt(map, ...p, laid), h = WET.has(g) && WET.has(map.land!.base) ? 0 : height(p), d = .25, dx = (height([p[0] + d, p[1]]) - height([p[0] - d, p[1]])) / (2 * d * per), dy = (height([p[0], p[1] + d]) - height([p[0], p[1] - d])) / (2 * d * per), slope = Math.hypot(dx, dy), here = of(k);
     says.push(`${label(g)}${h > 15 ? `, ${feet(h)} above the ${WET.has(map.land!.base) ? 'sea' : 'lowest ground'}` : ''}${slope > .03 ? `, ${slope > .4 ? 'very steep' : slope > .15 ? 'steep' : 'sloping'}, falling to the ${wind(-dx, -dy)}` : h > 15 ? ', nearly level' : ''}.${here ? ` In ${here}.` : ''}`);
