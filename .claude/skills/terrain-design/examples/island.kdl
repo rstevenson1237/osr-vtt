@@ -107,6 +107,7 @@ road "Serpent Road" via="14.5,29.8 15.8,29.2 16.9,28.6 18,27.8 19,27 19.8,26.6 2
 wall "The Great Wall" via="8.75,44 9.6,43.4 10.6,43.1 13,43.4 14.6,43.6 16.4,43.9"
 
 place "A.1" "The Great Gate" at="13,43.45" mark=tower
+place "A.3" "The East Wall End" at="16.4,43.9" mark=tower
 place "B.1" "The Black Channel" at="17.9,39.4" mark=landmark
 place "B.2" "The Leech Pool" at="17.1,36.4" mark=lair
 place "B.3" "The Crocodile Bank" at="20.7,35" mark=lair
