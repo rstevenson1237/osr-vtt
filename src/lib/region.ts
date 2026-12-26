@@ -4,6 +4,7 @@ import type { DungeonSpec } from 'artgen-mapgen/dungeon/spec.js';
 import { creatures, map as clean, place, scales } from './backup';
 import { SYMBOLS } from './content';
 import { dungeonItems, entranceOf } from './generate';
+import { isMapFile, open as openMap } from '../map/file';
 import { newMap, uid, type Campaign, type Creature, type GameMap, type Item, type Key, type Place, type Pt, type Scales } from './model';
 import { ratio, regrid, resized, sightOf } from './scale';
 
@@ -33,18 +34,21 @@ const svgUrl = (svg: string) => `data:image/svg+xml;base64,${btoa(Array.from(new
 
 export function readRegion(j: any): Region {
   if (!isRegion(j)) throw new Error('That file does not hold a region.');
-  if (j.version > 2) throw new Error('That region was made for a newer version of OSR VTT. Reload this page and try again.');
+  if (j.version > 3) throw new Error('That region was made for a newer version of OSR VTT. Reload this page and try again.');
   const book = slug(j.setting) || 'setting', code = String(j.region ?? ''), leads: Region['leads'] = new Map(), maps: GameMap[] = [];
   const here = place({ ...j, id: `${book}/${slug(code)}`, die: Number(/^d(\d+)$/.exec(String(j.die))?.[1]) });
   for (const m of list(j.maps).slice(0, 50)) {
     const inHexes = !!m.hexes && typeof m.hexes === 'object' && Object.keys(m.hexes).length > 0;
-    if (!inHexes && !(m.cols > 0 && m.rows > 0 && m.cols <= MOST && m.rows <= MOST)) continue;
+    if (!inHexes && !isMapFile(m.map) && !(m.cols > 0 && m.rows > 0 && m.cols <= MOST && m.rows <= MOST)) continue;
     const base = newMap(inHexes ? 'hex' : 'square', [m.id, m.name].filter(Boolean).join(' ')), items: Item[] = [];
     if (inHexes) {
       // A region drawn in hexes is a hex map like any other: its terrain, rivers and roads can be painted over, and its border is a pen line.
       base.hexes = Object.fromEntries(Object.entries(m.hexes).map(([k, t]) => [k, { t: String(t) }]));
       const lines = (t: 'river' | 'road' | 'pen', v: unknown) => { for (const pts of Array.isArray(v) ? v.slice(0, 500) : []) items.push({ id: uid(), t, pts }); };
       lines('river', m.rivers); lines('road', m.roads); lines('pen', [m.border]);
+    } else if (isMapFile(m.map)) {
+      const made = openMap(m.map); Object.assign(base, { look: made.look, around: made.around, at: made.at }); m.scale = made.scale;
+      items.push(...made.items); base.fog.on = true;
     } else if (m.dungeon) {
       // artgen's cells are its own: the map's squares are what the setting's scale says.
       const size = ratio({ per: Number(m.dungeon.scale?.perCell), unit: String(m.dungeon.scale?.unit) }, { per: Number(m.scale?.per), unit: String(m.scale?.unit) });
@@ -54,8 +58,8 @@ export function readRegion(j: any): Region {
     } else if (typeof m.picture === 'string' && m.picture.startsWith('<svg ')) base.image = { src: svgUrl(m.picture), x: 0, y: 0, w: m.cols, h: m.rows, opacity: 1, locked: true, ground: true };
     else continue;
     for (const k of list(m.keys)) {
-      const id = uid(), to = Array.isArray(k.to) ? k.to.filter((t: unknown): t is string => typeof t === 'string').slice(0, 20) : [];
-      items.push({ id, t: 'key', n: k.code, name: k.name, note: k.note, x: k.x, y: k.y, who: k.creatures });
+      const drawn = items.find((i): i is Key => i.t === 'key' && i.n === k.code), id = drawn?.id ?? uid(), to = Array.isArray(k.to) ? k.to.filter((t: unknown): t is string => typeof t === 'string').slice(0, 20) : [];
+      if (drawn) Object.assign(drawn, { name: k.name, note: k.note, who: k.creatures }); else items.push({ id, t: 'key', n: k.code, name: k.name, note: k.note, x: k.x, y: k.y, who: k.creatures });
       if (to.length) leads.set(id, to);
     }
     const made = clean({ ...base, scale: m.scale, items, source: `${book}/${slug(m.id)}`, ...(here ? { region: here.id } : {}) }, base.id);

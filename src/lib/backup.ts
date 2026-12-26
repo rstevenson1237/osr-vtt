@@ -1,41 +1,19 @@
 // Reads a backup file. Nothing in it is trusted: each part is rebuilt piece by piece, so a damaged file opens with
 // what can be saved of it and can never stop the app from starting.
-import { DOORS, doorKind, RULES, TERRAIN, type Table } from './content';
+import { RULES, TERRAIN, type Table } from './content';
+import { colour, item, list, manner, num, scale, str } from '../map/items';
 import { newCampaign, newMap, uid, type Actor, type Campaign, type Creature, type Entry, type Field, type Fight, type GameMap, type Item, type Passing, type Place, type Pt, type Scale, type Scales, type Timer } from './model';
 
-const num = (v: unknown, or = 0, lo = -1e5, hi = 1e5) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or);
-const str = (v: unknown, or = '', most = 20_000) => (typeof v === 'string' ? v.slice(0, most) : typeof v === 'number' ? String(v) : or);
-const list = (v: unknown, most = 20_000): any[] => (Array.isArray(v) ? v.slice(0, most).filter((x) => x && typeof x === 'object') : []);
 /** Only a plain picture held in the file itself. Nothing here can reach the network or break out of a style. */
 const PORTRAIT = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
-const colour = (v: unknown, or: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : or);
 /** Hands out each id once; a missing or repeated one is replaced. */
 const ids = () => { const used = new Set<string>(); return (v: unknown) => { let id = str(v, '', 60); if (!id || used.has(id)) id = uid(); used.add(id); return id; }; };
-const points = (v: unknown): Pt[] => (Array.isArray(v) ? v.slice(0, 50_000).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map((p): Pt => [num(p[0]), num(p[1])]) : []);
-
-export function item(i: any, id: string): Item | null {
-  const pts = points(i.pts), x = num(i.x), y = num(i.y);
-  switch (i.t) {
-    case 'shape': {
-      if (pts.length < 3) return null;
-      const form = ['rect', 'round', 'poly', 'cave', 'corridor'].includes(i.form) ? i.form : 'poly', line = points(i.line);
-      if (form === 'corridor' && line.length < 2) return { id, t: 'shape', form: 'poly', pts, ...(i.cut ? { cut: true } : {}) };
-      return { id, t: 'shape', form, pts, ...(form === 'corridor' ? { line, w: num(i.w, 1, 0.1, 50) } : {}), ...(i.cut ? { cut: true } : {}) };
-    }
-    case 'wall': case 'pen': case 'road': case 'river': return pts.length > 1 ? { id, t: i.t, pts } : null;
-    case 'door': return { id, t: 'door', x, y, a: num(i.a), kind: DOORS.some((d) => d.id === i.kind) ? i.kind : doorKind('').id, w: num(i.w, 1, 0.1, 50), ...(typeof i.open === 'boolean' ? { open: i.open } : {}) };
-    case 'symbol': return { id, t: 'symbol', kind: str(i.kind, 'trap', 60), x, y, a: num(i.a), s: num(i.s, 1, 0.1, 50) };
-    case 'text': return { id, t: 'text', x, y, text: str(i.text, '', 500), size: num(i.size, 0.6, 0.1, 20) };
-    case 'key': return { id, t: 'key', n: str(i.n, '?', 12), name: str(i.name, '', 200), note: str(i.note), x, y, ...(i.link ? { link: str(i.link, '', 60) } : {}), ...(list(i.who).length ? { who: list(i.who, 20).map((w) => ({ name: str(w.name, '', 200), count: /^\d{1,3}(-\d{1,3})?$/.test(str(w.count)) ? str(w.count) : '1' })) } : {}) };
-    default: return null;
-  }
-}
+export { item };
 /** The creatures of a setting, each with a name of its own. */
 export function creatures(v: unknown): Creature[] {
   const all = list(v, 1000).map((c): Creature => ({ name: str(c.name, '', 200).trim(), ad: str(c.ad, '1d6', 20), ma: Math.floor(num(c.ma, 1, 1, 40)), special: str(c.special, '', 2000), numbers: str(c.numbers, '1', 20), note: str(c.note), ...(c.named ? { named: true } : {}) }));
   return all.filter((c, i) => c.name && all.findIndex((x) => x.name === c.name) === i);
 }
-const scale = (v: any, or: Scale): Scale => ({ per: num(v?.per, or.per, 0.01), unit: str(v?.unit, or.unit, 30) });
 /** What new maps start from, by kind. */
 export const scales = (v: any): Scales => Object.fromEntries((['square', 'hex'] as const).filter((k) => v?.[k] && typeof v[k] === 'object').map((k) => [k, scale(v[k], newMap(k, '').scale)]));
 const rows = (v: any): Record<string, string> => Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, str(v?.[n], '', 2000)]));
@@ -54,7 +32,7 @@ export function map(m: any, id: string): GameMap {
   const im = m.image;
   return {
     ...base, id, ...(m.source ? { source: str(m.source, '', 200) } : {}), ...(m.region ? { region: str(m.region, '', 200) } : {}), hexes, items: list(m.items).map((i) => item(i, own(i.id))).filter((i): i is Item => !!i),
-    scale: scale(m.scale, base.scale),
+    scale: scale(m.scale, base.scale), ...manner(m),
     fog: { on: !!m.fog?.on, radius: num(m.fog?.radius, base.fog.radius, 0, 30), seen },
     // A picture travels inside the file. A link to somewhere else is never followed.
     ...(im && typeof im === 'object' && /^data:image\//.test(String(im.src)) ? { image: { src: String(im.src), x: num(im.x), y: num(im.y), w: num(im.w, 30, 0.1), h: num(im.h, 30, 0.1), opacity: num(im.opacity, 0.6, 0, 1), locked: !!im.locked, ...(im.ground ? { ground: true } : {}), ...(im.lines ? { lines: true } : {}) } } : {}),

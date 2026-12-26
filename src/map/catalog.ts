@@ -1,0 +1,39 @@
+// What a map can hold and the looks it can be drawn in, from content/. Everything in this folder runs without a browser,
+// since a book draws its maps with it too.
+import doorsKdl from '../../content/doors.kdl';
+import symbolsKdl from '../../content/symbols.kdl';
+import looksKdl from '../../content/looks.kdl';
+
+export interface DoorKind { id: string; label: string; sight: 'open' | 'always' }
+export const DOORS: DoorKind[] = doorsKdl.map((d) => ({ id: d.args[0], label: d.props.label, sight: d.props.sight }));
+export const doorKind = (id: string) => DOORS.find((d) => d.id === id) ?? DOORS[0]!;
+
+/** A drawing in a square from -10 to 10, its parts laid down in order. */
+export interface Mark { id: string; label: string; secret: boolean; parts: { how: 'line' | 'solid' | 'blank' | 'paper'; d: string }[] }
+export const MARK_GROUPS = symbolsKdl.filter((n) => n.name === 'group').map((g) => ({
+  label: g.args[0] as string,
+  items: g.children.map((s): Mark => ({ id: s.args[0], label: s.props.label, secret: !!s.props.secret, parts: s.children.map((p) => ({ how: p.name as 'line', d: p.args[0] })) })),
+}));
+export const MARKS = new Map(MARK_GROUPS.flatMap((g) => g.items).map((s) => [s.id, s]));
+export const OFTEN: string[] = symbolsKdl.find((n) => n.name === 'often')!.args;
+/** How thick a mark's lines are, on its own square of 20. */
+export const MARK_LINE = 1.3;
+
+export interface MapColours {
+  paper: string; rock: string; /** Empty for none. */ hatch: string; floor: string; wall: string; grid: string; ink: string; select: string; fog: string;
+  /** Hatching over all the rock, not only along the walls. */
+  full?: boolean;
+  /** Hatching half as large. */
+  fine?: boolean;
+  /** How thick the walls are, where 1 is the usual. */
+  thick?: number;
+  /** Squares drawn over the rock as strongly as over the floors. */
+  squares?: boolean;
+  water?: string; sky?: string; deck?: string;
+}
+export interface Look { id: string; label: string; scheme: 'light' | 'dark'; font: string; ui: Record<string, string>; map: MapColours }
+export const LOOKS: Look[] = looksKdl.map((l) => ({
+  id: l.args[0], label: l.props.label, scheme: l.props.scheme, font: l.props.font,
+  ui: l.children.find((c) => c.name === 'ui')!.props,
+  map: l.children.find((c) => c.name === 'map')!.props as unknown as MapColours,
+}));

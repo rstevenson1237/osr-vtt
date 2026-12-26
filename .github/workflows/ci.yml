@@ -20,6 +20,7 @@ jobs:
       - run: npm run check -- --threshold error
       - run: npm test
       - run: npm run build
+      - run: npm run build:map
       - run: npm run e2e -- --trace off
   rooms:
     runs-on: ubuntu-latest

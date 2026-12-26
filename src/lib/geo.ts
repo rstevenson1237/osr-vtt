@@ -1,6 +1,6 @@
 // Geometry: shape outlines, the joined floor, snapping, hexes and lines of sight. No drawing and no state.
 import ClipperLib from 'clipper-lib';
-import { doorKind } from './content';
+import { doorKind } from '../map/catalog';
 import type { Door, GameMap, Item, Pt, Shape, Wall } from './model';
 
 export const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
