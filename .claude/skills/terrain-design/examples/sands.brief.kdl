@@ -1,0 +1,21 @@
+map "Sands" kind=terrain name="The Buried City" square="25 yards" land="48x48" {
+  why "A party blown in by the storm looks for shelter, then food and water, in a city drowned to its rooftops, with the pyramid's tip at its heart. Dunes shut it in on every side, so the streets are the one good way about and everyone in them can be followed."
+  region "A" "The Drifted Streets. Sand to the rooftops, a pyramid's tip above" { ground "desert, barren, desert-rocky" least=60; ground "barren" least=8 }
+  place "A.1" "The Three Statues. Three wind-worn statues ring the pyramid's tip" in="A"
+  place "A.2" "The Roofed House. A roofed room, sand to the sills" in="A" on="barren"
+  place "A.3" "The Dry Cistern. A round cistern, floor cracked and dry" in="A"
+  place "A.4" "The Collapsed Market. Stall frames and fallen awnings under drifts" in="A" on="desert"
+  place "A.5" "The Barracks Wall. A broken wall of fitted blocks, shaded below" in="A"
+  place "A.6" "The Temple Colonnade. Fluted columns, their paint scoured to stone" in="A"
+  place "A.7" "The Scouts' Camp. Hide tents among tumbled walls" in="A"
+  place "A.8" "The Dry Canal. A straight channel, floor deep in sand" in="A" on="desert-rocky"
+  place "A.9" "The Sealed Cellar. A cool stone cellar under a lifted flag" in="A"
+  way "A.1" out="C"
+  must seen="A.7,A.1"
+  must seen="A.5,A.1"
+  must near="A.2,A.9" most=30
+  must apart="A.7,A.5" least=400
+  must "the canal runs straight from beside the way in out of the ruins to the west"
+  must "the city's streets are still told from its drifts"
+  wish "the dunes all lie as one wind left them"
+}

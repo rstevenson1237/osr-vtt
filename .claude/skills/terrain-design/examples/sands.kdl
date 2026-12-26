@@ -1,0 +1,117 @@
+map "Sands" name="The Buried City" square="25 yards" land="48x48" ground="dunes" step=20
+// The bowl the wind keeps half clear round the pyramid's tip
+ground desert "bowl" points="22,7.4 28,8 34,11.6 37.4,17 38,24 36.4,31 32,36.8 25.6,39 18.4,38.4 12.4,35 8.8,29 8,22 9.6,15 15,9.6" rough=0.7
+region "A" "The Drifted Streets" within="bowl" at="25.9,10.2" points="22.5,8 28.6,9 33.6,12.4 36.8,17.6 37.2,24 35.2,30.6 31,35.8 25,38 19,37.4 13,34 9.6,28.6 8.6,22 10.4,15.6 15.4,10.6" sharp="yes"
+// What shows of the city's blocks, on the lines of its streets. Whole rows are gone under the drifts
+ground barren within="A" at="8.03,22.91" size="1.14x0.99" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="7.80,25.45" size="1.60x2.30" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="10.68,14.20" size="1.83x1.16" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="10.40,18.10" size="0.75x1.60" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="10.40,21.30" size="2.40x1.09" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="10.40,21.30" size="0.91x2.60" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="10.39,25.45" size="1.01x2.30" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="11.79,25.91" size="1.01x1.44" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="10.40,28.80" size="2.40x0.92" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="10.40,28.80" size="0.91x2.20" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="14.04,12.28" size="1.71x0.72" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="15.11,14.32" size="0.95x2.17" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="13.75,17.80" size="2.30x2.20" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="13.91,22.93" size="1.99x0.97" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="13.93,25.46" size="1.95x0.97" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="13.75,30.08" size="2.30x0.92" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="15.17,28.80" size="0.87x2.20" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="18.59,11.00" size="0.91x2.00" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="17.10,14.19" size="2.40x1.01" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="17.11,14.20" size="0.91x2.40" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="18.53,17.84" size="0.97x2.12" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="17.10,21.30" size="1.01x2.60" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="18.50,21.23" size="1.01x2.58" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="17.10,25.45" size="2.40x2.30" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="17.10,29.01" size="0.80x1.77" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="17.10,32.20" size="2.40x2.00" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="20.90,14.19" size="3.20x1.01" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="22.88,14.20" size="1.22x2.40" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="20.90,19.08" size="3.20x0.92" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="22.88,17.80" size="1.22x2.20" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="20.90,26.79" size="3.20x0.97" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="20.90,25.45" size="1.22x2.30" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="20.90,28.80" size="3.20x2.20" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="20.90,32.20" size="3.20x2.00" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="24.90,14.19" size="2.20x1.01" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="24.90,14.20" size="0.84x2.40" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="24.90,17.80" size="0.92x2.20" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="26.18,17.91" size="0.92x1.83" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="24.90,21.30" size="0.92x2.60" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="26.18,21.42" size="0.92x2.31" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="24.90,25.45" size="2.20x2.30" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="24.90,30.08" size="2.20x0.92" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="26.26,28.80" size="0.84x2.20" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="28.30,11.00" size="1.99x0.80" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="28.03,15.69" size="2.54x0.91" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="28.00,17.80" size="2.60x0.92" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="29.61,17.80" size="0.99x2.20" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="28.00,26.79" size="2.60x0.97" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="27.99,25.45" size="0.99x2.30" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="28.00,28.80" size="2.60x2.20" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="31.60,14.20" size="2.00x2.40" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="31.60,17.80" size="2.00x2.20" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="31.61,21.43" size="0.99x2.35" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="31.60,25.45" size="2.00x0.97" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="31.60,25.45" size="0.76x2.30" shape=rect turn=0 rough=0.12 sharp="yes"
+ground barren within="A" at="19.80,11.55" size="3.40x1.10" shape=rect turn=0 rough=0.12 sharp="yes"
+ground desert-rocky "canal" along="23.6,24.9 17.4,25 9,25.1 0,25.3" wide=0.5 rough=0.05 sharp="yes"
+// The dunes, all with their backs to the one wind out of the north-west
+rise at="22.5,23" high=30 wide=2 steep=0.3
+rise along="41.2,25.5 43.4,23.8 44.9,22.3 46.6,20.1" high=70 wide=2.1 steep=0
+rise along="4.0,16.8 5.2,15.8 6.1,14.9 7.1,13.6" high=110 wide=2.1 steep=0
+rise along="3.6,40.3 5.1,39.2 6.1,38.1 7.2,36.7" high=70 wide=2.1 steep=0
+rise along="30.7,5.8 32.8,4.2 34.2,2.8 35.8,0.8" high=70 wide=2.1 steep=0
+rise along="44.1,48.2 46.0,46.6 47.4,45.2 49.0,43.3" high=70 wide=2.1 steep=0
+rise along="6.1,4.6 8.1,3.0 9.6,1.5 11.2,-0.5" high=110 wide=2.1 steep=0
+rise along="23.5,6.1 25.2,4.8 26.4,3.6 27.7,2.0" high=90 wide=2.1 steep=0
+rise along="2.2,21.9 3.4,20.9 4.4,19.8 5.4,18.3" high=110 wide=2.1 steep=0
+rise along="37.8,36.1 39.5,34.7 40.8,33.4 42.2,31.7" high=90 wide=2.1 steep=0
+rise along="12.6,6.5 14.2,5.3 15.3,4.1 16.6,2.5" high=130 wide=2.1 steep=0
+rise along="43.5,42.0 45.0,40.9 46.0,39.9 47.1,38.4" high=70 wide=2.1 steep=0
+rise along="-0.8,13.1 0.9,11.7 2.1,10.5 3.4,8.8" high=70 wide=2.1 steep=0
+rise along="2.8,32.0 4.3,30.9 5.3,29.9 6.4,28.4" high=70 wide=2.1 steep=0
+rise along="36.0,11.5 37.5,10.2 38.7,9.1 39.9,7.5" high=70 wide=2.1 steep=0
+rise along="8.2,36.8 9.7,35.6 10.7,34.6 11.9,33.1" high=90 wide=2.1 steep=0
+rise along="12.6,44.9 14.8,43.1 16.4,41.5 18.2,39.3" high=90 wide=2.1 steep=0
+rise along="3.9,48.7 5.5,47.5 6.6,46.4 7.9,44.8" high=90 wide=2.1 steep=0
+rise along="25.6,43.3 27.3,42.0 28.5,40.7 29.9,39.0" high=130 wide=2.1 steep=0
+rise along="7.6,10.5 9.3,9.2 10.5,8.0 11.9,6.3" high=90 wide=2.1 steep=0
+rise along="33.5,46.3 34.9,45.2 35.9,44.2 37.0,42.7" high=130 wide=2.1 steep=0
+rise along="39.4,31.6 41.4,30.0 42.9,28.6 44.4,26.6" high=130 wide=2.1 steep=0
+rise along="13.7,49.5 15.5,48.1 16.8,46.8 18.2,45.0" high=110 wide=2.1 steep=0
+rise along="19.1,44.9 21.2,43.3 22.6,41.9 24.2,39.8" high=130 wide=2.1 steep=0
+rise along="38.9,5.9 41.0,4.3 42.5,2.8 44.2,0.6" high=110 wide=2.1 steep=0
+rise along="32.4,41.0 34.1,39.7 35.3,38.5 36.6,36.8" high=110 wide=2.1 steep=0
+rise along="38.9,18.9 40.3,17.9 41.2,16.9 42.3,15.6" high=70 wide=2.1 steep=0
+rise along="43.8,14.9 45.6,13.4 47.0,12.1 48.4,10.2" high=130 wide=2.1 steep=0
+rise along="22.0,48.6 23.3,47.6 24.2,46.7 25.2,45.4" high=130 wide=2.1 steep=0
+rise along="0.9,9.1 3.1,7.3 4.7,5.7 6.5,3.5" high=70 wide=2.1 steep=0
+rise along="44.4,35.3 46.5,33.6 48.1,32.1 49.7,30.0" high=70 wide=2.1 steep=0
+rise along="43.4,10.1 45.5,8.5 47.0,7.0 48.6,5.0" high=130 wide=2.1 steep=0
+rise along="-0.4,3.0 1.0,1.9 1.9,1.0 3.0,-0.4" high=70 wide=2.1 steep=0
+rise along="17.7,3.4 19.3,2.1 20.5,1.0 21.7,-0.6" high=90 wide=2.1 steep=0
+rise along="-0.0,44.7 1.4,43.6 2.4,42.6 3.5,41.2" high=110 wide=2.1 steep=0
+rise at="21.7,35.4" high=26 wide=2.6 steep=0.2
+rise at="21.4,13" high=24 wide=2.2 steep=0.2
+sink at="15.8,19.4" deep=30 wide=0.7 steep=0.4
+sink along="23.6,24.9 17.4,25 9,25.1 0,25.3" deep=8 wide=0.5
+
+place "A.1" "The Three Statues" at="22.5,23" mark=cave-mouth to="C"
+place "A.2" "The Roofed House" at="18,27.1" mark=ruin
+place "A.3" "The Dry Cistern" at="15.8,19.4" mark=landmark
+place "A.4" "The Collapsed Market" at="29.4,22.8" mark=ruin
+place "A.5" "The Barracks Wall" at="21.4,13.9" mark=lair
+place "A.6" "The Temple Colonnade" at="29.6,30.1" mark=shrine
+place "A.7" "The Scouts' Camp" at="21.7,35.1" mark=camp
+place "A.8" "The Dry Canal" at="16,25" mark=landmark
+place "A.9" "The Sealed Cellar" at="19,27.1" mark=cave-mouth
+wall "barracks" via="20.2,13 21.6,13.1 22.8,12.9"
+road "Scouts' path" via="21.7,35.1 20.2,34.4 20.2,30 20.2,26.4 21.4,24.8 22.4,24"
+answer "the canal runs straight from beside the way in out of the ruins to the west" "Its head is two squares south-east of the statues, and it runs west along row 25 to the map's edge, through the only gap in the dunes."
+answer "the city's streets are still told from its drifts" "Every rooftop and wall that shows stands on one grid of streets about ninety yards apart, and fewer show toward the dunes."
+

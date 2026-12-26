@@ -1,0 +1,167 @@
+map "Island" name="The Isle of the Serpent Crown" square="1 mile" land="24x54" ground="deep-water" step=200 at="-63360,142560"
+
+// The coast, the shallows round it and the reef
+ground grassland "isle" rough=0.4 points="8.2,7 9.4,6.2 10.8,6.5 11.9,8 13,9.3 14.2,10 15.1,9.9 16.1,8.7 17,7.2 18.6,7.3 19.7,9 19.3,11.4 18.1,13.6 17.8,16 18.5,18.3 19.8,19.4 21.5,20.7 22.7,22.7 23,25 22.6,27.2 21.7,29 21.2,30.6 22,32.4 22.5,35 21.9,37.6 20.5,39.7 19,41.3 17.7,42 16.7,43 16.3,44.2 16.8,46 17.2,48.2 16.1,50.4 14.2,51.9 12.4,51.5 10.9,50.2 9.9,48.6 9.8,47.2 10.8,46.7 11.6,45.9 11.5,44.9 10.6,44.3 9.6,44.2 8.6,43.8 7.7,43.7 7.3,42.9 8,41.9 8,40.6 7.5,39.6 7,38.8 6.4,38 6.6,37 7.2,36 7.1,35 6.7,34.3 7.6,33.6 8.4,32.8 8.1,31.8 7.2,31.4 6.3,31.8 5.3,31.7 5,30.4 4.6,28.6 4.4,26.8 4.7,26.1 4.2,24.6 3,23.4 2,22.2 2.2,20.8 3.2,19.6 4,18.6 4,17.4 3.4,16 3.7,14.4 3.8,12.7 4.8,11.5 5.9,10 7,8.2"
+ground water around="isle" by=1.7 rough=0.45
+ground grassland within="isle"
+ground beach "north bar" points="3.9,33 4.4,33.1 4.5,34.6 4.3,35.9 3.8,35.7 3.7,34.2" rough=0.12
+ground rock "south bar" points="3.9,37.4 4.4,37.5 4.5,39 4.3,40.2 3.8,40 3.7,38.6" rough=0.12
+
+// The regions meet along ridges, streams and the great wall
+region "F" "Lemuni" sharp="yes" within="land" at="14.3,13.4" points="7.6,5 8,9 8.8,11.5 9.6,14 10.8,16.2 11.8,17.2 13.6,17.6 15.4,17 17.6,17.4 19.8,16.6 23,16 23,5"
+region "G" "The Northern Headlands" sharp="yes" within="land" at="6.6,16.4" points="7.6,5 8,9 8.8,11.5 9.6,14 10.8,16.2 11.8,17.2 11.6,19 10.9,20.9 10.2,22.4 8.8,23.2 6.6,23.2 5,23.6 3,24 0.5,24 0.5,5"
+region "E" "The Eastern Jungle" sharp="yes" within="land" at="19.6,22.4" points="17.6,17.4 17.3,19.4 17.7,21.6 17.2,24 17.3,26.4 16.9,28.6 17.2,30.9 18.8,30.7 20.2,30.2 21.4,30.4 24,30.6 24,16 23,16 19.8,16.6"
+region "B" "The Southern Swamps" sharp="yes" within="land" at="18.4,34.6" points="17.2,30.9 18.8,30.7 20.2,30.2 21.4,30.4 24,30.6 24,45 19,45 16.9,43.4 16,43 15.8,41.8 15.2,40.6 15.1,39 14.9,37 15,35 15.3,33 16.2,31.8"
+region "D" "The Hill Jungle" sharp="yes" within="land" at="13.2,28.6" points="11.8,17.2 13.6,17.6 15.4,17 17.6,17.4 17.3,19.4 17.7,21.6 17.2,24 17.3,26.4 16.9,28.6 17.2,30.9 16.2,31.8 15.3,33 15,35 14.9,37 15.1,39 15.2,40.6 14.6,40.9 13.5,40.7 12.4,41 11.4,41.3 11.2,39 11,37 10.9,35 10.7,33.2 9.9,31.7 8.6,30.7 7,30.4 5.6,30.2 3,30.2 0.5,28 0.5,24 3,24 5,23.6 6.6,23.2 8.8,23.2 10.2,22.4 10.9,20.9 11.6,19"
+region "C" "The Wreck Coast" sharp="yes" at="9.2,36.6" points="3,30.2 5.6,30.2 7,30.4 8.6,30.7 9.9,31.7 10.7,33.2 10.9,35 11,37 11.2,39 11.4,41.3 10.6,42.2 9.8,43 9.3,43.9 9.2,45 6.6,45 6.4,41.6 3,41 2.9,35.5"
+region "A" "Puluni" sharp="yes" at="13.6,47.6" points="15.2,40.6 14.6,40.9 13.5,40.7 12.4,41 11.4,41.3 10.6,42.2 9.8,43 9.3,43.9 9.2,45 8.8,46.4 8.9,49.4 10.6,52 13.4,53 16.8,51.6 18.2,49 18,46 17.4,44.4 16.9,43.4 16,43 15.8,41.8"
+
+// What grows where
+ground jungle "hill jungle" within="D"
+ground jungle-heavy "dark jungle" within="E"
+ground swamp "swamp" within="B"
+ground scrub "headlands" within="G"
+ground scrub "dunes" within="isle" sharp="yes" points="3,30.2 5.6,30.2 7,30.4 8.6,30.7 9.9,31.7 10.7,33.2 10.9,35 11,37 11.2,39 11.4,41.3 10.6,42.2 9.8,43 9.3,43.9 9.2,45 6.6,45 6.4,41.6"
+// C, the wreck coast: a cove between two heads, cliffs, then a long easy strand
+ground beach "cove sand" within="isle" points="6.6,31.2 8.4,31 9.1,32.2 8.8,33.4 8,34.1 7.3,33.9 8,33 7.8,32 7,31.7" rough=0.15
+ground beach "strand" within="isle" points="6.9,39 7.6,38.9 8.3,40 8.7,41.6 8.6,42.6 7.7,42.5 7.6,41 7.2,40" rough=0.12
+ground grassland within="C" patches=5 size=1.3 seed=3
+ground rock "cliffs" within="isle" points="6.2,33.9 7.3,33.8 7.6,34.6 7.2,35.4 6.6,35" rough=0.15
+ground rock within="isle" points="6,37 6.9,36.8 7.2,37.8 7.1,38.7 6.3,38.6" rough=0.15
+ground rock within="isle" points="7,42.8 8.3,42.7 8.5,43.9 7.2,44" rough=0.12
+// A, the villages' cleared land inside the wall
+ground beach "lagoon sand" within="isle" points="9.2,44 11.4,44.2 12.2,45 12,46.3 10.9,47.2 9.4,47.6 9.4,46.8 10.6,46.3 11.2,45.4 10.8,44.8 9.2,44.7" rough=0.12
+ground cultivatedfarmland "gardens" within="isle" points="12.4,44.8 14.2,44.6 14.8,46 13.8,47.2 12.4,46.8" rough=0.3
+ground cultivatedfarmland within="isle" points="14.8,46.8 16,46.8 16.2,48.3 15,48.6" rough=0.25
+ground forest within="A" patches=5 size=1.3 seed=5
+// B, the swamp: black channels between hummocks a stockade can stand on
+ground marsh within="B" patches=6 size=1.8
+ground reed "reed maze" within="B" points="16.9,40 18.4,39.8 19.4,40.4 18.6,41.6 17,42" rough=0.3
+ground water "channels" within="B" along="17.2,42.6 17.7,41 18,39.4 17.3,38 17,36.6 17.6,35 17.3,33.4" wide=0.42 rough=0.35
+ground water within="B" along="18,39.4 19,38.6 19.6,37.4 19.5,35.8 20.4,34.6 21.6,34" wide=0.42 rough=0.35
+ground water within="B" along="19,38.6 20.6,39 21.6,38.6" wide=0.42 rough=0.3
+ground scrub "hummocks" within="B" at="15.35,37.6" size="1.1x1" rough=0.12
+ground scrub within="B" at="17.9,36.7" size="0.9x0.9" rough=0.12
+ground scrub within="B" at="19.9,37.8" size="0.9x0.8" rough=0.12
+ground jungle within="B" at="15.8,32.1" size="1.5x1.2" rough=0.2
+// D, hill jungle: a great clearing in the middle, bare tops on the south ridge
+ground grassland "clearing" within="D" points="10.8,26.2 12,25.8 13.1,26.4 13.3,27.6 12.4,28.4 11.1,28.1 10.6,27.2" rough=0.3
+ground grassland within="D" points="10.9,23.8 11.8,23.7 12,24.6 11.2,24.8" rough=0.2
+ground barren "wall ridge" within="D" points="11.8,39.3 13.4,39 14.7,39.2 14.6,40.4 13.8,41 12.8,41 11.9,40.4" rough=0.2
+ground barren "red ridge" within="D" points="11,32.2 11.7,32.3 11.8,34.4 11.3,36 11,35 10.9,33.6" rough=0.15
+ground grassland within="D" patches=4 size=1 seed=4
+// E, the dark jungle: a paved road under the trees to the pyramid's shelf
+ground barren "shelf" within="E" points="20.2,24 21.6,23.9 22,25.4 21.7,27 20.6,27.2 20.2,26 20.1,25" rough=0.2
+ground swamp within="E" points="18.6,28.6 20,28.4 20.6,29.4 19.2,29.8" rough=0.25
+// F, grass and gardens round one river
+ground cultivatedfarmland within="F" points="13.4,10.4 14.3,10.4 14.3,11.9 13.2,11.9" rough=0.25
+ground cultivatedfarmland within="F" points="15,10.6 16.1,10.4 16.3,11.8 15.2,12" rough=0.25
+ground beach within="isle" points="13.6,9.3 15.9,9.2 15.6,10.2 13.8,10.3" rough=0.12
+ground forest within="F" patches=7 size=1.4 seed=6
+// G, bare headlands: cliffs to windward, one landing, a crater
+ground grassland within="G" patches=7 size=1.4 seed=2
+ground rock "windward cliffs" within="isle" points="3.4,12.2 4.6,11.6 4.9,12.6 4.7,14.2 4.3,15.8 3.2,15.6" rough=0.2
+ground rock "bird cliffs" within="isle" points="1.8,20.6 3,19.9 3.2,21.2 3.1,22.6 3.7,23.7 2.6,23.6 1.8,22.4" rough=0.2
+ground beach within="isle" points="3.4,16.8 4.3,16.6 4.6,17.6 4.3,18.6 3.4,19" rough=0.12
+ground grassland "crater floor" within="G" at="7.8,18" size="2.2x2.2" rough=0.2
+ground jungle within="G" at="8.6,19.1" size="0.9x0.7" rough=0.15
+
+// Heights: the spine of the hills, its three ridges, and the crater
+roll 260 within="isle" size=2.2
+rise "Red Ridge" along="11.3,31.8 11.4,33.6 11.4,36" high=1250 wide=1.1 steep=0.1 within="isle"
+rise "The Spine" along="14.2,28.8 14.3,30.8 13.7,33 13.4,35.6 13.7,37.6" high=1300 wide=1.7 within="isle"
+rise "Wall Ridge" along="12,39.8 13.3,39.4 14.5,39.6" high=1250 wide=0.9 steep=0.15 within="isle"
+rise "Serpent Scarp" along="16.4,18.6 16.6,21 16.2,23.6 16.1,26 15.9,28.2" high=1050 wide=1.2 steep=0.15 within="isle"
+rise along="6.2,24.9 8.2,24.8 10,25" high=950 wide=1 steep=0.1 within="isle"
+rise along="6.2,27.6 8.2,27.7 10,28.2" high=1000 wide=1.1 steep=0.1 within="isle"
+rise along="12.6,21.6 13,19.6" high=700 wide=1.4 within="isle"
+rise "The Crater" at="8.9,19" high=1250 wide=2.7 steep=0.45 within="G"
+sink at="8.9,19" deep=750 wide=1.25 steep=0.35
+sink along="9.4,19.7 10.3,20.6" deep=450 wide=0.5
+rise along="4.6,12.4 4.8,14 4.6,15.4" high=600 wide=1.1 steep=0.3 within="isle"
+rise along="3,20.8 3.2,22.2 4.4,23.1" high=650 wide=1.1 steep=0.3 within="isle"
+rise along="6.4,10.4 6.8,13" high=500 wide=1.6 within="isle"
+rise at="7,34.2" high=700 wide=0.8 steep=0 within="isle"
+rise at="7,37.8" high=500 wide=0.9 steep=0.3 within="isle"
+rise at="7.9,43.3" high=320 wide=0.6 steep=0.2 within="isle"
+rise at="21.1,25.6" high=650 wide=2 steep=0.4 within="isle"
+sink at="17.8,36.5" deep=600 wide=5 steep=0.7 within="B"
+
+// Waters
+river "Hunters' River" via="13.8,23.6 14.3,22 13.9,20.2 14.4,18 14.1,15.8 14.8,13.6 14.4,11.8 14.6,9.6" width=1.3
+river "The Falls" via="10.9,26.7 9.8,26.2 8.6,26.2 7.4,26 5.8,26.2 4.2,26.1" width=1
+river "Slow River" via="18.6,20.6 18.9,22.6 18.5,24.8 18.4,27 18.8,28.1 19.6,29.1 20.8,29.4 22.2,29" width=1.6
+
+// The roads people have made
+road "Shore Path" via="12.9,43.6 11.2,43 9.6,42.6 8.4,42.1 8.2,40.8 8,39.2 8.2,37 8.3,35.6 7.8,34.4"
+road "Hill Trail" via="13.1,43.6 13.5,41.6 13.7,39.8 14.6,37 14.5,34.4 15.4,32.8"
+road "Hill Trail" via="14.7,33.8 14.7,31.4 14.5,29.8 13.6,28.4 12.4,27.4 11.5,26.6"
+road "Hill Trail" via="12.4,27.4 13,25.6 13.5,24.2 13.5,22 13.4,19.6 13.7,16 14.1,13 14.1,10.6"
+road "Ridge Trail" via="8.2,35 9.4,34.4 10.4,33.8 11.3,33.2 12.4,31.6 14.6,31.2"
+road "Crater Trail" via="13.4,24.6 12.4,24.5 11.3,24.4 10.8,22.6 10,21.4 9.4,20.9 8.4,20.4"
+road "Headland Track" via="14.1,10.6 12.6,10.4 11,9.8 9,9.6 7.2,10.6 5.4,12.6 5.3,14.6 4.7,16.6 4.3,17.4 4.6,19 6.2,20.2 8.2,20.4"
+road "Headland Track" via="4.8,19.4 4,20.6 3,21.6"
+road "Serpent Road" via="14.5,29.8 15.8,29.2 16.9,28.6 18,27.8 19,27 19.8,26.6 20.4,26 21.1,25.8"
+
+// The great wall
+wall "The Great Wall" via="8.75,44 9.6,43.4 10.6,43.1 13,43.4 14.6,43.6 16.4,43.9"
+
+place "A.1" "The Great Gate" at="13,43.45" mark=tower
+place "B.1" "The Black Channel" at="17.9,39.4" mark=landmark
+place "B.2" "The Leech Pool" at="17.1,36.4" mark=lair
+place "B.3" "The Crocodile Bank" at="20.7,35" mark=lair
+place "B.4" "The Raiders' Hummock" at="15.9,38.1" mark=camp
+place "B.5" "The Egg Hummock" at="18.3,37.1" mark=shrine
+place "B.6" "The Drowned Grove" at="19.4,36" mark=landmark
+place "B.7" "The Reed Maze" at="18.2,40.9" mark=landmark
+place "B.8" "The Last Dry Rise" at="16.5,32.7" mark=landmark
+place "B.9" "The Sale Hummock" at="20.3,38.2" mark=camp
+place "C.1" "The Shore Path" at="8.4,42.1" mark=landmark
+place "C.2" "The Pirates' Cove" at="7.2,32.6" mark=harbour
+place "C.3" "The Hunters' Beach Camp" at="8.1,40.6" mark=camp
+place "C.4" "The Mer Caves" at="6.7,38" mark=cave-mouth
+place "C.5" "The Merchantman's Wreck" at="4.1,34.4" mark=wreck
+place "C.6" "The Burned Brig" at="7.5,39.6" mark=wreck
+place "C.7" "The Cracked Hull" at="4.1,38.7" mark=wreck
+place "C.8" "The Wave-Cut Arch" at="8,43.2" mark=landmark
+place "C.9" "The Reef Gap" at="4.2,36.6" mark=wreck to="I"
+place "C.10" "The Lookout Cliff" at="7,34.2" mark=tower
+place "D.1" "The Hill Trail" at="14.7,31.4" mark=landmark
+place "D.2" "The Ridge Caves" at="11.4,33.2" mark=cave-mouth
+place "D.3" "The Tyrant's Clearing" at="12.2,27.3" mark=lair
+place "D.4" "The Python Tree" at="5.8,26.2" mark=lair
+place "D.5" "The Pterodactyl Rock" at="11.3,24.3" mark=lair
+place "D.6" "The Sinkhole" at="14.1,30.4" mark=cave-mouth to="J"
+place "D.7" "The Waterhole" at="11.3,26.6" mark=landmark
+place "D.8" "The Ravine Falls" at="8.6,26.2" mark=landmark
+place "D.9" "The Fern Glade" at="16.1,29.4" mark=landmark
+place "D.10" "The Lost Hunters' Camp" at="13.5,24.1" mark=camp
+place "D.11" "The Serpent Posts" at="16.75,28.4" mark=ruin
+place "D.12" "The Wall Ridge" at="13.7,39.75" mark=landmark
+place "E.1" "The Serpent Road" at="18.6,27.4" mark=landmark
+place "E.2" "The Gate Tower" at="18,26" mark=tower
+place "E.3" "The Burned Market" at="19.4,25.6" mark=ruin
+place "E.4" "The Statue Court" at="20.9,24.3" mark=ruin
+place "E.5" "The Patrol Camp" at="19.7,26.9" mark=camp
+place "E.6" "The Bound Men's Hut" at="18,23.2" mark=camp
+place "E.7" "The Python Temple" at="21,26.9" mark=shrine
+place "E.8" "The Slow River" at="18.8,28.1" mark=ford
+place "E.9" "The Pyramid's Foot" at="21.2,25.6" mark=ruin to="HA"
+place "G.1" "The Shore Track" at="5.4,13.3" mark=landmark
+place "G.2" "The Hunters' Landing" at="4,17.5" mark=camp
+place "G.3" "The Crater Rim" at="8,20" mark=landmark
+place "G.4" "The Bird Cliffs" at="2.6,21.6" mark=lair
+place "G.5" "The Cave Men's Camp" at="9,21.9" mark=camp
+place "G.6" "The Crater Floor" at="8.9,18.9" mark=landmark
+place "G.7" "The Windward Point" at="4.3,12.9" mark=landmark
+place "G.8" "The Cliff Cave" at="4.1,14.6" mark=cave-mouth
+put village at="11.2,45.3" of="A"
+put village at="10.5,47.2" of="A"
+put village at="15.9,46.2" of="A"
+put village at="14.2,10.4" of="F"
+put village at="15.3,10.5" of="F"
+
+answer "the great wall runs from shore to shore across the neck, and the gate in it is the one dry way south" "The wall runs from the lagoon's north shore at 8.9,43.8 to the swamp's mouth at 16.4,43.9. The Shore Path and the Hill Trail both meet at the gate, 13,43.5, and no other road crosses it."
+answer "the pirates and the mer people each hold a place that sees the reef gap" "The pirates' lookout at C.10 stands on the cliff 4 miles north-east of the gap, and the mer caves at C.4 open on the water 3 miles south-east of it."
+answer "whoever comes from the north or the south to the pyramid passes the Serpent Posts" "The Serpent Road is the only road over the Serpent Scarp. It leaves the Hill Trail at 14.5,29.8 and passes D.11 where it enters the eastern jungle."
+answer "the swamp is crossed by its channels, and each hummock is reached from one" "The Black Channel enters at the wall's east end and forks at B.1. B.4 and B.5 stand either side of its west arm, and B.9 beside the east arm's way out to sea."
