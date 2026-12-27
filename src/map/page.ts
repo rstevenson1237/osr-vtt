@@ -2,7 +2,7 @@
 import { boxOf, doorSeg, floorOf, inFloor, inRing, itemBox, ringSegs, type Box, type Seg } from '../lib/geo';
 import type { GameMap, Item, Pt } from '../lib/model';
 import { BUILDINGS, groundLabel, LOOKS, MARKS, PAVINGS, RAMPARTS, TERRAIN, type MapColours } from './catalog';
-import { across, groundAt } from './country';
+import { across, edged, groundAt } from './country';
 import { drawGlyphs } from './glyphs';
 import { coloursOf, door, ground, lines, mark, those, trace, unfound, writing } from './paint';
 import type { Place } from './read';
@@ -101,7 +101,7 @@ export function page(map: GameMap, places: Place[], ask: PageAsk): { svg: string
       const level = those(list, 'contour').filter(here), step = those(list, 'contour').reduce((n, l) => Math.min(n, Math.abs(l.high)), Infinity);
       if (level.length) out.push({ name: `Every ${step} feet up`, draw: (q, size) => { q.c.strokeStyle = '#5a3a18'; q.c.lineWidth = size * .05; for (const r of [.44, .24]) { q.c.beginPath(); q.c.arc(0, 0, size * r, 0, 7); q.c.stroke(); } } });
       for (const [t, name] of [['river', 'River'], ['road', 'Road or trail']] as const) if (those(list, t).some(here)) out.push({ name, draw: (q, size) => stroke(q, size, { id: '', t, pts: [[-.5, .1], [-.2, -.1], [.2, .1], [.5, -.1]] }) });
-      if (those(list, 'border').some(here)) out.push({ name: 'Edge of a region', draw: (q, size) => { q.c.beginPath(); q.c.moveTo(-size / 2, 0); q.c.lineTo(size / 2, 0); q.c.strokeStyle = '#2a2018'; q.c.lineWidth = size * .1; q.c.setLineDash([size * .3, size * .18]); q.c.stroke(); q.c.setLineDash([]); } });
+      if (edged(list).some(here)) out.push({ name: 'Edge of a region', draw: (q, size) => { q.c.beginPath(); q.c.moveTo(-size / 2, 0); q.c.lineTo(size / 2, 0); q.c.strokeStyle = '#2a2018'; q.c.lineWidth = size * .1; q.c.setLineDash([size * .3, size * .18]); q.c.stroke(); q.c.setLineDash([]); } });
       const seen = those(list, 'symbol').filter((i) => i.x > box[0] && i.x < box[2] && i.y > box[1] && i.y < box[3]); for (const kind of once(seen.map((i) => i.kind))) out.push({ name: MARKS.get(kind)?.label ?? kind, draw: (q, size) => mark(q, kind, size, '#1d1712', '#ffffff') });
       return out;
     }
