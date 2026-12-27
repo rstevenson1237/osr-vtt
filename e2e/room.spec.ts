@@ -89,6 +89,32 @@ test('a campaign from this device goes into a room, and the copy here stays', as
   await page.getByRole('button', { name: 'Campaign menu' }).click(); await page.getByRole('button', { name: 'New or open…' }).click(); await expect(page.getByText('Your rooms')).toBeVisible();
 });
 
+/** A setting's dungeon as its book hands it over: two rooms, all of it open to be seen once the party is in. */
+const room = (of: string, x: number) => ({ t: 'shape', form: 'rect', of, pts: [[x, 2], [x + 6, 2], [x + 6, 8], [x, 8]] });
+const book = (code: string, name: string) => ({ format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', region: code, name, rating: 'DANGEROUS', die: 'd6',
+  maps: [{ id: code, name, keys: [{ code: `${code}.1`, name: 'The Hall', note: 'Quiet.', to: [] }], map: { format: 'osr-map', version: 1, id: code, name, scale: { per: 5, unit: 'feet' }, look: { floor: '#ffe0a0' }, drawing: [room(`${code}.1`, 2), room(`${code}.2`, 8), { t: 'key', n: `${code}.1`, name: '', x: 5, y: 5 }] } }] });
+/** How many spots of the map are that floor's colour. */
+const floor = (page: Page) => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 224 && d[i + 2] === 160) n++; return n; });
+
+test('a map from a setting reaches everybody as its drawing, and its book leads back into the room', async ({ browser }) => {
+  const { referee, guest, link } = await table(browser, 'start-dungeon'), maps = (page: Page) => page.getByRole('button', { name: 'Maps', exact: true });
+  await referee.getByTestId('map-file').setInputFiles({ name: 'HA.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(book('HA', 'The Vault'))) });
+  await expect(maps(guest)).toContainText('HA The Vault'); await saved(referee);
+  await expect.poll(() => floor(referee)).toBeGreaterThan(5000); const seen = await floor(referee); await expect.poll(async () => Math.abs((await floor(guest)) - seen) / seen).toBeLessThan(.02);
+  await referee.route((u) => u.pathname === '/book/HB.json', (r) => r.fulfill({ json: book('HB', 'The Crypt') }));
+  await referee.goto('/?open=/book/HB.json'); await saved(referee);
+  await expect(maps(referee)).toContainText('HB The Crypt'); expect(referee.url()).toBe(link); await expect(maps(guest)).toContainText('HB The Crypt');
+  await maps(guest).click(); await expect(guest.locator('.list button')).toHaveCount(3);
+});
+
+test('a player who has the book opens its map on their own device, not in the room', async ({ browser }) => {
+  const { referee, guest } = await table(browser, 'start-dungeon'), file = { name: 'HA.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(book('HA', 'The Vault'))) };
+  await referee.getByTestId('map-file').setInputFiles(file); await expect(guest.getByRole('button', { name: 'Maps', exact: true })).toContainText('HA The Vault');
+  await guest.route((u) => u.pathname === '/book/HB.json', (r) => r.fulfill({ json: book('HB', 'The Crypt') }));
+  await guest.goto('/?open=/book/HB.json'); await expect(guest.getByTestId('status')).toHaveText('Saved in this browser');
+  await expect(guest.getByTestId('toast')).toContainText('HB The Crypt is open in a new campaign');
+});
+
 test('a link to no room says so', async ({ browser }) => {
   const page = await person(browser);
   await page.goto('/?room=nothinghere'); await page.getByTestId('join-name').fill('Ada'); await page.keyboard.press('Enter');

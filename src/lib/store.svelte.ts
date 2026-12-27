@@ -26,7 +26,9 @@ type Step = Pick<Campaign, 'maps' | 'mapId' | 'actors' | 'tables' | 'clock' | 't
 const stepOf = (c: Campaign): Step => ({ maps: c.maps, mapId: c.mapId, actors: c.actors, tables: c.tables, clock: c.clock, timers: c.timers, fight: c.fight, fields: c.fields, name: c.name, rules: c.rules, passing: c.passing, scales: c.scales });
 
 /** A room this browser has been in. */
-export interface RoomSeen { id: string; name: string; referee: boolean; at: number }
+export interface RoomSeen { id: string; name: string; referee: boolean; at: number;
+  /** The books its maps came from. */
+  books?: string[] }
 
 const saved = <T extends object>(key: string, start: T): T => {
   try { return { ...start, ...JSON.parse(localStorage.getItem(key) ?? '{}') }; } catch { return start; }
@@ -315,7 +317,16 @@ class App {
   // ---- rooms ----
   /** The rooms this browser has been in, the latest first. */
   roomsSeen(): RoomSeen[] { try { const all = JSON.parse(localStorage.getItem('solo-vtt:rooms') ?? '[]'); return Array.isArray(all) ? all.filter((r) => typeof r?.id === 'string' && typeof r.name === 'string') : []; } catch { return []; } }
-  #sawRoom(r: RoomSeen) { try { localStorage.setItem('solo-vtt:rooms', JSON.stringify([r, ...this.roomsSeen().filter((x) => x.id !== r.id)].slice(0, 30))); } catch { /* storage is off */ } }
+  /** The room this person referees that last held a book's maps, unless a campaign on this device has had them in hand since. */
+  async roomWith(book: string): Promise<RoomSeen | undefined> {
+    const seen = this.roomsSeen().find((r) => r.referee && r.books?.includes(book));
+    return seen && !(await this.library()).some((s) => s.books?.includes(book) && s.changed > seen.at) ? seen : undefined;
+  }
+  #sawRoom() {
+    if (!this.room) return;
+    const r: RoomSeen = { id: this.room.id, name: this.doc.name, referee: this.room.referee, at: Date.now(), books: booksOf(this.doc) };
+    try { localStorage.setItem('solo-vtt:rooms', JSON.stringify([r, ...this.roomsSeen().filter((x) => x.id !== r.id)].slice(0, 30))); } catch { /* storage is off */ }
+  }
   forgetRoom(id: string) { try { localStorage.setItem('solo-vtt:rooms', JSON.stringify(this.roomsSeen().filter((x) => x.id !== id))); } catch { /* storage is off */ } }
   /** What the others call this person. */
   get myName() { try { return localStorage.getItem('solo-vtt:name') ?? ''; } catch { return ''; } }
@@ -328,10 +339,12 @@ class App {
     const now = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (this.#goes === go) f(...a); };
     return {
       changed: now((changes: Change[]) => {
-        const next = withChanges(this.doc, changes), map = this.doc.mapId;
+        const next = withChanges(this.doc, changes), map = this.doc.mapId, pictured = !!this.map.image;
         if (next === this.doc) return;
         this.doc = next;
         if (next.mapId !== map) { this.selected = []; this.tool = 'select'; this.fit(); }
+        // A picture comes by itself, and may be larger than all that is drawn on it.
+        else if (!pictured && this.map.image) this.fit();
         this.#tidy();
       }),
       people: now((all: Person[]) => { this.people = all; }),
@@ -343,7 +356,7 @@ class App {
     this.room = room; this.doc = doc; this.open = true; this.#going = 0; this.status = 'saved'; this.dialog = '';
     this.#undo = []; this.#redo = []; this.#drawn = []; this.#redrawn = []; this.#group = ''; this.peek = false; this.#base = 0;
     if (!room.referee && this.tool === 'fog') this.tool = 'select';
-    this.#sawRoom({ id: room.id, name: doc.name, referee: room.referee, at: Date.now() });
+    this.#sawRoom();
     history.replaceState(null, '', `${location.pathname}?room=${room.id}`);
   }
   #leave() {
@@ -441,10 +454,10 @@ class App {
     const joined = produce(this.doc, (d) => { const { first, added, regridded, stale } = joinRegion(d as Campaign, r); got = { first, added, regridded: regridded.map((m) => current(m as Draft<GameMap>) as GameMap), stale: stale.map((m) => current(m as Draft<GameMap>) as GameMap) }; });
     if (got.added) this.edit((d) => { d.maps = joined.maps as Draft<GameMap>[]; d.actors = joined.actors as Draft<Actor>[]; d.mapId = got.first; }, 'arrive');
     this.#put({ ...this.doc, maps: joined.maps, actors: joined.actors, creatures: joined.creatures, places: joined.places, scales: joined.scales });
-    this.goTo(got.first); this.selected = []; this.tool = 'select'; this.show('keys'); this.fit();
+    this.goTo(got.first); this.selected = []; this.tool = 'select'; this.show('keys'); this.fit(); this.#sawRoom();
     const party = this.doc.actors.filter((a) => a.side === 'party'), away = party.some((a) => a.mapId) && !party.some((a) => a.mapId && r.maps.some((m) => m.source === this.doc.maps.find((x) => x.id === a.mapId)?.source));
     if (!party.some((a) => a.mapId)) this.bring(); else this.endGroup();
-    this.say(`${r.name} ${got.added ? 'is in' : 'was already here, as you left it'}.${this.map.fog.on ? ' Its rooms show as the party explores.' : ''}${got.regridded[0] ? ` Its squares are now ${got.regridded[0].scale.per} ${got.regridded[0].scale.unit}, as in the setting.` : ''}${got.stale[0] ? ` The setting now draws ${got.stale[0].name} at another scale: delete it here and open it again to match.` : ''}`, away ? { label: 'Bring the party in', run: () => this.bring() } : undefined);
+    this.say(`${r.name} ${got.added ? 'is in' : 'was already here, as you left it'}.${this.map.fog.on ? ' Its rooms show as the party explores.' : ''}${got.regridded[0] ? ` Its squares are now ${got.regridded[0].scale.per} ${got.regridded[0].scale.unit}, as in the setting.` : ''}${got.stale[0] ? ` ${got.stale[0].image ? `${got.stale[0].name} is still a picture here, and the setting now has it as a drawing` : `The setting now draws ${got.stale[0].name} at another scale`}: delete it here and open it again to match.` : ''}`, away ? { label: 'Bring the party in', run: () => this.bring() } : undefined);
   }
   /** What a square or hex of the open map measures. A map from a setting goes on squares of that size and keeps every distance;
    * on any other the same squares are called that size, and new maps start from it. */

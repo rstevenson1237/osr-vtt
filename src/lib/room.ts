@@ -158,6 +158,10 @@ export class Room {
   #pictures = new Map<string, string>();
   /** Pieces that arrived before the campaign was whole. */
   #early: Change[] | null = [];
+  /** Maps still arriving, each with what has come of it so far. A map is handed over whole, so that nobody is taken to a part of one. */
+  #coming = new Map<string, Change[]>();
+  /** Which map is open, when word of it arrives before the map does. */
+  #opening: Change | undefined;
   #waiting = 0;
   #whole!: () => void;
   #broke!: (e: Error) => void;
@@ -204,9 +208,9 @@ export class Room {
     this.#hear(path('pictures'), (id, d) => { const map = decodeURIComponent(id); if (typeof d?.src === 'string') this.#pictures.set(map, d.src); else this.#pictures.delete(map); return this.#head(map); });
     this.#hear(path('maps'), (id, d) => {
       const map = decodeURIComponent(id), j = parsed(d?.json);
-      if (!j) { this.#heads.delete(map); for (const stop of this.#maps.get(map) ?? []) stop(); this.#maps.delete(map); return [{ kind: 'map', at: [map] }]; }
+      if (!j) { this.#heads.delete(map); this.#coming.delete(map); for (const stop of this.#maps.get(map) ?? []) stop(); this.#maps.delete(map); return [{ kind: 'map', at: [map] }]; }
       this.#heads.set(map, j);
-      if (!this.#maps.has(map)) this.#lie(map);
+      if (!this.#maps.has(map)) { if (!this.#early) this.#coming.set(map, []); this.#lie(map); }
       return this.#head(map);
     });
     await all;
@@ -217,6 +221,7 @@ export class Room {
   #lie(map: string) {
     const stops: (() => void)[] = []; this.#maps.set(map, stops);
     const path = (name: string) => collection(db, 'rooms', this.id, 'maps', safe(map), name);
+    let parts = 2; const arrived = () => { if (--parts) return; const whole = this.#coming.get(map); if (whole && this.#coming.delete(map)) this.#tell([...whole, ...(this.#opening ? [this.#opening] : [])]); };
     /** Several things share a document, so what is new in it is found by looking at how it was. */
     const news = (field: string, tell: (id: string, v: unknown) => Change) => {
       const before = new Map<string, Record<string, unknown>>();
@@ -225,23 +230,31 @@ export class Room {
         return [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((k) => !same(was[k], now[k])).map((k) => tell(k, now[k]));
       };
     };
-    this.#hear(path('items'), news('items', (id, v) => ({ kind: 'item', at: [map, id], now: readItem(v, id) })), stops);
+    this.#hear(path('items'), news('items', (id, v) => ({ kind: 'item', at: [map, id], now: readItem(v, id) })), stops, arrived);
     const hexes = news('hexes', (cell, v) => ({ kind: 'hex', at: [map, cell], now: v ? readMap({ hexes: { [cell]: v } }, map).hexes[cell] : undefined }));
     const seen = news('seen', (cell, v) => ({ kind: 'seen', at: [map, cell], now: v ? 1 : undefined }));
-    this.#hear(path('ground'), (id, d) => [...hexes(id, d), ...seen(id, d)], stops);
+    this.#hear(path('ground'), (id, d) => [...hexes(id, d), ...seen(id, d)], stops, arrived);
   }
-  #hear(what: Query, read: (id: string, d: DocumentData | undefined) => Change[], stops = this.#stops) {
+  #hear(what: Query, read: (id: string, d: DocumentData | undefined) => Change[], stops = this.#stops, arrived?: () => void) {
     let first = true; this.#waiting++;
     stops.push(onSnapshot(what, (snap) => {
       const changes = snap.docChanges().flatMap((c) => read(c.doc.id, c.type === 'removed' ? undefined : c.doc.data()));
       if (this.#early) this.#early.push(...changes);
-      else {
-        // What is about to be sent from here is newer than what comes in.
-        const news = changes.filter((c) => !this.#queue.has(keyOf(c)));
-        if (news.length) this.table.changed(news);
-      }
-      if (first) { first = false; if (!--this.#waiting) this.#whole(); }
+      else this.#tell(changes);
+      if (first) { first = false; arrived?.(); if (!--this.#waiting) this.#whole(); }
     }, (e) => { this.#broke(e); if (!this.#early) this.#fail('The connection to the room was lost. Reload the page to join it again.'); }));
+  }
+
+  /** Hands over what came in, but for maps still arriving and word that one of those is open. */
+  #tell(changes: Change[]) {
+    const news = changes.filter((c) => {
+      if (c.kind === 'state' && c.at[0] === 'open') { const id = c.now?.mapId ?? '', here = this.#heads.has(id) && !this.#coming.has(id); this.#opening = here ? undefined : c; if (!here) return false; }
+      const coming = c.kind === 'map' || c.kind === 'item' || c.kind === 'hex' || c.kind === 'seen' ? this.#coming.get(c.at[0]) : undefined;
+      if (coming) { coming.push(c); return false; }
+      // What is about to be sent from here is newer than what comes in.
+      return !this.#queue.has(keyOf(c));
+    });
+    if (news.length) this.table.changed(news);
   }
 
   // ---- what goes out ----
