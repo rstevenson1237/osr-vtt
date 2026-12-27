@@ -1,5 +1,5 @@
 // What a square or a hex of a map measures, and putting a map on squares of another size without moving anything on the ground.
-// A setting's own maps keep the scale its Maps.md gives them; a map drawn here starts from the campaign's.
+// A setting's own maps keep the scale its MAPS.md gives them; a map drawn here starts from the campaign's.
 import type { MapKind } from './content';
 import type { Actor, GameMap, Item, Pt, Scale } from './model';
 import { standing } from './walk';
