@@ -186,6 +186,7 @@ function signs(s: SvgSurface, map: GameMap, places: Place[], v: Sheet): string[]
   for (const t of those(map.items, 'text')) { const [x, y] = at([t.x, t.y]); c.font = `italic 500 ${11 * u}px ${v.font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#ffffffd9'; c.lineWidth = 3.3 * u; c.strokeText(t.text, x, y); c.fillStyle = '#2b3c44'; c.fillText(t.text, x, y); }
   return unplaced;
 }
+const grown = (b: Box, m: number): Box => [b[0] - m, b[1] - m, b[2] + m, b[3] + m];
 /** Names open country: each region across its own ground, each place's code by its mark, and waters and hills in italics. */
 function names(s: SvgSurface, map: GameMap, _: Place[], v: Sheet): string[] {
   const { u, k, at } = v, { c } = s, taken: Box[] = [], unplaced: string[] = [], regions = regionsOf(map), sites = those(map.items, 'symbol').filter((i) => i.of || i.to), home = new Set(regions.map((r) => r.code));
@@ -201,8 +202,10 @@ function names(s: SvgSurface, map: GameMap, _: Place[], v: Sheet): string[] {
   }
   for (const r of regions) {
     if (v.chosen.length && !v.chosen.includes(r.code)) continue;
-    const box = boxOf(r.pts), mid: Pt = [r.key.x, r.key.y], full = r.key.name, half = full.lastIndexOf(' ', Math.ceil(full.length / 2) + 2), forms = [[full], ...(half > 0 ? [[full.slice(0, half), full.slice(half + 1)]] : [])]; let best = null as { b: Box; score: number; words: string[]; sizes: number[] } | null;
-    for (const fs of v.chosen.length ? [] : [15 * u, 13 * u, 11 * u, 9.5 * u]) {
+    const mid: Pt = [r.key.x, r.key.y], full = r.key.name, half = full.lastIndexOf(' ', Math.ceil(full.length / 2) + 2), forms = [[full], ...(half > 0 ? [[full.slice(0, half), full.slice(half + 1)]] : [])]; let best = null as { b: Box; score: number; words: string[]; sizes: number[] } | null;
+    // One too small to hold its name has it close beside.
+    for (const out of [0, 2.5]) for (const fs of v.chosen.length || best ? [] : [15 * u, 13 * u, 11 * u, 9.5 * u]) {
+      const box = grown(boxOf(r.pts), out);
       for (const f of forms) {
         const words = v.players ? f : [r.code, ...f], sizes = words.map((_, i) => (i || v.players ? fs : fs * 1.5)), w = Math.max(...words.map((t, i) => textWidth(t, sizes[i]!, true))) + 4 * u, h = sizes.reduce((n, x) => n + x * 1.08, 2 * u);
         for (let x = box[0]; x < box[2]; x += .25) for (let y = box[1]; y < box[3]; y += .25) { const [px, py] = at([x, y]), b: Box = [px - w / 2, py - h / 2, px + w / 2, py + h / 2]; if (!free(b)) continue; const spill = [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]], [b[0], py], [b[2], py]].filter(([qx, qy]) => { const o = at([0, 0]); return !inRing(r.pts, (qx! - o[0]) / k, (qy! - o[1]) / k); }).length, score = spill * 3 + Math.hypot(x - mid[0], y - mid[1]) + (f.length - 1) * .2; if (!best || score < best.score) best = { b, score, words, sizes }; }
