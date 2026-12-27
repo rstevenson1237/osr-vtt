@@ -36,6 +36,12 @@ async function takeRegion(j: unknown, add = false) {
   }
   app.dialog = ''; app.openRegion(r);
 }
+/** Goes back into the room that plays this region's setting, if that is where its referee last had it open. */
+async function backToRoom(j: unknown) {
+  const seen = isRegion(j) ? await app.roomWith(readRegion(j).book) : undefined;
+  // Without the sign-in this browser would come in as a guest, so the map opens on this device instead.
+  if (seen && (await (await import('./room')).signedIn())) await app.joinRoom(seen.id, app.myName || 'Referee');
+}
 /** Opens the region a setting's page links to with ?open=. Only a page of this same site is ever fetched. */
 export async function openLinked(path: string) {
   history.replaceState(null, '', location.pathname);
@@ -44,7 +50,8 @@ export async function openLinked(path: string) {
     if (url.origin !== location.origin) throw new Error('That link leads to another site, so it was not opened. Download the map file there and open it here.');
     const got = await fetch(url).catch(() => null);
     if (!got?.ok) throw new Error('The map that link leads to could not be fetched.');
-    await takeRegion(await got.json().catch(() => null));
+    const j: unknown = await got.json().catch(() => null);
+    await backToRoom(j); await takeRegion(j);
   } catch (e) { app.say(e instanceof Error ? e.message : 'That map could not be opened.'); }
 }
 /** Opens a backup, or a map file from another tool. A map joins the open campaign with `add`, or else starts one. */

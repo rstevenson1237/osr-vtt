@@ -50,6 +50,7 @@ npm run build:emulators && npm run e2e:room
 - **Undo** takes back what you drew yourself, and people you removed. It never moves a token or changes a turn, a sheet or the time. What somebody else has changed since is left as it is.
 - **Reset the table**, on the referee's Party page, stands in for undo in play: it ends any fight and puts the party back at the way in.
 - **The referee** alone sees unexplored ground, key notes and foes not yet found. They are only left off the players' screens, so somebody who digs through the page's data could find them.
+- **A setting's maps** go to everybody as drawings, about 25 to 250 KB for a region, so nothing in them is lost. "Open on the table" in the book goes back into the room, for its referee, when that is where the setting was last played.
 - **Map pictures** are packed to about 900 KB each, because Firestore holds 1 MiB in one document.
 - **Where it is served.** Saved campaigns, the Party page's characters and setting_builder's region links all belong to `rstevenson1237.github.io`. Served from another address, the app would not find them.
 

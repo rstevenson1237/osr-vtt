@@ -67,7 +67,7 @@ function movedBy(old: GameMap, now: GameMap, f: number): Pt {
 }
 
 /** Adds the maps a campaign does not have yet, takes the setting's creatures as they are now, and joins keys to the maps they lead to, both ways. A map already here is put on the squares the setting has now.
- * Returns the region's first map, how many came in, and the maps whose squares changed or whose hexes could not. */
+ * Returns the region's first map, how many came in, and the maps whose squares changed, and those that only opening them anew can bring up to date. */
 export function joinRegion(c: Campaign, r: Region): { first: string; added: number; regridded: GameMap[]; stale: GameMap[] } {
   const fresh = r.maps.filter((m) => !c.maps.some((x) => x.source === m.source));
   // A map already here stays as it was left; its keys only learn who is met there now, and it which region it is in.
@@ -75,9 +75,11 @@ export function joinRegion(c: Campaign, r: Region): { first: string; added: numb
   const regridded: GameMap[] = [], stale: GameMap[] = [];
   for (const m of r.maps) {
     const old = c.maps.find((x) => x.source === m.source), f = old ? ratio(old.scale, m.scale) : 1;
+    // From before settings handed over their drawings. A room could only have its picture packed small.
+    if (old?.image && !m.image) stale.push(old);
     if (!old || (old.kind === m.kind && Math.abs(f - 1) < 1e-6)) continue;
     // Painted hexes have no other size to go to.
-    if (old.kind === 'hex' || m.kind === 'hex' || !(f > 0)) { stale.push(old); continue; }
+    if (old.kind === 'hex' || m.kind === 'hex' || !(f > 0)) { if (!stale.includes(old)) stale.push(old); continue; }
     regrid(old, m.scale, c.actors, movedBy(old, m, f)); regridded.push(old);
   }
   c.scales = { ...c.scales, ...r.scales };

@@ -64,6 +64,11 @@ describe('regions from a setting', () => {
     const got = joinRegion(h, readRegion(jungle())); expect([got.added, got.regridded, got.stale.length, h.maps[0]!.kind, h.maps[0]!.scale]).toEqual([0, [], 1, 'hex', was]);
     expect(ratio({ per: 1, unit: 'miles' }, { per: 10, unit: 'feet' })).toBe(528); expect(ratio({ per: 1, unit: 'paces' }, { per: 10, unit: 'feet' })).toBeNaN();
   });
+  test('a map that came in as a picture is told apart from the drawing its setting has now', () => {
+    const c = newCampaign('x', readRegion(vault()).maps[0]!); c.maps = []; joinRegion(c, readRegion(vault()));
+    Object.assign(c.maps[0]!, { image: { src: 'data:image/png;base64,AAAA', x: 0, y: 0, w: 20, h: 10, opacity: 1, locked: true, ground: true } });
+    const got = joinRegion(c, readRegion(vault())); expect([got.added, got.stale]).toEqual([0, [c.maps[0]]]);
+  });
   test('keys lead to the region next door whichever comes in first, and a region comes in once', () => {
     for (const order of [[vault(), jungle()], [jungle(), vault()]]) {
       const c = newCampaign('x', readRegion(vault()).maps[0]!); c.maps = [];
