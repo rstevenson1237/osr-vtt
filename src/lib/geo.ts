@@ -89,6 +89,10 @@ export function floorOf(items: Item[]): Pt[][] {
   cache = [{ shapes, rings }, ...cache].slice(0, 4);
   return rings;
 }
+/** How much ground a ring holds, in squares. */
+export const sizeOf = (p: Pt[]): number => Math.abs(p.reduce((m, a, j) => { const b = p[(j + 1) % p.length]!; return m + (a[0] * b[1] - b[0] * a[1]) / 2; }, 0));
+/** Whether a ring lies whole inside a far larger one, as a town in the wild round it. */
+export const withinRing = (p: Pt[], round: Pt[]): boolean => sizeOf(p) < sizeOf(round) / 4 && clipped(p, [round]).reduce((n, q) => n + sizeOf(q), 0) > sizeOf(p) * .99;
 /** The parts of an outline inside others, or with `out` outside them. */
 export function clipped(ring: Pt[], by: Pt[][], out = false): Pt[][] {
   const c = new ClipperLib.Clipper(), got: Path[] = [], T = ClipperLib.PolyType, F = ClipperLib.PolyFillType;

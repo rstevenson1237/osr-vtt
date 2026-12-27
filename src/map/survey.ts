@@ -1,6 +1,6 @@
 // Reads open country off its drawing: the ground each place stands on, what is near it and in sight of it, and the roads
 // between places. Like read.ts for dungeons, it says only what is measured from what is drawn.
-import { boxOf, clipped, dist, inRing, lineDistance, nearestOnSeg, rect, ringSegs } from '../lib/geo';
+import { boxOf, clipped, dist, inRing, lineDistance, nearestOnSeg, rect, ringSegs, sizeOf, withinRing } from '../lib/geo';
 import type { GameMap, Key, Line, Pt } from '../lib/model';
 import { groundLabel, MARKS, TERRAIN, WET } from './catalog';
 import { groundAt } from './country';
@@ -85,8 +85,7 @@ export function survey(map: GameMap): Reading {
   for (const r of roads) { const wet = wade(r); if (wet) faults.push(`${r.name ?? 'the road'} runs through water at ${at(wet)}`); }
   for (const k of sites) { const home = regions.find((r) => k.n.startsWith(`${r.code}.`)); if (home && !inRing(home.pts, k.x, k.y)) faults.push(`${k.n} stands outside ${home.code}`); if (k.x < 0 || k.y < 0 || k.x > W || k.y > H) faults.push(`${k.n} stands off the map`); }
   // A town may lie whole inside the wild region round it; any other two regions share an edge at most.
-  const size = (p: Pt[]) => Math.abs(p.reduce((m, a, j) => { const b = p[(j + 1) % p.length]!; return m + (a[0] * b[1] - b[0] * a[1]) / 2; }, 0));
-  regions.forEach((r, i) => regions.slice(0, i).forEach((q) => { const o = clipped(r.pts, [q.pts]).reduce((n, p) => n + size(p), 0), [small, large] = [size(r.pts), size(q.pts)].sort((x, y) => x - y) as [number, number]; if (o > .4 && !(small < large / 4 && o > small * .99)) faults.push(`${q.code} and ${r.code} lie over each other`); }));
+  regions.forEach((r, i) => regions.slice(0, i).forEach((q) => { if (clipped(r.pts, [q.pts]).reduce((n, p) => n + sizeOf(p), 0) > .4 && !withinRing(r.pts, q.pts) && !withinRing(q.pts, r.pts)) faults.push(`${q.code} and ${r.code} lie over each other`); }));
   return { places, ways, exits, loops: 0, faults };
   function wade(r: Line): Pt | null { const l = longOf(r.pts); for (let s = 0; s <= l; s += .15) { const p = stretch(r.pts, s, s)[0]!; if (WET.has(groundAt(map, ...p, laid)) && !syms.some((q) => ['bridge', 'ford'].includes(q.kind) && dist([q.x, q.y], p) < 1)) return p; } return null; }
 }

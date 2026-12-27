@@ -1,6 +1,6 @@
 // Paints open country: its ground, coast, heights, waters, roads and borders. paint.ts hands it every map that is land.
-import { clipped, hexAt, hexCentre, hexCorners, hexKey, inFloor, inRing, joined, lineDistance, nearestOnSeg, rect, ringSegs, boxOf, type Box } from '../lib/geo';
-import type { GameMap, Ground, Pt, Sym } from '../lib/model';
+import { clipped, hexAt, hexCentre, hexCorners, hexKey, inFloor, inRing, joined, lineDistance, nearestOnSeg, rect, ringSegs, boxOf, withinRing, type Box } from '../lib/geo';
+import type { GameMap, Ground, Item, Pt, Sym } from '../lib/model';
 import { TERRAIN, WET, type MapColours } from './catalog';
 import { drawGlyphs } from './glyphs';
 import { lines, mark, squares, those, trace, unfound, type GroundOptions } from './paint';
@@ -81,12 +81,14 @@ export function country(s: Surface, map: GameMap, col: MapColours, o: GroundOpti
   c.save(); if (coast.length) { outline(c, island ? coast : [edge, ...coast]); c.clip('evenodd'); } lines(c, items.filter((i) => i.t === 'river'), wide); c.restore(); lines(c, items.filter((i) => i.t !== 'river'), wide);
   c.lineJoin = 'round'; c.lineCap = 'butt';
   // The shore is an edge already, so a region's own is drawn only where it leaves it.
-  const inland = those(items, 'border').map((b) => { const runs: Pt[][] = []; let run: Pt[] = []; for (const [x0, y0, x1, y1] of ringSegs(b.pts)) { if (coast.some((q) => lineDistance(q, (x0 + x1) / 2, (y0 + y1) / 2, true) < .06)) { if (run.length) runs.push(run); run = []; } else run = run.length ? [...run, [x1, y1]] : [[x0, y0], [x1, y1]]; } if (run.length) runs.push(run); return runs; });
+  const inland = edged(items).map((b) => { const runs: Pt[][] = []; let run: Pt[] = []; for (const [x0, y0, x1, y1] of ringSegs(b.pts)) { if (coast.some((q) => lineDistance(q, (x0 + x1) / 2, (y0 + y1) / 2, true) < .06)) { if (run.length) runs.push(run); run = []; } else run = run.length ? [...run, [x1, y1]] : [[x0, y0], [x1, y1]]; } if (run.length) runs.push(run); return runs; });
   for (const [colour, w, dash] of [['#ffffffa0', 4, []], ['#2a2018', 1.8, [7, 4]]] as const) for (const runs of inland) { c.beginPath(); for (const r of runs) trace(c, r, false); c.strokeStyle = colour; c.lineWidth = w * px; c.setLineDash(dash.map((d) => d * px)); c.stroke(); c.setLineDash([]); }
   c.restore();
   c.strokeStyle = col.wall; c.lineWidth = 4.5 * px; for (const i of those(items, 'wall')) { c.beginPath(); trace(c, i.pts, false); c.stroke(); }
   for (const i of those(items, 'symbol')) if (!(o.players && unfound(i))) { c.save(); c.translate(i.x, i.y); c.rotate((i.a * Math.PI) / 180); mark(s, i.kind, across(i, k), '#1d1712', '#ffffff'); c.restore(); }
 }
+/** The regions drawn with an edge: a town inside a wild region is its mark and name alone. */
+export const edged = (items: Item[]) => { const all = those(items, 'border'); return all.filter((b) => !all.some((r) => withinRing(b.pts, r.pts))); };
 /** How large a mark is drawn: its own size, or as small as can be read. */
 export const across = (i: Sym, k: number) => Math.min(26 / k, Math.max(i.s, 15 / k));
 
