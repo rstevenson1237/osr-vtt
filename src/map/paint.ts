@@ -69,6 +69,7 @@ const hatch = (s: Surface, col: MapColours) => { const size = col.fine ? HATCH /
 const FILL: Record<Area['kind'], (c: Ctx, ink: string) => void> = {
   water: (c, ink) => { c.strokeStyle = ink; c.globalAlpha = .55; c.lineWidth = .045; c.lineCap = 'round'; c.beginPath(); for (const [x, y] of [[.15, .4], [1.15, 1.4]] as Pt[]) { c.moveTo(x, y); c.bezierCurveTo(x + .12, y - .18, x + .22, y - .18, x + .33, y); c.bezierCurveTo(x + .44, y + .18, x + .54, y + .18, x + .66, y); } c.stroke(); },
   sky: (c, ink) => { c.strokeStyle = ink; c.globalAlpha = .6; c.lineWidth = .035; c.lineCap = 'round'; c.beginPath(); for (const [x, y] of [[.15, .3], [.9, .15], [1.5, .55], [.5, .85], [1.2, 1.05], [1.75, 1.4], [.2, 1.45], [.8, 1.75]] as Pt[]) { c.moveTo(x, y); c.lineTo(x + .1, y); } c.stroke(); },
+  gap: () => {},
   deck: () => {},
 };
 const ripples = (s: Surface, kind: 'water' | 'sky', ink: string) => s.tile(`${kind}-${id(ink)}`, 1.3, (c) => { c.scale(.65, .65); FILL[kind](c, ink); });
@@ -150,10 +151,10 @@ export function ground(s: Surface, map: GameMap, col: MapColours, o: GroundOptio
   c.lineJoin = 'miter';
   floor(); c.strokeStyle = col.wall; c.lineWidth = .2 * thick; c.stroke();
   c.fillStyle = col.floor; if (o.over) c.globalAlpha = .8; c.fill('evenodd'); c.globalAlpha = 1;
-  const areas = those(items, 'area').filter((a) => a.kind !== 'deck'), turned = those(items, 'shape').filter((i) => i.turn && !i.cut);
+  const areas = those(items, 'area').filter((a) => a.kind !== 'deck'), gaps = areas.filter((a) => a.kind === 'gap'), turned = those(items, 'shape').filter((i) => i.turn && !i.cut);
   if (areas.length || turned.length || (o.grid && k > 6)) {
     c.save(); floor(); c.clip('evenodd');
-    for (const a of areas) for (const fill of [a.kind === 'sky' ? col.sky! : col.water!, ripples(s, a.kind as 'water', col.ink)]) { c.beginPath(); trace(c, a.pts, true); c.fillStyle = fill; c.fill(); }
+    for (const a of areas) if (a.kind !== 'gap') for (const fill of [a.kind === 'sky' ? col.sky! : col.water!, ripples(s, a.kind as 'water', col.ink)]) { c.beginPath(); trace(c, a.pts, true); c.fillStyle = fill; c.fill(); }
     if (o.grid && k > 6) {
       const inner: Box = [Math.max(X0, Math.min(...rings.flat().map((p) => p[0]))), Math.max(Y0, Math.min(...rings.flat().map((p) => p[1]))), Math.min(X1, Math.max(...rings.flat().map((p) => p[0]))), Math.min(Y1, Math.max(...rings.flat().map((p) => p[1])))];
       if (inner[2] > inner[0] && inner[3] > inner[1]) {
@@ -163,6 +164,8 @@ export function ground(s: Surface, map: GameMap, col: MapColours, o: GroundOptio
       }
       for (const t of turned) turnedSquares(c, t, col.grid, Math.max(px, .025));
     }
+    // Nothing of the floor shows in a gap, its squares least of all.
+    for (const a of gaps) { c.beginPath(); trace(c, a.pts, true); c.fillStyle = col.ink; c.fill(); }
     c.restore();
   }
   floor(); c.strokeStyle = col.wall; c.lineWidth = .1 * thick; c.stroke();

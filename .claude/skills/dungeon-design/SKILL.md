@@ -53,6 +53,7 @@ You decide where everything goes. The tools draw what you say, measure it, and h
 - Inside a hull, a tower or any shell, draw the shell first. Cut the rooms from it side to side, so that every wall inside runs from wall to wall of the shell.
 - An alcove is an `add` to its room. A cell or pen inside a room is `wall` lines with a `gate`.
 - Put in a symbol only where the brief names one or the room's use needs one. A symbol says what is there: a cold hearth is not a brazier.
+- Draw a split or a fallen floor as `area gap`, from wall to wall where it parts a room. A shaft symbol is one hole, and a visitor walks round it.
 - Keep symbols off the middle of a room, where its code stands, and out of the line between its doors.
 
 ## Look for these: no check finds them

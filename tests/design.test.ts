@@ -4,6 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { hold } from '../src/map/brief';
 import { Draft, type Line } from '../src/map/design';
 import { write } from '../src/map/file';
+import { page } from '../src/map/page';
 
 const lines = (kdl: string): Line[] => { const one = (n: any): Line => ({ name: n.getName(), args: n.getArguments(), props: Object.fromEntries(n.getProperties()), children: (n.children?.nodes ?? []).map(one) }); return parse(kdl).nodes.map(one); };
 const layouts = Object.fromEntries(lines(readFileSync('content/layouts.kdl', 'utf8')).map((l) => [String(l.args[0]), l.children]));
@@ -27,6 +28,10 @@ describe('drawing by command', () => {
   });
   test('a command that cannot be done says which and why', () => {
     expect(() => drawn('room "A" at="0,0" size="4x4"\nput sofa in="A"')).toThrow(/put sofa: there is no "sofa"/); expect(() => drawn('way "A" "B"')).toThrow(/there is no A yet/);
+  });
+  test('a gap in the floor is read, drawn and kept clear of names', () => {
+    const { d, f } = drawn('room "A" "Hall" at="0,0" size="8x4"\narea gap in="A" points="3.8,-1 4.3,-1 4.3,5 3.8,5"'), a = f.places[0]!, { svg, unplaced } = page(d.map, f.places, { fit: { w: 600, h: 400, unit: 'px' } });
+    expect(a.says).toContain('A gap in the floor in the middle, 5 feet by 40 feet.'); expect(svg).toContain('Gap in the floor'); expect(unplaced).toEqual([]);
   });
   test('a room can be cleared of water or sky', () => expect(drawn('room "A" at="0,0" size="4x4" sky="yes"\narea none in="A"').d.map.items.filter((i) => i.t === 'area')).toEqual([]));
 });
