@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/store.svelte';
-  import { openLinked } from '../lib/files';
+  import { untrack } from 'svelte';
+  import { bringParty, openLinked } from '../lib/files';
   import { scene } from '../lib/scenes';
   import TopBar from './TopBar.svelte';
   import Dock from './Dock.svelte';
@@ -27,6 +28,7 @@
     s.setProperty('--font', l.font); s.colorScheme = l.scheme;
   });
   $effect(() => { app.keepSettings(); });
+  $effect(() => { if (app.room && app.characters.length && app.action) untrack(bringParty); });
   const query = new URLSearchParams(location.search), asked = query.get('scene'), linked = query.get('open'), room = query.get('room');
   if (asked) scene(asked);
   else if (room) { app.asked = room; app.dialog = 'join'; app.ready = true; }

@@ -9,8 +9,10 @@ service cloud.firestore {
     function isIn(id) { return signedIn() && exists(/databases/$(database)/documents/rooms/$(id)/players/$(request.auth.uid)); }
 
     match /rooms/{roomId} {
-      // One at a time: nobody may list the rooms there are.
+      // One at a time: nobody may list the rooms there are, but for their own.
       allow get: if signedIn();
+      allow list: if signedIn() && resource.data.gmUid == request.auth.uid;
+      allow delete: if isReferee(roomId);
       // Making a room takes a Google account. Joining one does not.
       allow create: if signedIn()
         && request.auth.token.firebase.sign_in_provider != 'anonymous'
@@ -24,6 +26,16 @@ service cloud.firestore {
         allow read: if signedIn();
         allow create, update: if signedIn() && request.auth.uid == uid;
         allow delete: if signedIn() && (request.auth.uid == uid || isReferee(roomId));
+      }
+
+      // A character's sheet. Whoever plays it is its owner: a player makes their own or takes one that nobody has, and only
+      // the referee takes one away.
+      match /characters/{id} {
+        allow read: if signedIn();
+        allow create: if isReferee(roomId) || (isIn(roomId) && request.resource.data.owner == request.auth.uid);
+        allow update: if isReferee(roomId) || (isIn(roomId) && (request.resource.data.owner == resource.data.owner
+          || (resource.data.owner == '' && request.resource.data.owner == request.auth.uid)));
+        allow delete: if isReferee(roomId);
       }
 
       match /state/{name}            { allow read: if signedIn(); allow write: if isIn(roomId); }

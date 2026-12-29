@@ -14,7 +14,9 @@ import { dueIn, entering, harder, moved, passingIn, placeOf, rolled, stepOf as s
 import { entranceOf, march, nearestFloor, standing } from './walk';
 import { changesIn, joined, ordered, takenBack, undoable, withChanges, type Change } from './parts';
 import { fitForRoom } from './pictures';
+import type { Seat } from './cloud';
 import type { Person, Room, Table as RoomTable } from './room';
+import { forgetRoom, myName, roomsSeen, sawRoom, setMyName, type RoomSeen } from './seen';
 import { D6, emptyPool, roll, rollTable, type Part, type Pool, type Result, type Throw } from './dice';
 
 // Everything kept under the name solo-vtt keeps it, and so do backup files: campaigns made before the app was renamed open by it.
@@ -25,10 +27,6 @@ export interface Summary { id: string; name: string; changed: number; maps: numb
 type Step = Pick<Campaign, 'maps' | 'mapId' | 'actors' | 'tables' | 'clock' | 'timers' | 'fight' | 'fields' | 'name' | 'rules' | 'passing' | 'scales'>;
 const stepOf = (c: Campaign): Step => ({ maps: c.maps, mapId: c.mapId, actors: c.actors, tables: c.tables, clock: c.clock, timers: c.timers, fight: c.fight, fields: c.fields, name: c.name, rules: c.rules, passing: c.passing, scales: c.scales });
 
-/** A room this browser has been in. */
-export interface RoomSeen { id: string; name: string; referee: boolean; at: number;
-  /** The books its maps came from. */
-  books?: string[] }
 
 const saved = <T extends object>(key: string, start: T): T => {
   try { return { ...start, ...JSON.parse(localStorage.getItem(key) ?? '{}') }; } catch { return start; }
@@ -88,6 +86,8 @@ class App {
   /** The room this campaign is played in, or null when it is only here. */
   room = $state.raw<Room | null>(null);
   people = $state.raw<Person[]>([]);
+  /** The characters its players have on their sheets. */
+  characters = $state.raw<Seat[]>([]);
   /** Tokens other people are holding, and where. */
   held = $state.raw<Record<string, Pt>>({});
   /** The next campaign started is for a room. */
@@ -316,7 +316,7 @@ class App {
 
   // ---- rooms ----
   /** The rooms this browser has been in, the latest first. */
-  roomsSeen(): RoomSeen[] { try { const all = JSON.parse(localStorage.getItem('solo-vtt:rooms') ?? '[]'); return Array.isArray(all) ? all.filter((r) => typeof r?.id === 'string' && typeof r.name === 'string') : []; } catch { return []; } }
+  roomsSeen(): RoomSeen[] { return roomsSeen(); }
   /** The room this person referees that last held a book's maps, unless a campaign on this device has had them in hand since. */
   async roomWith(book: string): Promise<RoomSeen | undefined> {
     const seen = this.roomsSeen().find((r) => r.referee && r.books?.includes(book));
@@ -324,13 +324,12 @@ class App {
   }
   #sawRoom() {
     if (!this.room) return;
-    const r: RoomSeen = { id: this.room.id, name: this.doc.name, referee: this.room.referee, at: Date.now(), books: booksOf(this.doc) };
-    try { localStorage.setItem('solo-vtt:rooms', JSON.stringify([r, ...this.roomsSeen().filter((x) => x.id !== r.id)].slice(0, 30))); } catch { /* storage is off */ }
+    sawRoom({ id: this.room.id, name: this.doc.name, referee: this.room.referee, books: [...new Set([...(this.room.info.book ? [this.room.info.book] : []), ...booksOf(this.doc)])] });
   }
-  forgetRoom(id: string) { try { localStorage.setItem('solo-vtt:rooms', JSON.stringify(this.roomsSeen().filter((x) => x.id !== id))); } catch { /* storage is off */ } }
+  forgetRoom(id: string) { forgetRoom(id); }
   /** What the others call this person. */
-  get myName() { try { return localStorage.getItem('solo-vtt:name') ?? ''; } catch { return ''; } }
-  set myName(name: string) { try { localStorage.setItem('solo-vtt:name', name); } catch { /* storage is off */ } }
+  get myName() { return myName(); }
+  set myName(name: string) { setMyName(name); }
   /** Where the others join. */
   get roomLink() { return this.room ? `${location.origin}${location.pathname}?room=${this.room.id}` : ''; }
 
@@ -348,6 +347,8 @@ class App {
         this.#tidy();
       }),
       people: now((all: Person[]) => { this.people = all; }),
+      characters: now((all: Seat[]) => { this.characters = all; }),
+      closed: now(() => { this.#leave(); this.open = false; this.doc = newCampaign('Untitled campaign', newMap('square', 'Level 1')); this.dialog = 'start'; this.say('The referee has deleted that room.'); }),
       dragged: now((held: Record<string, Pt>) => { this.held = held; }),
       status: now((to: 'saved' | 'saving' | 'failed', why?: string) => { this.status = to; if (why) this.say(why); }),
     };
@@ -362,7 +363,7 @@ class App {
   #leave() {
     this.#goes++;
     if (!this.room) return;
-    this.room.leave(); this.room = null; this.people = []; this.held = {}; this.#drawn = []; this.#redrawn = [];
+    this.room.leave(); this.room = null; this.people = []; this.characters = []; this.held = {}; this.#drawn = []; this.#redrawn = [];
     history.replaceState(null, '', location.pathname);
   }
   /** Puts the open campaign in a room. `kept` says that this browser has a copy of its own, which stays as it is. */

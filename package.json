@@ -10,12 +10,13 @@
     "dev": "vite",
     "build": "vite build",
     "build:map": "vite build -c vite.map.config.ts",
+    "build:cloud": "vite build -c vite.cloud.config.ts",
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test",
     "shots": "node scripts/shots.mjs",
-    "build:emulators": "vite build --mode emulators --outDir dist-emulators",
+    "build:emulators": "vite build --mode emulators --outDir dist-emulators && vite build -c vite.cloud.config.ts --mode emulators --outDir dist-emulators --emptyOutDir false",
     "e2e:room": "firebase emulators:exec --project demo-osr-vtt \"playwright test -c playwright.room.config.ts --trace off\""
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "firebase": "13.5.1",
     "idb-keyval": "6.3.0",
     "immer": "11.2.26",
+    "qrcode-generator": "2.0.4",
     "three": "0.187.0"
   },
   "devDependencies": {
