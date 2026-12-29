@@ -39,7 +39,7 @@ describe('laying out country', () => {
   test('trees keep off the sea when a region holds some', () => { const { map } = laid(`${ISLE}\nground forest within="A" patches=6 size=2`); expect(groundAt(map, 1.6, 1.6)).toBe('deep-water'); expect(map.items.filter((i) => i.t === 'ground').length).toBeGreaterThan(3); });
   test('two edges drawn along each other stay together', () => expect(faults(VALE.replaceAll(' rough=0', ''))).toEqual([]));
   test.each([['ground moss points="1,1 2,2 3,1"', '"moss" is no ground'], ['place "Z" at="1,1" mark=ufo', 'there is no mark "ufo"'], ['rise at="3,3"', 'say high='], ['road via="Q.1 2,2"', 'there is no Q.1 yet'], ['dig', 'no such command']])('%s is refused', (l, why) => expect(() => laid(`${VALE}\n${l}`)).toThrow(why));
-  test('a town may lie whole inside a wild region, named beside it and not outlined; two that cross may not', () => {
+  test('a town may lie whole inside a wild region, named by its mark and not outlined; two that cross may not', () => {
     const town = (at: string) => `${VALE}\nregion "AA" "Town" points="${at}" sharp="yes" rough=0`, { map, f } = laid(town('2,2 4,2 4,4 2,4'));
     expect(faults(town('2,2 4,2 4,4 2,4'))).toEqual([]); expect(page(map, f.places, { fit: { w: 900, h: 600, unit: 'px' }, regions: true }).unplaced).toEqual([]);
     const dashes = (m: typeof map) => page(m, f.places, { fit: { w: 900, h: 600, unit: 'px' }, regions: true }).svg.split('stroke-dasharray').length; expect(dashes(map)).toBe(dashes(laid(VALE).map));
