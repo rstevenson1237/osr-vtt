@@ -68,6 +68,11 @@ describe('drawing country', () => {
   test('a whole map shows every code, and its regions alone show none but the ways under them', () => { const { map, f } = laid(VALE), all = page(map, f.places, { fit }), some = page(map, f.places, { fit, regions: true }); expect(all.unplaced).toEqual([]); expect(all.svg).toContain('>A.1<'); expect(some.svg).not.toContain('>A.1<'); expect(some.svg).toContain('B.2 to K'); expect(some.svg).toContain('>West<'); });
   test('places alone are drawn with the country round them', () => { const { map, f } = laid(VALE), { svg } = page(map, f.places, { fit, part: ['A.1', 'B.1'] }), [, w, h] = svg.match(/<svg[^>]* width="([\d.]+)" height="([\d.]+)"/)!; expect(+h! / +w!).toBeGreaterThan(.4); expect(svg).not.toContain('>B.2'); });
   test('one region is drawn from the same map, its squares as fine as asked', () => { const { map, f } = laid(VALE), one = page(map, f.places, { fit, part: ['A'], square: .5 }); expect(one.svg).toContain('1 square is 0.5 miles'); expect(one.svg).toContain('>A.1<'); expect(one.svg).not.toContain('>B.2'); });
+  test('a region drawn alone names the town and the dungeon inside it', () => {
+    const { map, f } = laid(`${VALE}\nregion "AA" "Town" points="2,2 4,2 4,4 2,4" sharp="yes" rough=0\nplace "BA" "Vaults" at="14,9" mark=ruin\nplace "B.3" "Stair" at="12,11" to="BA"`), of = (part?: string[]) => page(map, f.places, { fit, ...(part ? { part } : { regions: true }) });
+    expect(of(['A']).svg).toContain('>AA Town<'); expect(of(['A']).svg).not.toContain('BA Vaults'); expect(of(['B']).svg).toContain('>BA Vaults<'); expect(of(['B']).svg).not.toContain('AA Town');
+    expect(of().svg).toContain('>BA Vaults<'); expect(of().svg).not.toContain('B.3 to BA'); expect(of(['B']).svg).toContain('>B.3 to BA<'); for (const ask of [of(['A']), of(['B']), of()]) expect(ask.unplaced).toEqual([]);
+  });
   test('players see no codes', () => { const { map, f } = laid(VALE); expect(page(map, f.places, { fit, players: true }).svg).not.toContain('>A.1<'); });
   test('it can be drawn in hexes, each of the ground at its middle', () => { const { map, f } = laid(`${ISLE}\nlook hexes=#true`); expect(hexesOf(map).filter((h) => h.kind === 'grassland').length).toBeGreaterThan(25); expect(page(map, f.places, { fit }).svg.length).toBeGreaterThan(5000); });
 });
