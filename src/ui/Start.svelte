@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { RULES } from '../lib/content';
-  import { app, type RoomSeen, type Summary } from '../lib/store.svelte';
+  import { app, type Summary } from '../lib/store.svelte';
+  import type { RoomSeen } from '../lib/seen';
   import { newCampaign, newMap } from '../lib/model';
   import { sampleCampaign } from '../lib/sample';
   import { takeFile } from '../lib/files';

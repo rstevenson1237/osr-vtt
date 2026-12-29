@@ -4,6 +4,7 @@ import { isRegion, joinRegion, readRegion } from './region';
 import { readBackup } from './backup';
 import { COLOURS, newCampaign, nextLetter, uid, type Actor } from './model';
 import { fitted, packed, ROOM_PICTURE } from './pictures';
+import type { Seat } from './cloud';
 import { isSheetFile, readSheet, tokenOf, type Sheet } from './sheets';
 import { setRules, startFields } from './rules';
 import { nearestFloor, standing } from './walk';
@@ -98,14 +99,14 @@ export function takeSheets(sheets: Sheet[]) {
     app.say('These sheets use Action Dice, and this campaign does not.', { label: 'Change the rules and bring them in', run: () => { app.edit((d) => setRules(d, 'action'), 'sheets'); takeSheets(sheets); } });
     return;
   }
-  const letters = app.doc.actors.map((a) => a.letter), made: Actor[] = [], again: string[] = [];
+  const letters = app.doc.actors.map((a) => a.letter), made: Actor[] = [], again: string[] = [], shared = new Set(app.characters.map((c) => c.id));
   app.edit((d) => {
     for (const s of sheets) {
       const old = tokenOf(d.actors, s);
       if (old) { old.name = s.name; Object.assign(old.fields, s.fields); again.push(s.name); continue; }
       const first = s.name[0]!.toUpperCase(), letter = letters.includes(first) ? nextLetter(letters) : first; letters.push(letter);
       const color = COLOURS.slice(1).find((c) => ![...d.actors, ...made].some((a) => a.color === c)) ?? COLOURS[1]!;
-      made.push({ id: uid(), name: s.name, letter, color, side: 'party', fields: { ...startFields(d.fields, 'party'), ...s.fields }, note: s.note, x: 0, y: 0, ...(s.ref ? { sheet: s.ref } : {}) });
+      made.push({ id: shared.has(s.ref) ? `c-${s.ref}` : uid(), name: s.name, letter, color, side: 'party', fields: { ...startFields(d.fields, 'party'), ...s.fields }, note: s.note, x: 0, y: 0, ...(s.ref ? { sheet: s.ref } : {}) });
     }
     d.actors.push(...made);
   }, 'sheets');
@@ -117,6 +118,17 @@ export function takeSheets(sheets: Sheet[]) {
   app.endGroup();
   app.say([made.length ? `${made.map((a) => a.name).join(', ')} came in.` : '', again.length ? `${again.join(', ')} brought up to date with the sheet.` : ''].filter(Boolean).join(' '), { label: 'Undo', run: () => app.undo() });
 }
+/** A character of the room as a sheet to bring in. Its gear and features stay on the sheet, which its player has open. */
+export const sheetOf = (c: Seat): Sheet | null => { const s = readSheet(c.character); return s && { ...s, note: '' }; };
+/** The party of a room made from a book is at the table from the start. A token taken off it later stays off. */
+export function bringParty() {
+  const fresh = app.characters.filter((c) => !c.brought), ids = fresh.map((c) => c.id).filter((id) => !bringing.has(id));
+  if (!ids.length || !app.room?.referee || !app.action) return;
+  for (const id of ids) bringing.add(id);
+  takeSheets(fresh.filter((c) => ids.includes(c.id) && !app.doc.actors.some((a) => a.sheet === c.id)).flatMap((c) => sheetOf(c) ?? []));
+  void app.room.brought(ids);
+}
+const bringing = new Set<string>();
 export async function takeSheetFiles(input: HTMLInputElement) {
   const files = [...(input.files ?? [])], got: Sheet[] = []; input.value = '';
   for (const f of files) {

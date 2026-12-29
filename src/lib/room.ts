@@ -1,58 +1,24 @@
-// A room on the network. Nothing but this file talks to Firebase, and it is only fetched once somebody opens a room or joins one.
-// The pieces of a campaign (parts.ts) live in Firestore; who is here and tokens in mid-drag go through the Realtime Database.
-import { initializeApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
-import {
-  connectAuthEmulator, getAuth, GoogleAuthProvider, linkWithPopup, signInAnonymously, signInWithCredential, signInWithPopup,
-} from 'firebase/auth';
+// A room on the network, with its table. Firebase is reached through cloud.ts alone, and both are only fetched once somebody opens
+// a room or joins one. The pieces of a campaign (parts.ts) live in Firestore; who is here and tokens in mid-drag go through the
+// Realtime Database. A token of a character in the room shows that character: its name and numbers are kept there, not on the token.
 import { connectDatabaseEmulator, getDatabase, onDisconnect, onValue, ref, remove, set } from 'firebase/database';
 import {
-  collection, connectFirestoreEmulator, deleteField, doc, FieldPath, getDoc, initializeFirestore, limitToLast, onSnapshot, orderBy, query, setDoc, writeBatch,
+  collection, deleteField, doc, FieldPath, limitToLast, onSnapshot, orderBy, query, writeBatch,
   type DocumentData, type DocumentReference, type Query,
 } from 'firebase/firestore';
 import { actor, creatures, entry, item, map as readMap, passing, place, readFields, readFight, readTables, readTimers, scales } from './backup';
-import type { Actor, Campaign, GameMap, Item, Place, Pt } from './model';
-import { changesIn, emptyCampaign, keyOf, same, STATES, withChanges, type Change, type MapHead, type State, type StateName } from './parts';
+import { fromToken, shown, SHOWN, type Character, type Patch } from './characters';
+import { charactersOf, db, EMULATED, enterRoom, firebase, makeRoom, markBrought, patchCharacter, readSeat, safe, type RoomInfo, type Seat } from './cloud';
+import { newCampaign, newMap, type Actor, type Campaign, type GameMap, type Item, type Place, type Pt } from './model';
+import { changesIn, emptyCampaign, keyOf, ordered, same, STATES, withChanges, type Change, type MapHead, type State, type StateName } from './parts';
+export { signedIn, signIn } from './cloud';
 
-/** The shape of what is stored. Rooms of the old OSR VTT have higher numbers and are not opened. */
-export const ROOM_VERSION = 1;
 /** Firestore holds a mebibyte in one document. */
 const MOST = 1_000_000, LOG = 200;
-const EMULATED = import.meta.env.VITE_EMULATORS === 'true';
-
-// These name the project and are public by design. What anybody may do is decided by firebase/*.rules.
-const app = initializeApp(EMULATED ? { apiKey: 'demo', projectId: 'demo-osr-vtt', databaseURL: 'http://127.0.0.1:9000?ns=demo-osr-vtt' } : {
-  apiKey: 'AIzaSyBzjpoSvZOyE6TBWolw1_ALJONywbdFmVk', authDomain: 'osr-vtt.firebaseapp.com', projectId: 'osr-vtt',
-  databaseURL: 'https://osr-vtt-default-rtdb.firebaseio.com', appId: '1:35729552253:web:2ecd8751fc8b975d9fd214',
-});
-if (!EMULATED) initializeAppCheck(app, { provider: new ReCaptchaV3Provider('6LfQW28tAAAAAKr21dnaSEAtYB6NKISuzhepNPJM'), isTokenAutoRefreshEnabled: true });
-const auth = getAuth(app), db = initializeFirestore(app, { ignoreUndefinedProperties: true }), live = getDatabase(app);
-if (EMULATED) {
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-  connectFirestoreEmulator(db, '127.0.0.1', 8080); connectDatabaseEmulator(live, '127.0.0.1', 9000);
-}
-
-// ---- who you are ----
-/** Whether somebody is signed in with Google here. Waits for a sign-in kept from an earlier visit. */
-export async function signedIn(): Promise<boolean> { await auth.authStateReady(); return !!auth.currentUser && !auth.currentUser.isAnonymous; }
-/** Signs in with Google. Has to be called straight from a click, or the browser blocks the window it opens. */
-export async function signIn(): Promise<void> {
-  if (EMULATED) { await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub: 'referee', email: 'referee@example.com', email_verified: true }))); return; }
-  const google = new GoogleAuthProvider(), guest = auth.currentUser?.isAnonymous ? auth.currentUser : null;
-  if (!guest) { await signInWithPopup(auth, google); return; }
-  // Somebody who joined a room as a guest stays the same person in it, unless that Google account has been here before.
-  try { await linkWithPopup(guest, google); await guest.getIdToken(true); } catch (e) {
-    const known = (e as { code?: string }).code === 'auth/credential-already-in-use' ? GoogleAuthProvider.credentialFromError(e as never) : null;
-    if (!known) throw e;
-    await signInWithCredential(auth, known);
-  }
-}
-/** Joining asks for no account: a guest gets an identity that this browser remembers. */
-async function whoever(): Promise<string> { await auth.authStateReady(); return (auth.currentUser ?? (await signInAnonymously(auth)).user).uid; }
+const live = getDatabase(firebase);
+if (EMULATED) connectDatabaseEmulator(live, '127.0.0.1', 9000);
 
 // ---- pieces to documents and back ----
-/** An id that is safe as the name of a document in either database. */
-const safe = (id: string) => encodeURIComponent(id).replace(/[.!'()*~_]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 /** Map items share sixteen documents a map, so that opening a room does not cost a read for every wall. */
 const shareOf = (id: string) => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return String(h % 16); };
 /** Hexes and explored cells share one document for every 32 by 32 of them. */
@@ -60,7 +26,7 @@ const patchOf = (cell: string) => cell.split(',').map((n) => Math.floor(+n / 32)
 
 /** What to change in one document: whole fields, each by its path. A field without a value is taken out. */
 interface Write { ref: DocumentReference; gone?: boolean; whole?: DocumentData; fields: Map<string, { path: string[]; value: unknown }> }
-function writesFor(room: string, changes: Change[]): Write[] {
+function writesFor(room: string, changes: Change[], played: (a: Actor) => boolean = () => false): Write[] {
   const all = new Map<string, Write>();
   const at = (...path: string[]) => { const r = doc(db, 'rooms', room, ...path); let w = all.get(r.path); if (!w) all.set(r.path, (w = { ref: r, fields: new Map() })); return w; };
   const put = (w: Write, value: unknown, ...path: string[]) => w.fields.set(path.join('\n'), { path, value });
@@ -81,15 +47,22 @@ function writesFor(room: string, changes: Change[]): Write[] {
       else if (!c.was) w.whole = c.now;
       else {
         // Only what is different, so that moving somebody and wounding them at the same moment both hold.
-        const { fields: old, ...a } = c.was, { fields: now, ...b } = c.now;
-        for (const k of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof typeof b>) if (!same(a[k], b[k])) put(w, b[k], k);
-        for (const k of new Set([...Object.keys(old), ...Object.keys(now)])) if (old[k] !== now[k]) put(w, now[k], 'fields', k);
+        const { fields: old, ...a } = c.was, { fields: now, ...b } = c.now, theirs = played(c.now);
+        // What a token shows of its character is written there (patchFor), and being down of its wounds follows from them.
+        const hurt = theirs && ['level', 'wounds'].some((k) => old[k] !== now[k]);
+        for (const k of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof typeof b>) if (!same(a[k], b[k]) && !(theirs && (k === 'name' || (hurt && k === 'down')))) put(w, b[k], k);
+        for (const k of new Set([...Object.keys(old), ...Object.keys(now)])) if (old[k] !== now[k] && !(theirs && SHOWN.includes(k))) put(w, now[k], 'fields', k);
+        if (!w.fields.size) all.delete(w.ref.path);
       }
       break;
     }
     case 'log': { const w = at('log', safe(c.at[0])); if (c.now) w.whole = { at: c.now.at, json: JSON.stringify(c.now) }; else w.gone = true; break; }
   }
   return [...all.values()];
+}
+/** What a change to a token changes in the character it shows. */
+function patchFor(c: Character, was: Actor, now: Actor): Patch {
+  return fromToken(c, was.name === now.name ? undefined : now.name, Object.fromEntries(SHOWN.filter((k) => was.fields[k] !== now.fields[k]).map((k) => [k, now.fields[k]])));
 }
 const weigh = (w: Write) => (w.gone ? 100 : JSON.stringify(w.whole ?? [...w.fields.values()].map((f) => f.value ?? '')).length);
 /** Sends the documents, as few times as the limits on one sending allow. */
@@ -139,9 +112,13 @@ export interface Table {
   /** Pieces that somebody else changed, or that came back as the room now has them. */
   changed(changes: Change[]): void;
   people(all: Person[]): void;
+  /** The characters in the room, whoever plays them. */
+  characters(all: Seat[]): void;
   /** Tokens other people are dragging, and where they hold them. */
   dragged(held: Record<string, Pt>): void;
   status(now: 'saved' | 'saving' | 'failed', why?: string): void;
+  /** The referee has deleted the room. */
+  closed(): void;
 }
 
 export class Room {
@@ -156,6 +133,9 @@ export class Room {
   #gone = false;
   #heads = new Map<string, any>();
   #pictures = new Map<string, string>();
+  /** Tokens as they are stored, and the characters some of them show, both by id. */
+  #tokens = new Map<string, DocumentData>();
+  #seats = new Map<string, Seat>();
   /** Pieces that arrived before the campaign was whole. */
   #early: Change[] | null = [];
   /** Maps still arriving, each with what has come of it so far. A map is handed over whole, so that nobody is taken to a part of one. */
@@ -166,33 +146,35 @@ export class Room {
   #whole!: () => void;
   #broke!: (e: Error) => void;
 
-  private constructor(readonly id: string, private uid: string, gm: string, private table: Table) { this.referee = uid === gm; }
+  private constructor(readonly id: string, private uid: string, readonly info: RoomInfo, private table: Table) { this.referee = uid === info.gm; }
 
   /** Opens a room for a campaign and puts the campaign in it. */
   static async host(c: Campaign, name: string, table: Table): Promise<{ room: Room; doc: Campaign }> {
-    if (!(await signedIn())) throw new Error('Sign in with Google to open a room.');
-    const id = doc(collection(db, 'rooms')).id, uid = auth.currentUser!.uid;
-    const writes = writesFor(id, changesIn(undefined, c));
-    const large = writes.find((w) => weigh(w) > MOST); if (large) throw new Error(large.ref.path.includes('/pictures/') ? 'A map picture in this campaign is too large for a room.' : 'This campaign holds something too large for a room.');
-    await setDoc(doc(db, 'rooms', id), { schemaVersion: ROOM_VERSION, gmUid: uid, name: c.name, made: Date.now() });
-    await setDoc(doc(db, 'rooms', id, 'players', uid), { name, joined: Date.now() });
-    // Which map is open goes last: a room without it is not ready to be joined.
-    const ready = writes.filter((w) => w.ref.id === 'open'), rest = writes.filter((w) => w.ref.id !== 'open');
-    await write(rest); await write(ready);
+    const large = writesFor('large', changesIn(undefined, c)).find((w) => weigh(w) > MOST); if (large) throw new Error(large.ref.path.includes('/pictures/') ? 'A map picture in this campaign is too large for a room.' : 'This campaign holds something too large for a room.');
+    const id = await makeRoom(c.name, name);
+    await Room.#lay(id, c);
     return Room.join(id, name, table);
+  }
+  /** Puts a campaign in a room that has none. Which map is open goes last: a room without it is not ready to be joined. */
+  static async #lay(id: string, c: Campaign) {
+    const writes = writesFor(id, changesIn(undefined, c)), ready = writes.filter((w) => w.ref.id === 'open'), rest = writes.filter((w) => w.ref.id !== 'open');
+    await write(rest); await write(ready);
   }
 
   static async join(id: string, name: string, table: Table): Promise<{ room: Room; doc: Campaign }> {
-    const uid = await whoever(), there = /^[\w-]{1,60}$/.test(id) ? (await getDoc(doc(db, 'rooms', id))).data() : undefined;
-    if (!there) throw new Error('There is no room at that link.');
-    if (there.schemaVersion !== ROOM_VERSION) throw new Error('That room was made by another version of this app and cannot be opened.');
-    await setDoc(doc(db, 'rooms', id, 'players', uid), { name, joined: Date.now() });
-    const room = new Room(id, uid, there.gmUid, table);
+    const { uid, info } = await enterRoom(id, name);
+    const room = new Room(id, uid, info, table);
     try {
       const early = await room.#listen();
       const c = withChanges(emptyCampaign(id), early);
-      if (!c.maps.length) throw new Error('That room is still being set up. Try again in a moment.');
-      room.#early = null; room.#meet(name, there.gmUid);
+      if (!c.maps.length) {
+        if (!room.referee) throw new Error('The referee has not opened the table yet. Try again in a moment.');
+        // A room made from a book has characters and no table. Its first sight of one is a blank map, by the book's rules.
+        room.leave(); await Room.#lay(id, ordered({ ...newCampaign(info.name, newMap('square', 'Level 1'), 'action'), id }));
+        return await Room.join(id, name, table);
+      }
+      room.#early = null; room.#meet(name, info.gm);
+      table.characters([...room.#seats.values()]);
       return { room, doc: c };
     } catch (e) { room.leave(); throw e; }
   }
@@ -203,7 +185,14 @@ export class Room {
     const all = new Promise<void>((ok, no) => { this.#whole = ok; this.#broke = no; });
     const path = (name: string) => collection(db, 'rooms', this.id, name);
     this.#hear(path('state'), (id, d) => { const j = parsed(d?.json); return j && STATES.includes(id as StateName) ? [{ kind: 'state', at: [id as StateName], now: readState(id as StateName, j) }] : []; });
-    this.#hear(path('actors'), (id, d) => { const now = readActor(d); return [{ kind: 'actor', at: [now?.id ?? decodeURIComponent(id)], now }]; });
+    this.#hear(path('actors'), (id, d) => { const token = decodeURIComponent(id); if (d) this.#tokens.set(token, d); else this.#tokens.delete(token); return [this.#token(token)]; });
+    this.#hear(charactersOf(this.id), (id, d) => {
+      const seat = d && readSeat(id, d), sheet = decodeURIComponent(id);
+      if (seat) this.#seats.set(sheet, seat); else this.#seats.delete(sheet);
+      if (!this.#early) this.table.characters([...this.#seats.values()]);
+      return [...this.#tokens].flatMap(([token, t]) => (seat && t.sheet === sheet ? [this.#token(token)] : []));
+    });
+    this.#stops.push(onSnapshot(doc(db, 'rooms', this.id), (s) => { if (!s.exists() && !s.metadata.fromCache && !this.#gone) { this.#queue.clear(); this.leave(); this.table.closed(); } }, () => {}));
     this.#hear(query(path('log'), orderBy('at'), limitToLast(LOG)), (id, d) => { const at = decodeURIComponent(id), j = parsed(d?.json); return [{ kind: 'log', at: [at], now: j && entry(j, at) }]; });
     this.#hear(path('pictures'), (id, d) => { const map = decodeURIComponent(id); if (typeof d?.src === 'string') this.#pictures.set(map, d.src); else this.#pictures.delete(map); return this.#head(map); });
     this.#hear(path('maps'), (id, d) => {
@@ -215,6 +204,11 @@ export class Room {
     });
     await all;
     return this.#early!;
+  }
+  /** A token as everybody sees it, with what it shows of its character. */
+  #token(id: string): Change {
+    const now = readActor(this.#tokens.get(id)), of = now?.sheet ? this.#seats.get(now.sheet) : undefined, c = of && shown(of.character);
+    return { kind: 'actor', at: [now?.id ?? id], now: now && c ? { ...now, name: c.name, fields: { ...now.fields, ...c.fields }, ...(c.down || now.down ? { down: true } : {}) } : now };
   }
   #head(map: string): Change[] { const now = readHead(this.#heads.get(map), this.#pictures.get(map)); return now ? [{ kind: 'map', at: [map], now }] : []; }
   /** Listens to what lies on one map. */
@@ -270,13 +264,18 @@ export class Room {
   async flush(): Promise<void> {
     clearTimeout(this.#timer); this.#since = 0;
     if (!this.#queue.size) return;
-    const writes = writesFor(this.id, [...this.#queue.values()]); this.#queue.clear();
+    const changes = [...this.#queue.values()], writes = writesFor(this.id, changes, (a) => !!a.sheet && this.#seats.has(a.sheet)); this.#queue.clear();
+    const patches = changes.flatMap((c) => { const seat = c.kind === 'actor' && c.was && c.now?.sheet ? this.#seats.get(c.now.sheet) : undefined; return seat ? [{ token: c.at[0]!, id: seat.id, patch: patchFor(seat.character, c.was as Actor, c.now as Actor) }] : []; });
     const fit = writes.filter((w) => weigh(w) <= MOST);
     if (fit.length < writes.length) this.#fail('That is too large for a room, so the others will not see it. Undo it, or use a smaller one.');
     this.#sending++;
-    try { await write(fit); } catch (e) { console.error(e); this.#fail('The room did not take that change. Reload the page to see the room as it is.'); }
+    try { await Promise.all([write(fit), ...patches.map((p) => patchCharacter(this.id, p.id, p.patch))]); } catch (e) { console.error(e); this.#fail('The room did not take that change. Reload the page to see the room as it is.'); }
+    // Something typed that a sheet cannot hold goes back to what the sheet says.
+    const back = patches.map((p) => this.#token(p.token)).filter((c) => !this.#queue.has(keyOf(c))); if (back.length && !this.#gone) this.table.changed(back);
     if (!--this.#sending && !this.#queue.size && !this.#failed) this.table.status('saved');
   }
+  /** Remembers that the table has had tokens of these characters, so that one taken off it stays off. */
+  async brought(ids: string[]) { await markBrought(this.id, ids).catch((e) => console.error(e)); }
   #fail(why: string) { if (this.#gone) return; this.#failed = true; this.table.status('failed', why); }
 
   // ---- who is here ----

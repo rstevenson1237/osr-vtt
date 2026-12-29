@@ -115,6 +115,59 @@ test('a player who has the book opens its map on their own device, not in the ro
   await expect(guest.getByTestId('toast')).toContainText('HB The Crypt is open in a new campaign');
 });
 
+/** Stands in for a page of the book: any page without the app, with the file setting_builder keeps a copy of, and what it last heard from the room. */
+async function sheets(browser: Browser) {
+  const page = await person(browser);
+  await page.goto('/tour.html');
+  await page.evaluate(async () => { const w = window as any, file = '/osr-cloud.mjs'; w.cloud = await import(/* @vite-ignore */ file); w.hears = { changed: (all: unknown) => { w.seats = all; }, status: (now: string) => { w.status = now; }, closed: () => { w.status = 'closed'; } }; });
+  return page;
+}
+const hero = (id: string, name: string) => ({ id, class: 'Fighter', name, level: 2, wounds: 0, madness: 0, luck: 0, coins: 40, armorType: {}, conditions: [], weapons: [], features: [], carried: [], dice: Object.fromEntries(['combat', 'skill', 'magic'].map((k) => [k, { size: 'd6', pool: 2, ready: 2 }])) });
+const seat = (page: Page, id: string) => page.evaluate((id) => (window as any).seats?.find((s: any) => s.id === id), id);
+
+test('a character is the same one on its sheet and at the table', async ({ browser }) => {
+  const book = await sheets(browser), player = await sheets(browser), made = [hero('one', 'Brannoc'), hero('two', 'Sel')];
+  const id = await book.evaluate(async (made) => { const { cloud, hears } = window as any; await cloud.signIn(); const id = await cloud.makeRoom('The Isle', 'Referee', 'the-isle'); (window as any).party = await cloud.Party.open(id, 'Referee', hears); await (window as any).party.send(made.map((now) => ({ now }))); return id as string; }, made);
+  // The referee's table opens with no name asked, and the party is at it.
+  await book.goto(`/?room=${id}`); await saved(book); await book.getByRole('tab', { name: 'Party' }).click();
+  await expect(book.locator('aside .who')).toHaveCount(2); await expect(book.locator('aside .who').first()).toContainText('Brannoc');
+  await player.evaluate(async (id) => { const w = window as any; w.party = await w.cloud.Party.open(id, 'Ada', w.hears); await w.party.claim('one'); }, id);
+  await expect.poll(async () => (await seat(player, 'one'))?.player).toBe('Ada');
+  // From the sheet to the token, and back.
+  await player.evaluate(async () => { const w = window as any, was = w.seats.find((s: any) => s.id === 'one').character; await w.party.send([{ was, now: { ...was, wounds: 1, coins: 7 } }]); });
+  await book.locator('aside .who').first().click(); const wounds = book.getByRole('group', { name: /^Wounds of Brannoc/ });
+  await expect(wounds).toHaveAccessibleName('Wounds of Brannoc, 1 of 2');
+  await wounds.getByRole('button', { name: 'Wounds 2' }).click();
+  await expect.poll(async () => (await seat(player, 'one')).character).toMatchObject({ wounds: 2, coins: 7, name: 'Brannoc' });
+  // What a sheet cannot hold goes back to what it says.
+  const armor = book.getByLabel('Armor'); await armor.fill('Shield'); await armor.press('Tab'); await expect.poll(async () => (await seat(player, 'one')).character.armorType.S).toBe(true);
+  await armor.fill('Shield of tin'); await armor.press('Tab'); await expect(armor).toHaveValue('Shield');
+  // A token taken off the table stays off after a reload, and the character can be brought back.
+  await book.getByRole('button', { name: 'Remove Brannoc' }).click(); await saved(book); await book.reload(); await saved(book); await book.getByRole('tab', { name: 'Party' }).click();
+  await expect(book.locator('aside .who')).toHaveCount(1); await expect.poll(async () => (await seat(player, 'one')).character.wounds).toBe(2);
+  await book.getByRole('button', { name: 'Bring in a character' }).click(); await book.getByRole('button', { name: /^Brannoc/ }).click();
+  await expect(book.locator('aside .who')).toHaveCount(2); await saved(book);
+  await book.screenshot({ path: 'test-results/shared-party.png' });
+});
+
+test('a player takes only a free character, and the referee frees it and deletes the room', async ({ browser }) => {
+  const { referee, guest, link } = await table(browser, 'start-sample'), id = new URL(link).searchParams.get('room')!;
+  const book = await sheets(browser), ada = await sheets(browser), bo = await sheets(browser);
+  await book.evaluate(async ([id, now]) => { const w = window as any; await w.cloud.signIn(); w.party = await w.cloud.Party.open(id, 'Referee', w.hears); await w.party.send([{ now }]); }, [id, hero('one', 'Brannoc')] as const);
+  for (const [page, name] of [[ada, 'Ada'], [bo, 'Bo']] as const) await page.evaluate(async ([id, name]) => { const w = window as any; w.party = await w.cloud.Party.open(id, name, w.hears); }, [id, name] as const);
+  expect((await book.evaluate(() => (window as any).cloud.myRooms())).map((r: any) => r.id)).toContain(id); expect(await ada.evaluate(() => (window as any).cloud.myRooms())).toEqual([]);
+  await ada.evaluate(() => (window as any).party.claim('one')); await bo.evaluate(() => (window as any).party.claim('one'));
+  await expect.poll(() => bo.evaluate(() => (window as any).status)).toBe('failed'); expect((await seat(ada, 'one')).player).toBe('Ada');
+  await ada.evaluate((now) => (window as any).party.send([{ now }]), hero('mine', 'Tamsin')); await expect.poll(async () => (await seat(book, 'mine'))?.player).toBe('Ada');
+  await book.evaluate(() => (window as any).party.release('one')); await expect.poll(async () => (await seat(ada, 'one')).owner).toBe('');
+  await book.evaluate((id) => (window as any).cloud.deleteRoom(id), id);
+  for (const page of [referee, guest]) await expect(page.getByTestId('toast')).toHaveText('The referee has deleted that room.');
+  await expect.poll(() => ada.evaluate(() => (window as any).status)).toBe('closed');
+  const query = async (collectionId: string) => (await (await fetch('http://127.0.0.1:8080/v1/projects/demo-osr-vtt/databases/(default)/documents:runQuery', { method: 'POST', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId, allDescendants: true }] } }) })).json()) as { document?: { name: string } }[];
+  const left = async () => (await Promise.all(['rooms', 'state', 'actors', 'log', 'maps', 'items', 'ground', 'characters', 'players'].map(query))).flat().flatMap((d) => (d.document?.name.includes(id) ? [d.document.name] : []));
+  expect(await left()).toEqual([]);
+});
+
 test('a link to no room says so', async ({ browser }) => {
   const page = await person(browser);
   await page.goto('/?room=nothinghere'); await page.getByTestId('join-name').fill('Ada'); await page.keyboard.press('Enter');

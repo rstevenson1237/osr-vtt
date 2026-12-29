@@ -5,3 +5,4 @@ playwright-report
 dist-emulators
 *-debug.log
 dist-map
+dist-cloud

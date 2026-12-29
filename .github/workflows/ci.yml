@@ -21,6 +21,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run build:map
+      - run: npm run build:cloud
       - run: npm run e2e -- --trace off
   rooms:
     runs-on: ubuntu-latest

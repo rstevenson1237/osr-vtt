@@ -5,7 +5,7 @@
   import { COLOURS, kindOf, nextLetter, turnOrder, type Actor, type Campaign, type Creature, type Field } from '../lib/model';
   import { bumped, declared, diceFields, diceText, fieldsFor, readDice, roundTurns, settle, turnAfter, vital, type Turn } from '../lib/rules';
   import { sheetsHere, tokenOf } from '../lib/sheets';
-  import { takeSheetFiles, takeSheets } from '../lib/files';
+  import { sheetOf, takeSheetFiles, takeSheets } from '../lib/files';
   import { parsePool, roll, rollSides, type Part, type Pool, type Throw } from '../lib/dice';
   import { warmDice } from '../lib/dicebox';
   import { creatureCalled, howMany, initiative, muster, spots } from '../lib/muster';
@@ -28,7 +28,7 @@
   /** Sheets the Party page keeps in this browser, looked up when the menu opens. */
   let sheets = $state.raw<ReturnType<typeof sheetsHere>>([]);
   let bringing = $state(false);
-  $effect(() => { if (bringing) try { sheets = sheetsHere(localStorage); } catch { sheets = []; } });
+  $effect(() => { if (bringing) try { sheets = app.characters.length ? app.characters.filter((c) => !app.doc.actors.some((a) => a.sheet === c.id)).flatMap((c) => sheetOf(c) ?? []) : sheetsHere(localStorage); } catch { sheets = []; } });
   const rolls = $derived(hush || fight?.mode !== 'side' ? '' : (['party', 'foe'] as const).map((s) => { const n = app.here.find((a) => a.side === s)?.init; return n === undefined ? '' : `${s === 'party' ? 'party' : 'foes'} ${n}`; }).filter(Boolean).join(', '));
   const sideUp = $derived(hush || !fight || fight.mode !== 'side' ? '' : fight.turn === 0 ? fight.first : fight.first === 'party' ? 'foe' : 'party');
   const nowId = $derived(!hush && fight?.mode === 'each' ? (fight.who ?? '') : '');
@@ -188,7 +188,7 @@
 {/if}
 {#if fight?.mode === 'each'}<section><h3>{declaring ? 'Who is fighting' : 'In order'}</h3><ul>{#each order as t (`${t.a.id}-${t.nth ?? 0}`)}{@render card(t.a, t.nth, t.roll)}{/each}</ul></section>
 {:else}
-<section><div class="row"><h3 class="grow">Party</h3>{#if action}<Menu label="Bring in a character" title="From setting_builder's Party page" cls="btn plain" right bind:open={bringing}>{#snippet button()}Bring in…{/snippet}{#snippet children(close)}<span class="small dim">From the Party page</span>{#each sheets as s}<button class="btn plain two" onclick={() => { takeSheets([s]); close(); }}><strong>{s.name}</strong><span class="small dim">{tokenOf(app.doc.actors, s) ? 'Bring up to date' : `Level ${s.fields.level}`}</span></button>{/each}{#if sheets.length > 1}<button class="btn plain" onclick={() => { takeSheets(sheets); close(); }}>All of them</button>{/if}<button class="btn plain" onclick={() => { sheetPicker.click(); close(); }}>An exported character…</button>{/snippet}</Menu>{/if}<button class="btn" onclick={() => add('party', 'New hero')}><Icon name="plus" size={16} />Character</button></div>
+<section><div class="row"><h3 class="grow">Party</h3>{#if action}<Menu label="Bring in a character" title="From setting_builder's Party page" cls="btn plain" right bind:open={bringing}>{#snippet button()}Bring in…{/snippet}{#snippet children(close)}<span class="small dim">{app.characters.length ? "In this room, and not at the table" : "From the Party page"}</span>{#each sheets as s}<button class="btn plain two" onclick={() => { takeSheets([s]); close(); }}><strong>{s.name}</strong><span class="small dim">{tokenOf(app.doc.actors, s) ? 'Bring up to date' : `Level ${s.fields.level}`}</span></button>{/each}{#if sheets.length > 1}<button class="btn plain" onclick={() => { takeSheets(sheets); close(); }}>All of them</button>{/if}<button class="btn plain" onclick={() => { sheetPicker.click(); close(); }}>An exported character…</button>{/snippet}</Menu>{/if}<button class="btn" onclick={() => add('party', 'New hero')}><Icon name="plus" size={16} />Character</button></div>
   <ul>{#each party as a (a.id)}{@render card(a)}{:else}<p class="empty">Nobody yet. Add a character and a token lands on the map.</p>{/each}</ul></section>
 <section><div class="row"><h3 class="grow">Foes</h3>{#if foes.length > 1 && app.referee}<button class="btn plain small" onclick={() => { app.edit((d) => { d.actors = d.actors.filter((a) => a.side !== 'foe'); }); app.say('Foes cleared.', { label: 'Undo', run: () => app.undo() }); }}>Clear</button>{/if}{@render bestiary()}</div>
   <ul>{#each foes as a (a.id)}{@render card(a)}{/each}</ul></section>

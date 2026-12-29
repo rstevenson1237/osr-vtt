@@ -49,6 +49,7 @@ npm run build:emulators && npm run e2e:room
 - **What is kept apart.** Tokens, map items, hexes and explored cells are stored separately, so two people can change different things at once. When two people change the same thing, the last one holds.
 - **Undo** takes back what you drew yourself, and people you removed. It never moves a token or changes a turn, a sheet or the time. What somebody else has changed since is left as it is.
 - **Reset the table**, on the referee's Party page, stands in for undo in play: it ends any fight and puts the party back at the way in.
+- **Characters** are shared with [setting_builder](https://github.com/rstevenson1237/setting_builder), whose Party page can keep its party in a room. Each player has their whole sheet there; a token here shows and changes its main numbers. They are the same character, not copies. A room made there gets its first map when the referee opens it here.
 - **The referee** alone sees unexplored ground, key notes and foes not yet found. They are only left off the players' screens, so somebody who digs through the page's data could find them.
 - **A setting's maps** go to everybody as drawings, about 25 to 250 KB for a region, so nothing in them is lost. "Open on the table" in the book goes back into the room, for its referee, when that is where the setting was last played.
 - **Map pictures** are packed to about 900 KB each, because Firestore holds 1 MiB in one document.
@@ -67,7 +68,9 @@ npm run build:emulators && npm run e2e:room
 | `src/lib/scale.ts` | What a square or hex measures, and putting a map on squares of another size. A setting's maps keep the scale its `MAPS.md` states. |
 | `src/lib/region.ts` | Opens a region's map file from a setting_builder site. Its format is set by setting_builder's `tools/tabletop.py`. |
 | `src/lib/parts.ts` | Takes a campaign apart into the pieces a room keeps, puts them together, and works out undo in a room |
-| `src/lib/room.ts` | The room itself. The only file that uses Firebase, fetched only when somebody opens or joins a room |
+| `src/lib/cloud.ts` | Firebase: signing in, making, joining and deleting rooms, and the characters in them. `npm run build:cloud` builds it as one file, `dist-cloud/osr-cloud.mjs`, which setting_builder keeps a copy of as `tools/site_assets/osr-cloud.mjs`. |
+| `src/lib/characters.ts` | What a token shows of its character, and what a change to either changes in the other |
+| `src/lib/room.ts` | The room with its table, fetched only when somebody opens or joins one |
 | `firebase/` | Who may read and change what in a room |
 | `src/lib` | The model, geometry, dice, drawing and storage |
 | `src/ui` | The screen |
