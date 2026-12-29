@@ -26,7 +26,7 @@ function plain(i: any, id: string): Item | null {
       if (form !== 'corridor' || line.length < 2) return { id, t: 'shape', form: form === 'corridor' ? 'poly' : form, pts, ...more };
       return { id, t: 'shape', form, pts, line, w: num(i.w, 1, 0.1, 50), ...(i.rough ? { rough: true } : {}), ...more };
     }
-    case 'area': return pts.length > 2 && ['water', 'sky', 'deck'].includes(i.kind) ? { id, t: 'area', kind: i.kind, pts } : null;
+    case 'area': return pts.length > 2 && ['water', 'sky', 'gap', 'deck'].includes(i.kind) ? { id, t: 'area', kind: i.kind, pts } : null;
     case 'pen': return pts.length > 1 ? { id, t: 'pen', pts } : null;
     case 'wall': return pts.length > 1 ? { id, t: 'wall', pts, ...(RAMPARTS.has(i.kind) ? { kind: i.kind } : {}), ...(i.name ? { name: str(i.name, '', 200) } : {}) } : null;
     case 'house': return pts.length > 2 ? { id, t: 'house', kind: BUILDINGS.has(i.kind) ? i.kind : 'home', pts, ...(i.name ? { name: str(i.name, '', 200) } : {}), ...(points(i.doors).length ? { doors: points(i.doors) } : {}) } : null;

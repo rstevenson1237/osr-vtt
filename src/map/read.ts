@@ -233,6 +233,10 @@ export function read(map: GameMap): Reading {
       const c: Pt = [wet.reduce((s, p) => s + p[0], 0) / wet.length, wet.reduce((s, p) => s + p[1], 0) / wet.length], part = wet.length > all * .96 ? '' : `${Math.max(5, Math.round((wet.length / all) * 20) * 5)}% of the floor, ${spot(c)}`;
       says.push(kind === 'water' ? (part ? `Water covers ${part}.` : 'Water covers the whole floor.') : part ? `Open to the sky over ${part}.` : 'Open to the sky.');
     }
+    for (const g of those(items, 'area')) if (g.kind === 'gap') {
+      const b = boxOf(g.pts), cut: [number, number, number, number] = [Math.max(b[0], x0), Math.max(b[1], y0), Math.min(b[2], x1), Math.min(b[3], y1)], c: Pt = [(cut[0] + cut[2]) / 2, (cut[1] + cut[3]) / 2];
+      if (cut[2] > cut[0] && cut[3] > cut[1] && holds(n, c)) says.push(`A gap in the floor ${spot(c)}, ${say(cut[2] - cut[0])} by ${say(cut[3] - cut[1])}.`);
+    }
     const inner = those(items, 'wall').filter((w) => w.pts.every((p) => holds(n, p) && n.rings.every((r) => lineDistance(r, ...p, true) > .15)) || (w.pts.some((p) => holds(n, p) && n.rings.every((r) => lineDistance(r, ...p, true) > .15))));
     for (const w of inner) { const p = w.pts[0]!, q = w.pts[w.pts.length - 1]!; says.push(`Inner wall, ${say(longOf(w.pts))} long, running ${wind(q[0] - p[0], q[1] - p[1])} from a point ${spot(p)}.`); }
 

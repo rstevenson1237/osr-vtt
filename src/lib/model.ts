@@ -20,8 +20,8 @@ export interface Door { id: string; t: 'door'; x: number; y: number; a: number; 
 export interface Sym { id: string; t: 'symbol'; kind: string; x: number; y: number; a: number; s: number;
   /** Where a stair, a shaft or a way out leads, off this map. */
   to?: string }
-/** Ground that differs: water or open sky over the floor, or the deck of a ship under it. */
-export interface Area { id: string; t: 'area'; kind: 'water' | 'sky' | 'deck'; pts: Pt[] }
+/** Ground that differs: water or open sky over the floor, a gap where the floor has fallen away, or the deck of a ship under it. */
+export interface Area { id: string; t: 'area'; kind: 'water' | 'sky' | 'gap' | 'deck'; pts: Pt[] }
 export interface Text { id: string; t: 'text'; x: number; y: number; text: string; size: number }
 export interface Pen { id: string; t: 'pen'; pts: Pt[] }
 export interface Key { id: string; t: 'key'; n: string; name: string; note: string; x: number; y: number; link?: string;

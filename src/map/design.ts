@@ -101,7 +101,7 @@ export class Draft {
       case 'area': {
         const code = p.in ? String(p.in) : undefined;
         if (first === 'none' && code) { this.#key(code); this.map.items = this.map.items.filter((i) => !(i.t === 'area' && i.of === code)); return; }
-        if (!['water', 'sky', 'deck'].includes(first)) throw new Error('an area is water, sky or deck, or none to clear a room of them');
+        if (!['water', 'sky', 'gap', 'deck'].includes(first)) throw new Error('an area is water, sky, gap or deck, or none to clear a room of them');
         const shape = p.points ? pts(p.points, 'points') : p.at ? outline(String(p.shape ?? 'rect'), ...box(l, first)).pts : null;
         if (!code && !shape) throw new Error('say in= a room, or at= and size=, or points=');
         for (const r of shape ? [shape] : this.#parts(code!).filter((s) => !s.cut).map((s) => s.pts)) this.#add({ t: 'area', kind: first, pts: r, ...(code ? { of: code } : {}) });
