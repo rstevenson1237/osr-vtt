@@ -39,7 +39,7 @@ describe('laying out country', () => {
   test('trees keep off the sea when a region holds some', () => { const { map } = laid(`${ISLE}\nground forest within="A" patches=6 size=2`); expect(groundAt(map, 1.6, 1.6)).toBe('deep-water'); expect(map.items.filter((i) => i.t === 'ground').length).toBeGreaterThan(3); });
   test('two edges drawn along each other stay together', () => expect(faults(VALE.replaceAll(' rough=0', ''))).toEqual([]));
   test.each([['ground moss points="1,1 2,2 3,1"', '"moss" is no ground'], ['place "Z" at="1,1" mark=ufo', 'there is no mark "ufo"'], ['rise at="3,3"', 'say high='], ['road via="Q.1 2,2"', 'there is no Q.1 yet'], ['dig', 'no such command']])('%s is refused', (l, why) => expect(() => laid(`${VALE}\n${l}`)).toThrow(why));
-  test('a town may lie whole inside a wild region, named beside it and not outlined; two that cross may not', () => {
+  test('a town may lie whole inside a wild region, named by its mark and not outlined; two that cross may not', () => {
     const town = (at: string) => `${VALE}\nregion "AA" "Town" points="${at}" sharp="yes" rough=0`, { map, f } = laid(town('2,2 4,2 4,4 2,4'));
     expect(faults(town('2,2 4,2 4,4 2,4'))).toEqual([]); expect(page(map, f.places, { fit: { w: 900, h: 600, unit: 'px' }, regions: true }).unplaced).toEqual([]);
     const dashes = (m: typeof map) => page(m, f.places, { fit: { w: 900, h: 600, unit: 'px' }, regions: true }).svg.split('stroke-dasharray').length; expect(dashes(map)).toBe(dashes(laid(VALE).map));
@@ -68,6 +68,11 @@ describe('drawing country', () => {
   test('a whole map shows every code, and its regions alone show none but the ways under them', () => { const { map, f } = laid(VALE), all = page(map, f.places, { fit }), some = page(map, f.places, { fit, regions: true }); expect(all.unplaced).toEqual([]); expect(all.svg).toContain('>A.1<'); expect(some.svg).not.toContain('>A.1<'); expect(some.svg).toContain('B.2 to K'); expect(some.svg).toContain('>West<'); });
   test('places alone are drawn with the country round them', () => { const { map, f } = laid(VALE), { svg } = page(map, f.places, { fit, part: ['A.1', 'B.1'] }), [, w, h] = svg.match(/<svg[^>]* width="([\d.]+)" height="([\d.]+)"/)!; expect(+h! / +w!).toBeGreaterThan(.4); expect(svg).not.toContain('>B.2'); });
   test('one region is drawn from the same map, its squares as fine as asked', () => { const { map, f } = laid(VALE), one = page(map, f.places, { fit, part: ['A'], square: .5 }); expect(one.svg).toContain('1 square is 0.5 miles'); expect(one.svg).toContain('>A.1<'); expect(one.svg).not.toContain('>B.2'); });
+  test('a region drawn alone names the town and the dungeon inside it', () => {
+    const { map, f } = laid(`${VALE}\nregion "AA" "Town" points="2,2 4,2 4,4 2,4" sharp="yes" rough=0\nplace "BA" "Vaults" at="14,9" mark=ruin\nplace "B.3" "Stair" at="12,11" to="BA"`), of = (part?: string[]) => page(map, f.places, { fit, ...(part ? { part } : { regions: true }) });
+    expect(of(['A']).svg).toContain('>AA Town<'); expect(of(['A']).svg).not.toContain('BA Vaults'); expect(of(['B']).svg).toContain('>BA Vaults<'); expect(of(['B']).svg).not.toContain('AA Town');
+    expect(of().svg).toContain('>BA Vaults<'); expect(of().svg).not.toContain('B.3 to BA'); expect(of(['B']).svg).toContain('>B.3 to BA<'); for (const ask of [of(['A']), of(['B']), of()]) expect(ask.unplaced).toEqual([]);
+  });
   test('players see no codes', () => { const { map, f } = laid(VALE); expect(page(map, f.places, { fit, players: true }).svg).not.toContain('>A.1<'); });
   test('it can be drawn in hexes, each of the ground at its middle', () => { const { map, f } = laid(`${ISLE}\nlook hexes=#true`); expect(hexesOf(map).filter((h) => h.kind === 'grassland').length).toBeGreaterThan(25); expect(page(map, f.places, { fit }).svg.length).toBeGreaterThan(5000); });
 });

@@ -1,5 +1,5 @@
 // A map as a page of a book: fitted to a box, each place marked with its code, with its scale, its compass and a key to its marks.
-import { boxOf, doorSeg, floorOf, inFloor, inRing, itemBox, ringSegs, type Box, type Seg } from '../lib/geo';
+import { boxOf, doorSeg, floorOf, inFloor, inRing, itemBox, ringSegs, withinRing, type Box, type Seg } from '../lib/geo';
 import type { GameMap, Item, Pt } from '../lib/model';
 import { BUILDINGS, groundLabel, LOOKS, MARKS, PAVINGS, RAMPARTS, TERRAIN, type MapColours } from './catalog';
 import { across, edged, groundAt } from './country';
@@ -15,7 +15,7 @@ export interface PageAsk {
   fit: { w: number; h: number; unit: 'px' | 'mm' };
   /** Only these places; of open country, only these regions, each with what stands in it. */
   part?: string[];
-  /** Of open country: the regions alone, and the ways into what lies under them. */
+  /** Of open country: the regions alone, the dungeons marked in them, and the ways into what lies under them unmarked. */
   regions?: boolean;
   /** Of open country: squares this wide, in the map's unit, in place of its own. */
   square?: number;
@@ -30,12 +30,14 @@ export interface PageAsk {
 const FONT = "'Alegreya Sans', 'Segoe UI', Helvetica, Arial, sans-serif", MARGIN = 1.4;
 /** Doors that need telling from a plain one. */
 const KEYED: Record<string, string> = { locked: 'Locked door', secret: 'Secret door', double: 'Double door', trapped: 'Trapped door', portcullis: 'Bars', oneway: 'One-way door', window: 'Window' };
+/** Whether a code is a region's own and no place's in one: a dungeon marked on the country round it. */
+const whole = (code: string) => !code.includes('.');
 const meets = (a: Box, b: Box) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
 export function page(map: GameMap, places: Place[], ask: PageAsk): { svg: string; unplaced: string[] } {
   const font = ask.font ?? FONT, px = ask.fit.unit === 'mm' ? 96 / 25.4 : 1, W = ask.fit.w * px, H = ask.fit.h * px, u = ask.fit.unit === 'mm' ? .82 : 1;
   const col = coloursOf(map, LOOKS[0]!.map), land = map.land, country = land ? regionsOf(map) : [], chosen = land && ask.part ? country.filter((r) => ask.part!.includes(r.code)) : [];
-  const stands = (i: Item) => i.t !== 'symbol' || !i.of || (ask.regions ? !!i.to : !chosen.length || chosen.some((r) => inRing(r.pts, i.x, i.y))), items = map.items.filter((i) => !(ask.players && i.t === 'symbol' && unfound(i)) && (!land || stands(i))), shown = ask.part ? places.filter((p) => ask.part!.includes(p.code)) : places;
+  const stands = (i: Item) => i.t !== 'symbol' || !i.of || whole(i.of) || (ask.regions ? !!i.to && !map.items.some((q) => q.t === 'key' && q.n === i.to) : !chosen.length || chosen.some((r) => inRing(r.pts, i.x, i.y))), items = map.items.filter((i) => !(ask.players && i.t === 'symbol' && unfound(i)) && (!land || stands(i))), shown = ask.part ? places.filter((p) => ask.part!.includes(p.code)) : places;
   const all = land && !ask.part ? [[0, 0, ...land.size] as Box] : ask.part ? shown.map((p) => p.box) : items.filter((i) => !(i.t === 'shape' && i.cut) && i.t !== 'key').map(itemBox);
   if (!all.length) throw new Error(ask.part ? `This map holds no ${ask.part.join(', ')}.` : 'This map holds nothing to draw.');
   const tight = boxOf(all.flatMap((b): Pt[] => [[b[0], b[1]], [b[2], b[3]]])), long = Math.max(tight[2] - tight[0], tight[3] - tight[1]);
@@ -186,26 +188,28 @@ function signs(s: SvgSurface, map: GameMap, places: Place[], v: Sheet): string[]
   for (const t of those(map.items, 'text')) { const [x, y] = at([t.x, t.y]); c.font = `italic 500 ${11 * u}px ${v.font}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeStyle = '#ffffffd9'; c.lineWidth = 3.3 * u; c.strokeText(t.text, x, y); c.fillStyle = '#2b3c44'; c.fillText(t.text, x, y); }
   return unplaced;
 }
-const grown = (b: Box, m: number): Box => [b[0] - m, b[1] - m, b[2] + m, b[3] + m];
 /** Names open country: each region across its own ground, each place's code by its mark, and waters and hills in italics. */
 function names(s: SvgSurface, map: GameMap, _: Place[], v: Sheet): string[] {
-  const { u, k, at } = v, { c } = s, taken: Box[] = [], unplaced: string[] = [], regions = regionsOf(map), sites = those(map.items, 'symbol').filter((i) => i.of || i.to), home = new Set(regions.map((r) => r.code));
+  const { u, k, at } = v, { c } = s, taken: Box[] = [], unplaced: string[] = [], regions = regionsOf(map), home = new Set(regions.map((r) => r.code)), called = new Map(those(map.items, 'key').map((n) => [n.n, `${n.n} ${n.name}`.trim()])), marks = those(map.items, 'symbol');
+  const sites = marks.filter((i) => !v.players && (i.of || i.to) && (!v.chosen.length || regions.some((q) => v.chosen.includes(q.code) && inRing(q.pts, i.x, i.y)))).map((i) => ({ x: i.x, y: i.y, r: (across(i, k) * k) / 2, say: [i.of && !home.has(i.of) && (whole(i.of) ? called.get(i.of) ?? i.of : i.of), i.to && `to ${i.to}`].filter(Boolean).join(' ') }));
+  // A town inside a region is named by its mark, as a place is.
+  const towns = regions.filter((r) => regions.some((q) => q !== r && withinRing(r.pts, q.pts)));
+  for (const r of towns) if (!v.chosen.length || regions.some((q) => q !== r && v.chosen.includes(q.code) && withinRing(r.pts, q.pts))) { const i = marks.find((m) => !m.of && inRing(r.pts, m.x, m.y)); sites.push({ x: i?.x ?? r.key.x, y: i?.y ?? r.key.y, r: i ? (across(i, k) * k) / 2 : 0, say: v.players ? r.key.name : called.get(r.code)! }); }
   const free = (b: Box) => b[0] > 2 && b[1] > 2 && b[2] < v.w - 2 && b[3] < v.h - 2 && !taken.some((t) => meets(t, b));
   const put = (words: string[], b: Box, sizes: number[], how: string, ink: string) => { c.setTransform(1, 0, 0, 1, 0, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; let y = b[1]; words.forEach((t, i) => { const fs = sizes[i]!; c.font = `${how} ${fs}px ${v.font}`; y += fs * .56; c.strokeStyle = '#ffffffd9'; c.lineWidth = fs * .28; c.strokeText(t, (b[0] + b[2]) / 2, y); c.fillStyle = ink; c.fillText(t, (b[0] + b[2]) / 2, y); y += fs * .52; }); taken.push(b); };
   for (const i of those(map.items, 'symbol')) { const [x, y] = at([i.x, i.y]), r = (across(i, k) * k) / 2 - u; taken.push([x - r, y - r, x + r, y + r]); }
   // Codes come first, close to their marks.
-  if (!v.players) for (const i of [...sites].sort((a, b) => a.y - b.y)) {
+  for (const i of [...sites].sort((a, b) => a.y - b.y)) {
     const [x, y] = at([i.x, i.y]); if (x < 0 || y < 0 || x > v.w || y > v.h) continue;
-    const say = [i.of && !home.has(i.of) && i.of, i.to && `to ${i.to}`].filter(Boolean).join(' '), r = (across(i, k) * k) / 2; let done = !say;
+    const { say, r } = i; let done = !say;
     for (const fs of [12.5 * u, 11 * u, 9.5 * u]) for (let out = r + u; !done && out < r + 34 * u; out += 4 * u) for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1], [0, 1], [.8, -.8], [.8, .8], [-.8, -.8], [-.8, .8]] as const) { const w = textWidth(say, fs, true) + 2 * u, h = fs * 1.1, cx = x + dx * (out + w / 2), cy = y + dy * (out + h / 2), b: Box = [cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2]; if (!free(b)) continue; put([say], b, [fs], '700', '#1d1712'); done = true; break; }
     if (!done) unplaced.push(say);
   }
   for (const r of regions) {
-    if (v.chosen.length && !v.chosen.includes(r.code)) continue;
+    if (towns.includes(r) || (v.chosen.length && !v.chosen.includes(r.code))) continue;
     const mid: Pt = [r.key.x, r.key.y], full = r.key.name, half = full.lastIndexOf(' ', Math.ceil(full.length / 2) + 2), forms = [[full], ...(half > 0 ? [[full.slice(0, half), full.slice(half + 1)]] : [])]; let best = null as { b: Box; score: number; words: string[]; sizes: number[] } | null;
-    // One too small to hold its name has it close beside.
-    for (const out of [0, 2.5]) for (const fs of v.chosen.length || best ? [] : [15 * u, 13 * u, 11 * u, 9.5 * u]) {
-      const box = grown(boxOf(r.pts), out);
+    for (const fs of v.chosen.length ? [] : [15 * u, 13 * u, 11 * u, 9.5 * u]) {
+      const box = boxOf(r.pts);
       for (const f of forms) {
         const words = v.players ? f : [r.code, ...f], sizes = words.map((_, i) => (i || v.players ? fs : fs * 1.5)), w = Math.max(...words.map((t, i) => textWidth(t, sizes[i]!, true))) + 4 * u, h = sizes.reduce((n, x) => n + x * 1.08, 2 * u);
         for (let x = box[0]; x < box[2]; x += .25) for (let y = box[1]; y < box[3]; y += .25) { const [px, py] = at([x, y]), b: Box = [px - w / 2, py - h / 2, px + w / 2, py + h / 2]; if (!free(b)) continue; const spill = [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]], [b[0], py], [b[2], py]].filter(([qx, qy]) => { const o = at([0, 0]); return !inRing(r.pts, (qx! - o[0]) / k, (qy! - o[1]) / k); }).length, score = spill * 3 + Math.hypot(x - mid[0], y - mid[1]) + (f.length - 1) * .2; if (!best || score < best.score) best = { b, score, words, sizes }; }
