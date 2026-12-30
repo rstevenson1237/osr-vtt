@@ -7,7 +7,7 @@ import { fitted, packed, ROOM_PICTURE } from './pictures';
 import type { Seat } from './cloud';
 import { isSheetFile, readSheet, tokenOf, type Sheet } from './sheets';
 import { setRules, startFields } from './rules';
-import { nearestFloor, standing } from './walk';
+import { entranceOf, nearestFloor, standing } from './walk';
 import { isMapFile, open as openMap } from '../map/file';
 import { isUvtt, readUvtt, type Imported } from './uvtt';
 
@@ -124,8 +124,8 @@ export function takeSheets(sheets: Sheet[]) {
     d.actors.push(...made);
   }, 'sheets');
   if (made.length) {
-    const lead = app.here.find((a) => a.side === 'party'), v = app.view, from = nearestFloor(app.map, lead ? [lead.x, lead.y] : [(app.size.w / 2 - v.x) / v.k, (app.size.h / 2 - v.y) / v.k]);
-    const spots = standing(app.map, from, made.length, app.here.map((a) => [a.x, a.y] as [number, number]));
+    const lead = app.here.find((a) => a.side === 'party'), v = app.view, map = app.table, from = nearestFloor(map, lead ? [lead.x, lead.y] : map === app.map ? [(app.size.w / 2 - v.x) / v.k, (app.size.h / 2 - v.y) / v.k] : entranceOf(map));
+    const spots = standing(map, from, made.length, app.here.map((a) => [a.x, a.y] as [number, number]));
     made.forEach((a, i) => app.place(a.id, spots[i] ?? from, undefined, 'sheets', true));
   }
   app.endGroup();

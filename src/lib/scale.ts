@@ -49,6 +49,7 @@ export function regrid(map: GameMap, scale: Scale, actors: Actor[], by: Pt = [0,
   }
   map.fog = { ...map.fog, seen, radius: Math.min(30, Math.max(map.fog.radius ? 1 : 0, Math.round(map.fog.radius * f))) };
   map.scale = { ...scale };
+  if (map.party) map.party = [map.party[0] * f + by[0], map.party[1] * f + by[1]];
   const taken: Pt[] = [];
   for (const a of actors) if (a.mapId === map.id) {
     [a.x, a.y] = standing(map, [a.x * f + by[0], a.y * f + by[1]], 1, taken)[0] ?? [a.x * f + by[0], a.y * f + by[1]];

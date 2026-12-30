@@ -10,7 +10,7 @@
   import { regionBox } from '../lib/region';
   import { stepTo } from '../lib/walk';
   import { doorKind } from '../lib/content';
-  import { nextKey, uid, type Item, type Pt, type Shape } from '../lib/model';
+  import { MARKER, nextKey, uid, type Item, type Pt, type Shape } from '../lib/model';
 
   let canvas: HTMLCanvasElement, host: HTMLDivElement, input = $state<HTMLInputElement>();
   let hover = $state.raw<Pt | null>(null), alt = $state(false), space = $state(false), panning = $state(false);
@@ -43,10 +43,10 @@
   // ---- finding what is under the pointer ----
   /** Ground the party has not found: nothing on it can be picked, or a stray click would give it away. */
   const walls = $derived(wallsShow(map, ['wall', 'erase'].includes(app.tool)));
-  const dark = (p: Pt) => map.fog.on && !app.peek && !isSeen(map, p[0], p[1]);
+  const dark = (p: Pt) => map.fog.on && !app.through && !isSeen(map, p[0], p[1]);
   function hit(p: Pt, floors = true): Item | undefined {
     if (dark(p)) return undefined;
-    const near = Math.max(0.12, (touch ? 16 : 7) / app.view.k), list = map.items.filter((i) => (walls || i.t !== 'wall') && (app.referee || !unfound(i)) && ('pts' in i || !dark([i.x, i.y]))).reverse();
+    const near = Math.max(0.12, (touch ? 16 : 7) / app.view.k), list = map.items.filter((i) => (walls || i.t !== 'wall') && (!app.blind || !unfound(i)) && ('pts' in i || !dark([i.x, i.y]))).reverse();
     const rank = ['key', 'text', 'door', 'symbol', 'pen', 'road', 'river', 'wall', 'area'];
     for (const t of rank) {
       const found = list.find((i) => i.t === t && ('pts' in i ? lineDistance(i.pts, p[0], p[1], i.t === 'area') < near
@@ -56,7 +56,7 @@
     }
     return floors ? list.find((i) => (i.t === 'shape' || i.t === 'house') && inRing(i.pts, p[0], p[1])) : undefined;
   }
-  const hitToken = (p: Pt) => [...app.here].reverse().find((a) => (a.side === 'party' || !dark([a.x, a.y])) && dist([a.x, a.y], p) < Math.max(0.45, (touch ? 18 : 0) / app.view.k));
+  const hitToken = (p: Pt) => [...app.tokens].reverse().find((a) => (a.side === 'party' || !dark([a.x, a.y])) && dist([a.x, a.y], p) < Math.max(0.45, (touch ? 18 : 0) / app.view.k));
   const single = $derived(app.items.length === 1 ? app.items[0] : undefined);
   /** Handles for the one selected thing: corners and sides of a room, or the points of a line. */
   const handles = $derived.by((): Pt[] => {
@@ -114,7 +114,7 @@
         app.actorId = '';
         if (floor && !was) { act = 'pick'; orig = [i]; panning = true; return; }
         if (!was) app.selected = [i.id];
-        act = 'move'; orig = carried(app.items); crowd = app.here.filter((a) => orig.some((r) => r.t === 'shape' && !r.cut && r.form !== 'corridor' && inRing(r.pts, a.x, a.y))).map((a) => ({ id: a.id, x: a.x, y: a.y })); return;
+        act = 'move'; orig = carried(app.items); crowd = app.tokens.filter((a) => orig.some((r) => r.t === 'shape' && !r.cut && r.form !== 'corridor' && inRing(r.pts, a.x, a.y))).map((a) => ({ id: a.id, x: a.x, y: a.y })); return;
       }
       const im = map.image;
       if (im && !im.locked && w[0] > im.x && w[0] < im.x + im.w && w[1] > im.y && w[1] < im.y + im.h) { act = 'image'; imageFrom = [im.x, im.y]; return; }
@@ -148,7 +148,7 @@
     if (!down.moved && dist(s, down.s) < (touch ? 8 : 4)) return;
     down.moved = true;
     if (act === 'pan' || act === 'pick') { app.view = { ...startView, x: startView.x + s[0] - down.s[0], y: startView.y + s[1] - down.s[1] }; return; }
-    if (act === 'token' && ghost) { ghost = { ...ghost, at: e.altKey ? w : middle(w) }; app.room?.drag(ghost.id, ghost.at); return; }
+    if (act === 'token' && ghost) { ghost = { ...ghost, at: e.altKey ? w : middle(w) }; if (ghost.id !== MARKER) app.room?.drag(ghost.id, ghost.at); return; }
     if (act === 'move') { drag(w); return; }
     if (act === 'handle') { pull(w); return; }
     if (act === 'image') { const f = imageFrom, d0 = down.w; app.editMap((m) => { m.image!.x = f[0] + w[0] - d0[0]; m.image!.y = f[1] + w[1] - d0[1]; }, 'image'); return; }
@@ -204,7 +204,7 @@
       if (b[0] - a[0] > 0.1 && b[1] - a[1] > 0.1) shape(app.set.sides ? { form: app.set.sides === 1 ? 'round' : 'poly', pts: round(a, b, app.set.sides) } : { form: 'rect', pts: rect(a, b) });
     } else if (tool === 'erase' && !hex && d) {
       draft = null;
-      if (!moved) { const t = hitToken(w), i = hit(w); if (t) app.edit((x) => { delete x.actors.find((a) => a.id === t.id)!.mapId; }); else if (i) take([i]); }
+      if (!moved) { const t = hitToken(w), i = hit(w); if (t) { if (t.id !== MARKER) app.edit((x) => { delete x.actors.find((a) => a.id === t.id)!.mapId; }); } else if (i) take([i]); }
       else if (d.kind === 'brush') shape({ form: 'cave', pts: roughen(band(d.pts, app.set.brush, true)) });
       else { const [a, b] = boxFrom(d.pts[0]!, d.pts[1]!); shape({ form: 'rect', pts: rect(a, b) }); }
     } else if (tool === 'cave' && d) { draft = null; shape({ form: 'cave', pts: roughen(band(d.pts, app.set.brush, true)) }); }
@@ -306,7 +306,7 @@
   }
   export function toggleDoor(id: string) {
     app.editMap((m) => { const d = m.items.find((x) => x.id === id); if (d?.t === 'door') d.open = !d.open; }, 'open');
-    if (map.fog.on) app.editMap((m) => { for (const a of app.here) if (a.side === 'party') for (const s of seenFrom(app.map, [a.x, a.y], app.map.fog.radius)) m.fog.seen[s] = 1; }, 'open');
+    if (map.fog.on) app.editMap((m) => { for (const a of app.tokens) if (a.side === 'party') for (const s of seenFrom(app.map, [a.x, a.y], app.map.fog.radius)) m.fog.seen[s] = 1; }, 'open');
     app.endGroup();
   }
   function commitText() {
@@ -334,7 +334,7 @@
     if (e.key === '[' || e.key === ']') { turn(e.key === ']' ? 1 : -1); return true; }
     const step = STEP[e.key];
     if (step && !e.ctrlKey && !e.metaKey) {
-      const a = app.here.find((x) => x.id === app.actorId);
+      const a = app.tokens.find((x) => x.id === app.actorId);
       if (a) {
         const h = hex ? hexAt(a.x, a.y) : null, go: Pt = h ? hexCentre(h[0] + step[0], h[1] + (step[0] ? 0 : step[1])) : [a.x + step[0], a.y + step[1]];
         const met = stepTo(map, [a.x, a.y], go);
@@ -361,6 +361,8 @@
     if (room) app.say(`${gone.length > 1 ? 'Rooms and all' : room.t === 'shape' && room.form === 'cave' ? 'Cave' : room.t === 'shape' && room.form === 'corridor' ? 'Corridor' : 'Room'} removed.`, { label: 'Undo', run: () => app.undo() });
   }
   export function remove() { take(app.items); }
+  /** Copies what is picked to the players' map, with what stands in it. */
+  export function across() { app.copyAcross(carried(app.items)); }
   export function duplicate() {
     // Beside the original, clear of it.
     const wide = app.items.filter((i) => 'pts' in i).map(itemBox), side = wide.length ? Math.ceil(Math.max(...wide.map((b) => b[2])) - Math.min(...wide.map((b) => b[0]))) + 1 : 1;
@@ -387,8 +389,8 @@
   });
   let frame = 0;
   $effect(() => {
-    const o = { look: app.look, w: app.size.w, h: app.size.h, view: app.view, grid: app.set.grid, plain: app.set.plain, walls, players: !app.referee, selected: app.selected, actorId: app.actorId, turnIds,
-      tokens: app.here.map((a) => { const p = a.id === ghost?.id ? ghost.at : app.held[a.id]; return p ? { ...a, x: p[0], y: p[1] } : a; }), fog: app.peek ? 0.55 : 1, images: image, onImage: () => { pics++; } };
+    const o = { look: app.look, w: app.size.w, h: app.size.h, view: app.view, grid: app.set.grid, plain: app.set.plain, walls, players: app.blind, selected: app.selected, actorId: app.actorId, turnIds,
+      tokens: app.tokens.map((a) => { const p = a.id === ghost?.id ? ghost.at : app.held[a.id]; return p ? { ...a, x: p[0], y: p[1] } : a; }), fog: app.through ? 0.55 : 1, images: image, onImage: () => { pics++; } };
     const state = { map, draft, hover, alt, ghost, handles, tool: app.tool, set: { ...app.set }, pics, touching: touch };
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
@@ -449,7 +451,7 @@
     const see = new ResizeObserver(() => { const first = !app.size.w || app.size.w === 800, old = app.size; app.size = { w: host.clientWidth, h: host.clientHeight }; if (first) app.fit(); else app.view = { ...app.view, x: app.view.x + (app.size.w - old.w) / 2, y: app.view.y }; });
     see.observe(host);
     app.fit = () => {
-      const m = app.map, b = (m.fog.on && !app.peek && seenBox(m)) || regionBox(m) || mapBox(m, app.here.map((a) => [a.x, a.y] as Pt)), { w, h } = app.size, left = w > 720 ? 76 : 16, top = 68, bottom = w > 720 ? 92 : 24;
+      const m = app.map, b = (m.fog.on && !app.through && seenBox(m)) || regionBox(m) || mapBox(m, app.tokens.map((a) => [a.x, a.y] as Pt)), { w, h } = app.size, left = w > 720 ? 76 : 16, top = 68, bottom = w > 720 ? 92 : 24;
       if (!b) { app.view = { k: 36, x: Math.round(w / 2 - (hex ? 0 : 36 * 5)), y: Math.round(h / 2 - (hex ? 0 : 36 * 5)) }; return; }
       const k = Math.min(56, Math.max(m.image?.ground ? 3 : 8, Math.min((w - left - 28) / (b[2] - b[0] + 2), (h - top - bottom) / (b[3] - b[1] + 2))));
       app.view = { k, x: left + (w - left - 28 - (b[2] + b[0]) * k) / 2 + 14, y: top + (h - top - bottom - (b[3] + b[1]) * k) / 2 };

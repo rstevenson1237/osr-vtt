@@ -67,6 +67,9 @@ rooms {
     reset "the referee's, on the Party page" does="ends the fight, puts the party at the way in"
     referee-only "Reveal, Peek, hiding the unexplored, notes on keys, foes not yet found"
     maps "the referee takes everybody along; a player only looks for themselves"
+    drawn-by "the referee, or the players on a map of their own" chosen-by="the referee" where="the map menu"
+    players-map holds="tokens, fights and all the players draw and write" hides="nothing"
+    own-map seen-by="the referee alone" holds="the drawing, foes not yet met, one marker for the party" switch="Your map, Players' map" copies="what is picked, but for keys, traps and secret doors"
 }
 party {
     moves "together, one behind another" unless="Party together is off, or there is a fight"

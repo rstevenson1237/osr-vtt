@@ -12,9 +12,11 @@
   const map = $derived(app.map);
   const others = (kind: string) => app.doc.maps.filter((m) => m.kind === kind).length + 1;
   function addBlank(kind: 'square' | 'hex') { app.addMap(measured(newMap(kind, kind === 'hex' ? `Region ${others('hex')}` : `Level ${others('square')}`), app.doc.scales?.[kind])); }
+  /** The maps everybody may see. The players always have one. */
+  const shared = $derived(app.doc.maps.filter((m) => m.drawn === undefined));
   function removeMap() {
-    const id = map.id, name = map.name;
-    app.edit((d) => { d.maps = d.maps.filter((m) => m.id !== id); d.mapId = d.maps[0]!.id; for (const a of d.actors) if (a.mapId === id) delete a.mapId; });
+    const id = map.id, name = map.name, next = (app.twin?.drawn === undefined && app.twin) || shared.find((m) => m.id !== id)!;
+    app.edit((d) => { d.maps = d.maps.filter((m) => m.id !== id); d.mapId = next.id; for (const a of d.actors) if (a.mapId === id) delete a.mapId; });
     app.selected = []; app.fit(); app.say(`Deleted ${name}.`, { label: 'Undo', run: () => { app.undo(); app.fit(); } });
   }
   /** Without its picture, a map that was walked on still needs a floor. */
@@ -60,8 +62,8 @@
   <Menu label="Maps" title="Maps and map settings" cls="btn plain name">
     {#snippet button()}<Icon name={map.kind === 'hex' ? 'hexagon' : 'map'} /><strong class="cut mapname">{map.name}</strong><Icon name="down" size={16} />{/snippet}
     {#snippet children(close)}
-      <div class="list">{#each app.doc.maps as m (m.id)}
-        <button class="btn plain item" aria-pressed={m.id === map.id} onclick={() => { app.goTo(m.id); close(); }}><Icon name={m.kind === 'hex' ? 'hexagon' : 'map'} /><span class="cut">{m.name}</span></button>
+      <div class="list">{#each app.maps as m (m.id)}
+        <button class="btn plain item" aria-pressed={m.id === map.id} onclick={() => { app.goTo(m.id); close(); }}><Icon name={m.kind === 'hex' ? 'hexagon' : 'map'} /><span class="cut grow">{m.name}</span>{#if app.referee && (m.players || m.drawn !== undefined)}<span class="small whose">{m.players ? "Players'" : 'Only yours'}</span>{/if}</button>
       {/each}</div>
       <hr />
       <div class="row wrap">
@@ -76,7 +78,8 @@
         <label class="field grow"><span>Unit</span><input value={map.scale.unit} disabled={!!map.source} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.setScale({ ...map.scale, unit: v }); }} /></label></div>
       <label class="check"><input type="checkbox" bind:checked={app.set.grid} />Show the grid</label>
       {#if map.look}<label class="check"><input type="checkbox" checked={!app.set.plain} onchange={(e) => (app.set.plain = !e.currentTarget.checked)} />In its own colours</label>{/if}
-      {#if app.referee}<label class="check"><input type="checkbox" checked={map.fog.on} onchange={(e) => { const on = e.currentTarget.checked; app.editMap((m) => { m.fog.on = on; }); }} />Hide what is not explored</label>{/if}
+      {#if app.referee && (app.room || map.players || map.drawn !== undefined)}<div class="field by"><span>Drawn by</span><div class="seg" role="group" aria-label="Drawn by"><button aria-pressed={!map.players && map.drawn === undefined} title="The players see this map, and it opens up as they explore" onclick={() => { if (map.players || map.drawn !== undefined) { app.refereeDraws(); close(); } }}>The referee</button><button aria-pressed={!!map.players || (map.drawn !== undefined && !!app.twin)} title="The players draw what you describe on a map of their own. Yours is kept for you alone" onclick={() => { if (!map.players && !(map.drawn !== undefined && app.twin)) { app.playersDraw(); close(); } }}>The players</button></div></div>{/if}
+      {#if app.referee && !map.players && map.drawn === undefined}<label class="check"><input type="checkbox" checked={map.fog.on} onchange={(e) => { const on = e.currentTarget.checked; app.editMap((m) => { m.fog.on = on; }); }} />Hide what is not explored</label>{/if}
       {#if map.image}
         <label class="field"><span>Picture strength</span><input type="range" min=".1" max="1" step=".05" value={map.image.opacity} oninput={(e) => { const v = +e.currentTarget.value; app.editMap((m) => { m.image!.opacity = v; }, 'opacity'); }} /></label>
         <label class="field"><span>Picture width in {map.kind === 'hex' ? 'hexes' : 'squares'}</span><input type="number" min="1" value={Math.round(map.image.w * 10) / 10} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) app.editMap((m) => { m.image!.h *= v / m.image!.w; m.image!.w = v; }); }} /></label>
@@ -84,7 +87,7 @@
           {#if map.image.ground}<label class="check"><input type="checkbox" checked={!!map.image.lines} onchange={(e) => { const v = e.currentTarget.checked; app.editMap((m) => { if (v) m.image!.lines = true; else delete m.image!.lines; }); }} />Draw its walls</label>{/if}{/if}
         <div class="row"><label class="check grow"><input type="checkbox" checked={map.image.locked} onchange={(e) => { const v = e.currentTarget.checked; app.editMap((m) => { m.image!.locked = v; }); }} />Lock it</label><button class="btn" onclick={dropImage}>Remove</button></div>
       {:else}<button class="btn plain item" onclick={() => imagePicker.click()}><Icon name="image" />Trace over a picture…</button>{/if}
-      <button class="btn plain item" disabled={app.doc.maps.length < 2} onclick={() => { close(); removeMap(); }}><Icon name="trash" />Delete this map</button>
+      <button class="btn plain item" disabled={!shared.some((m) => m.id !== map.id)} onclick={() => { close(); removeMap(); }}><Icon name="trash" />Delete this map</button>
     {/snippet}
   </Menu>
 
@@ -116,6 +119,6 @@
   a.item { color: inherit; text-decoration: none; }
   hr { border: 0; border-top: 1px solid var(--line); margin: 0 -10px; width: calc(100% + 20px); } fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 2px; }
   .swatch { width: 26px; height: 18px; border: 2px solid; border-radius: 3px; display: grid; place-items: center; } .swatch i { width: 10px; height: 8px; }
-  .status { padding: 0 8px; } .people { list-style: none; display: grid; gap: 4px; }
+  .status { padding: 0 8px; } .whose { opacity: .75; } .by .seg { justify-self: start; } .people { list-style: none; display: grid; gap: 4px; }
   @media (max-width: 719px) { .hide { display: none; } .camp { display: none; } .mapname { max-width: 36vw; } }
 </style>

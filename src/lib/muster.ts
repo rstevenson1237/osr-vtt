@@ -5,17 +5,17 @@ import { diceText, readDice, startFields, vital } from './rules';
 import { D6, parsePool, roll, type Part } from './dice';
 import { isSeen } from './draw';
 import { dist } from './geo';
-import { nearestFloor, standing } from './walk';
+import { entranceOf, nearestFloor, standing } from './walk';
 
 /** The dice somebody rolls for initiative: their own field for it, or a d6. */
 export const initiative = (a: { fields: Record<string, string> }) => parsePool(a.fields[app.doc.fields.find((x) => /init/i.test(x.label))?.id ?? ''] ?? '') ?? D6;
 
 /** Where newcomers turn up: heroes by the party, foes a few steps off, always on floor that has been found. */
 export function spots(side: 'party' | 'foe', n: number): Pt[] {
-  const v = app.view, lead = app.here.find((a) => a.side === 'party'), mid: Pt = [(app.size.w / 2 - v.x) / v.k, (app.size.h / 2 - v.y) / v.k];
-  const from = nearestFloor(app.map, lead ? [lead.x, lead.y] : mid);
-  if (app.map.kind === 'hex') { const next = lead && side === 'foe' ? [from[0] + 1.5, from[1] + Math.sqrt(3) / 2] as Pt : from, near = app.here.filter((a) => dist([a.x, a.y], next) < 1).length; return standing(app.map, next, near + n, []).slice(-n); }
-  return standing(app.map, from, n, app.here.map((a) => [a.x, a.y] as Pt), { far: side === 'foe' && lead ? 3 : 0, seenOnly: true });
+  const v = app.view, map = app.table, lead = app.here.find((a) => a.side === 'party'), mid: Pt = map === app.map ? [(app.size.w / 2 - v.x) / v.k, (app.size.h / 2 - v.y) / v.k] : entranceOf(map);
+  const from = nearestFloor(map, lead ? [lead.x, lead.y] : mid);
+  if (map.kind === 'hex') { const next = lead && side === 'foe' ? [from[0] + 1.5, from[1] + Math.sqrt(3) / 2] as Pt : from, near = app.here.filter((a) => dist([a.x, a.y], next) < 1).length; return standing(map, next, near + n, []).slice(-n); }
+  return standing(map, from, n, app.here.map((a) => [a.x, a.y] as Pt), { far: side === 'foe' && lead ? 3 : 0, seenOnly: true });
 }
 /** Free floor round a place. Somewhere not found yet is only reached by peeking, and there they wait unseen. */
 function round(at: Pt, n: number) {
@@ -54,10 +54,14 @@ export function howMany(count: string): number {
   const [lo, hi] = count.split('-').map((n) => Math.max(1, Math.min(40, parseInt(n, 10) || 1))) as [number, number?];
   return hi && hi > lo ? lo + Math.floor(Math.random() * (hi - lo + 1)) : lo;
 }
-/** Stands the creatures a key speaks of round it. There is only one of a Named Creature, so one already in play walks over. */
+/** Stands the creatures a key speaks of round it, or near the party where the players draw their own map. There is only one of a Named Creature, so one already in play walks over. */
 export function meet(name: string, count: string, at: Pt) {
   const c = creatureCalled(name); if (!c) return;
   const undo = { label: 'Undo', run: () => app.undo() }, old = c.named && app.doc.actors.find((a) => a.side === 'foe' && a.name === c.name);
+  if (app.table !== app.map) {
+    const names = old ? (app.place(old.id, spots('foe', 1)[0]!, undefined, '', true), [old.name]) : muster('foe', c.name, howMany(count), { creature: c }).made.map((a) => a.name);
+    app.say(`${names.length > 1 ? `${names[0]} to ${names.at(-1)!.slice(c.name.length + 1)} are` : `${names[0]} is`} on the players' map.`, undo); return;
+  }
   const found = isSeen(app.map, ...at), where = found ? 'on the map' : 'there, out of sight until the party finds them';
   const wait = (ids: string[]) => { if (!found) app.edit((d) => { for (const a of d.actors) if (ids.includes(a.id)) a.waiting = true; }, 'add-actors'); app.endGroup(); };
   if (old) { app.place(old.id, round(at, 1)[0] ?? at, undefined, 'add-actors', true); wait([old.id]); app.say(`${c.name} is ${found ? 'here' : where}.`, undo); return; }

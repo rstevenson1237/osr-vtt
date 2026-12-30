@@ -65,6 +65,12 @@ export interface GameMap {
   around?: 'sea';
   /** A map of open country, `size` squares across and down, with one kind of ground under everything laid on it. */
   land?: { base: string; size: Pt; /** A town, a village or a castle: its buildings and streets are drawn at their size. */ town?: boolean };
+  /** The players' own: they draw it, and nothing on it is kept from them. */
+  players?: boolean;
+  /** The referee's alone: the players draw this place themselves, on the map with this id. That is where tokens and fights are. */
+  drawn?: string;
+  /** While the players draw it: where the referee's marker for the party stands, and how far off their map what was last copied to it lies. */
+  party?: Pt; laid?: Pt;
   /** Where its corner stands in the world: east, north and up. */
   at?: [number, number, number];
   items: Item[];
@@ -137,8 +143,13 @@ export interface Campaign {
   log: Entry[];
 }
 
-/** Everybody on the open map with an initiative, highest first. */
-export const turnOrder = (c: Campaign): Actor[] => c.actors.filter((a) => a.mapId === c.mapId && a.init !== undefined).sort((a, b) => b.init! - a.init!);
+/** The map that tokens and fights of the open place are on: the players' own, where they draw it themselves. */
+export const tableOf = (c: Pick<Campaign, 'maps' | 'mapId'>): string => { const to = c.maps.find((m) => m.id === c.mapId)?.drawn; return to && c.maps.some((m) => m.id === to) ? to : c.mapId; };
+/** Everybody on the table's map with an initiative, highest first. */
+export const turnOrder = (c: Campaign): Actor[] => c.actors.filter((a) => a.mapId === tableOf(c) && a.init !== undefined).sort((a, b) => b.init! - a.init!);
+/** Stands for the whole party on a map of the referee's own. It is part of the map, and no actor of the campaign. */
+export const MARKER = 'party-marker';
+export const markerOf = (m: GameMap): Actor | undefined => (m.drawn !== undefined && m.party ? { id: MARKER, name: 'The party', letter: 'P', color: COLOURS[3]!, side: 'party', fields: {}, note: '', mapId: m.id, x: m.party[0], y: m.party[1] } : undefined);
 export const uid = () => Math.random().toString(36).slice(2, 9);
 export const COLOURS = ['#b3331f', '#c77812', '#2f7d4a', '#23598f', '#6d4a99', '#a8325e', '#3d4a55'];
 
