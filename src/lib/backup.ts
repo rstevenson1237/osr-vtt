@@ -2,7 +2,7 @@
 // what can be saved of it and can never stop the app from starting.
 import { RULES, TERRAIN, type Table } from './content';
 import { colour, item, list, manner, num, scale, str } from '../map/items';
-import { newCampaign, newMap, uid, type Actor, type Campaign, type Creature, type Entry, type Field, type Fight, type GameMap, type Item, type Passing, type Place, type Scales, type Timer } from './model';
+import { newCampaign, newMap, uid, type Actor, type Campaign, type Creature, type Entry, type Field, type Fight, type GameMap, type Item, type Passing, type Place, type Pt, type Scales, type Timer } from './model';
 
 /** Only a plain picture held in the file itself. Nothing here can reach the network or break out of a style. */
 const PORTRAIT = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
@@ -29,10 +29,10 @@ export function map(m: any, id: string): GameMap {
   const hexes = Object.fromEntries(Object.entries(m.hexes && typeof m.hexes === 'object' ? m.hexes : {}).slice(0, 100_000).filter(([k, h]) => cell.test(k) && h && typeof h === 'object')
     .map(([k, h]: [string, any]) => [k, { ...(TERRAIN.has(h.t) ? { t: h.t } : {}), ...(typeof h.c === 'string' ? { c: h.c.slice(0, 60) } : {}) }]).filter(([, h]) => Object.keys(h as object).length));
   const seen = Object.fromEntries(Object.keys(m.fog?.seen && typeof m.fog.seen === 'object' ? m.fog.seen : {}).filter((k) => cell.test(k)).map((k) => [k, 1 as const]));
-  const im = m.image;
+  const im = m.image, spot = (v: any): Pt | undefined => (Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) ? [num(v[0]), num(v[1])] : undefined), party = spot(m.party), laid = spot(m.laid);
   return {
     ...base, id, ...(m.source ? { source: str(m.source, '', 200) } : {}), ...(m.region ? { region: str(m.region, '', 200) } : {}), hexes, items: list(m.items).map((i) => item(i, own(i.id))).filter((i): i is Item => !!i),
-    scale: scale(m.scale, base.scale), ...manner(m),
+    scale: scale(m.scale, base.scale), ...manner(m), ...(m.players ? { players: true } : {}), ...(typeof m.drawn === 'string' ? { drawn: m.drawn.slice(0, 60), ...(party ? { party } : {}), ...(laid ? { laid } : {}) } : {}),
     fog: { on: !!m.fog?.on, radius: num(m.fog?.radius, base.fog.radius, 0, 30), seen },
     // A picture travels inside the file. A link to somewhere else is never followed.
     ...(im && typeof im === 'object' && /^data:image\//.test(String(im.src)) ? { image: { src: String(im.src), x: num(im.x), y: num(im.y), w: num(im.w, 30, 0.1), h: num(im.h, 30, 0.1), opacity: num(im.opacity, 0.6, 0, 1), locked: !!im.locked, ...(im.ground ? { ground: true } : {}), ...(im.lines ? { lines: true } : {}) } } : {}),

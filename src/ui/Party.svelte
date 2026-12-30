@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import type { Draft } from 'immer';
   import { app } from '../lib/store.svelte';
-  import { COLOURS, kindOf, nextLetter, turnOrder, type Actor, type Campaign, type Creature, type Field } from '../lib/model';
+  import { COLOURS, kindOf, nextLetter, tableOf, turnOrder, type Actor, type Campaign, type Creature, type Field } from '../lib/model';
   import { bumped, declared, diceFields, diceText, fieldsFor, readDice, roundTurns, settle, turnAfter, vital, type Turn } from '../lib/rules';
   import { sheetsHere, tokenOf } from '../lib/sheets';
   import { sheetOf, takeSheetFiles, takeSheets } from '../lib/files';
@@ -67,7 +67,7 @@
     return {
       throws: all.map((t, i) => ({ parts: [{ ...t.party, who: 'Party', tag: 'Party', colour: COLOURS[3] }, { ...t.foe, who: 'Foes', tag: 'Foes', colour: COLOURS[0] }], say: i < all.length - 1 ? 'A tie. Both roll again.' : goes })),
       text: `${all.slice(0, -1).map((t) => `Tied at ${t.party.total}. `).join('')}Party ${p.total}, foes ${f.total}. ${goes}`,
-      set: (d) => { for (const a of d.actors) if (a.mapId === d.mapId) a.init = a.side === 'party' ? p.total : f.total; d.fight!.first = first; },
+      set: (d) => { for (const a of d.actors) if (a.mapId === tableOf(d as Campaign)) a.init = a.side === 'party' ? p.total : f.total; d.fight!.first = first; },
     };
   }
   /** Lays the dice of the last round aside so everybody can declare again. */
@@ -102,7 +102,7 @@
   function nextDown() {
     const then = turnAfter(app.doc);
     app.edit((d) => pass(d, then));
-    if (then) app.lookAt(then.a.x, then.a.y);
+    if (then?.a.mapId === app.map.id) app.lookAt(then.a.x, then.a.y);
   }
   function start(mode: 'side' | 'each') {
     if (mode === 'side') {
@@ -132,7 +132,7 @@
       void app.throwDice(...s.throws); app.log('fight', `Round ${app.doc.fight!.round}`, s.text); return;
     }
     app.edit((d) => { if (f.mode === 'side') d.fight!.turn++; else advance(d); });
-    const a = app.doc.actors.find((x) => x.id === nowId); if (a) app.lookAt(a.x, a.y);
+    const a = app.doc.actors.find((x) => x.id === nowId); if (a?.mapId === app.map.id) app.lookAt(a.x, a.y);
   }
   function end() { const r = fight!.round; app.edit((d) => { delete d.fight; for (const a of d.actors) { delete a.init; delete a.rolls; } }); app.log('fight', 'The fight ends', `After ${r} ${r === 1 ? 'round' : 'rounds'}.`); }
   function bump(a: Actor, id: string, by: number) { const f = app.doc.fields.find((x) => x.id === id)!; set(a.id, (x) => { x.fields[id] = bumped(f, x.fields[id] ?? '', by); fell(x, id); }, `bump-${a.id}-${id}`); }
@@ -174,7 +174,7 @@
         <div class="row"><button class="btn" onclick={() => { picFor = a.id; picker.click(); }}><Icon name="image" size={17} />{a.pic ? 'Change picture…' : 'Picture…'}</button>{#if a.pic}<button class="btn plain" onclick={() => set(a.id, (x) => { delete x.pic; })}>Remove picture</button>{/if}</div>
         <div class="row wrap"><span class="colours" role="group" aria-label="Colour">{#each COLOURS as c, i}<button class="col" aria-label="Colour {i + 1}" aria-pressed={a.color === c} style:background={c} onclick={() => set(a.id, (x) => { x.color = c; })}></button>{/each}</span>
           <label class="check"><input type="checkbox" checked={!!a.down} onchange={(e) => { const v = e.currentTarget.checked; set(a.id, (x) => { x.down = v; }); }} />Down</label></div>
-        <div class="row">{#if a.mapId !== app.map.id}<button class="btn" onclick={() => { app.selected = []; app.tool = 'select'; app.place(a.id, spots(a.side, 1)[0]!); }}>Place on this map</button>{/if}<span class="grow"></span><button class="icon" title="Remove" aria-label="Remove {a.name}" onclick={() => remove(a)}><Icon name="trash" size={17} /></button></div>
+        <div class="row">{#if a.mapId !== app.table.id}<button class="btn" onclick={() => { app.selected = []; app.tool = 'select'; app.place(a.id, spots(a.side, 1)[0]!); }}>{app.table === app.map ? 'Place on this map' : "Place on the players' map"}</button>{/if}<span class="grow"></span><button class="icon" title="Remove" aria-label="Remove {a.name}" onclick={() => remove(a)}><Icon name="trash" size={17} /></button></div>
       </div>
     {/if}
   </li>

@@ -3,14 +3,14 @@
   import { app } from '../lib/store.svelte';
   import { DOORS, doorKind, OFTEN, SITES, SYMBOL_GROUPS, SYMBOLS, TERRAIN, TERRAIN_FAMILIES, TOOLS } from '../lib/content';
   import { boxOf, inRing } from '../lib/geo';
-  import { nextKey, uid, type Key } from '../lib/model';
+  import { MARKER, nextKey, uid, type Key } from '../lib/model';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import Art from './Art.svelte';
-  let { act }: { act: { remove(): void; duplicate(): void; turn(by: number): void; toggleDoor(id: string): void; openItem(i: any): void } } = $props();
+  let { act }: { act: { remove(): void; duplicate(): void; turn(by: number): void; across(): void; toggleDoor(id: string): void; openItem(i: any): void } } = $props();
   const tool = $derived(TOOLS.find((t) => t.id === app.tool)!), hex = $derived(app.map.kind === 'hex');
   const picked = $derived(app.items), one = $derived(picked.length === 1 ? picked[0] : undefined);
-  const actor = $derived(app.doc.actors.find((a) => a.id === app.actorId && a.mapId === app.map.id));
+  const actor = $derived(app.tokens.find((a) => a.id === app.actorId));
   const SHAPES = [[0, 'room', 'Rectangle'], [1, 'round', 'Round'], [6, 'hexagon', 'Six sides'], [8, 'octagon', 'Eight sides'], [-1, 'points', 'Point by point']] as const;
   const widths = [0.5, 1, 2, 3], brushes = $derived(hex ? [1, 2, 3] : [1, 2, 3, 5]);
   const sym = $derived(SYMBOLS.find((s) => s.id === app.set.symbol)), oftenSet = $derived(OFTEN.includes(app.set.symbol) ? OFTEN : [app.set.symbol, ...OFTEN.slice(0, -1)]);
@@ -36,6 +36,7 @@
     {#snippet children(close)}{#each [['cell', hex ? 'To the hex' : 'Whole squares'], ...(hex ? [] : [['half', 'Half squares']]), ['free', 'Off, place freely']] as [v, l]}<button class="btn plain left" aria-pressed={app.set.snap === v} onclick={() => { app.set.snap = v as any; close(); }}>{l}</button>{/each}{/snippet}
   </Menu>
 {/snippet}
+{#snippet across()}{#if app.copied(picked).length}<button class="btn" title="The players see it on their own map, without its keys, traps and secret doors" onclick={() => act.across()}><Icon name="party" size={16} />Copy to the players' map</button>{/if}{/snippet}
 {#snippet sizes(list: number[], value: number, set: (n: number) => void, what: string)}
   <div class="seg" role="group" aria-label={what}>{#each list as n}<button aria-pressed={value === n} title="{n} wide" aria-label="{n} wide" onclick={() => set(n)}><i class="dot" style:width="{4 + n * 3.4}px" style:height="{4 + n * 3.4}px"></i></button>{/each}</div>
 {/snippet}
@@ -44,7 +45,8 @@
 {#if app.tool === 'select' ? actor || picked.length : !(['key', 'pen', 'road', 'river'].includes(app.tool) || (hex && app.tool === 'erase'))}
 <div class="bar float" role="toolbar" aria-label="{app.tool === 'select' ? 'Selection' : tool.label} options" data-testid="options">
   {#if app.tool === 'select'}
-    {#if actor}
+    {#if actor?.id === MARKER}<strong class="cut">{actor.name}</strong><span class="small dim">Only you see this marker</span>
+    {:else if actor}
       <strong class="cut">{actor.name}</strong><button class="btn" onclick={() => app.show('party')}>Sheet</button>
       <button class="btn" onclick={() => { const id = actor.id; app.edit((d) => { delete d.actors.find((a) => a.id === id)!.mapId; }); app.actorId = ''; }}>Take off the map</button>
       {#if actor.side === 'party' && !app.doc.fight && app.here.filter((a) => a.side === 'party').length > 1}<label class="check" title="The others follow whoever you move"><input type="checkbox" bind:checked={app.set.together} />Party together</label>{/if}
@@ -53,17 +55,18 @@
       {#if one.t === 'door'}
         <button class="btn" onclick={() => act.toggleDoor(one.id)}>{one.open ? 'Shut it' : 'Open it'}</button>
         <Menu label="Kind of door">{#snippet button()}{doorKind(one.kind).label}<Icon name="down" size={16} />{/snippet}{#snippet children(close)}{#each DOORS as d}<button class="btn plain left" aria-pressed={one.kind === d.id} onclick={() => { setDoor(d.id); close(); }}>{d.label}</button>{/each}{/snippet}</Menu>
-      {:else if one.t === 'key'}<button class="btn" onclick={() => act.openItem(one)}>Notes</button>{#if one.link && app.doc.maps.some((m) => m.id === one.link)}<button class="btn" onclick={() => app.travel(one.link!)}><Icon name="link" size={16} />Go to {app.doc.maps.find((m) => m.id === one.link)!.name}</button>{/if}
+      {:else if one.t === 'key'}<button class="btn" onclick={() => act.openItem(one)}>Notes</button>{#each [app.mapFor(one.link)] as to}{#if to}<button class="btn" onclick={() => app.travel(to.id)}><Icon name="link" size={16} />Go to {to.name}</button>{/if}{/each}
       {:else if one.t === 'text'}<button class="btn" onclick={() => act.openItem(one)}>Edit words</button>
         <div class="seg" role="group" aria-label="Text size">{#each [[.4, 'S'], [.6, 'M'], [1, 'L']] as [s, l]}<button aria-pressed={one.size === s} onclick={() => app.editMap((m) => { const i = m.items.find((x) => x.id === one.id); if (i?.t === 'text') i.size = s as number; })}>{l}</button>{/each}</div>
       {:else if one.t === 'symbol'}<button class="icon" title="Turn (])" aria-label="Turn" onclick={() => act.turn(1)}><Icon name="turn" /></button>
         <div class="seg" role="group" aria-label="Symbol size">{#each [1, 2, 3] as s}<button aria-pressed={one.s === s} aria-label="{s} squares" title="{s} squares" onclick={() => app.editMap((m) => { const i = m.items.find((x) => x.id === one.id); if (i?.t === 'symbol') i.s = s; })}>{s}×</button>{/each}</div>
       {:else if inside}<button class="btn" onclick={() => act.openItem(inside!)}><Icon name="key" size={16} />Key {inside.n}</button>
       {:else if one.t === 'shape' && !one.cut && one.form !== 'corridor'}<button class="btn" onclick={numberIt}><Icon name="key" size={16} />Number it</button>{/if}
+      {@render across()}
       <button class="icon" title="Duplicate (Ctrl+D)" aria-label="Duplicate" onclick={() => act.duplicate()}><Icon name="copy" /></button>
       <button class="icon" title="Delete" aria-label="Delete" onclick={() => act.remove()}><Icon name="trash" /></button>
     {:else if picked.length}
-      <strong>{picked.length} things</strong><button class="icon" title="Duplicate (Ctrl+D)" aria-label="Duplicate" onclick={() => act.duplicate()}><Icon name="copy" /></button><button class="icon" title="Delete" aria-label="Delete" onclick={() => act.remove()}><Icon name="trash" /></button>
+      <strong>{picked.length} things</strong>{@render across()}<button class="icon" title="Duplicate (Ctrl+D)" aria-label="Duplicate" onclick={() => act.duplicate()}><Icon name="copy" /></button><button class="icon" title="Delete" aria-label="Delete" onclick={() => act.remove()}><Icon name="trash" /></button>
     {/if}
   {:else}
     {#if app.tool === 'room'}

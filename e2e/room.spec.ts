@@ -115,6 +115,40 @@ test('a player who has the book opens its map on their own device, not in the ro
   await expect(guest.getByTestId('toast')).toContainText('HB The Crypt is open in a new campaign');
 });
 
+test('the players draw a map of their own, and only the referee sees the one it is drawn from', async ({ browser }) => {
+  const { referee, guest, link } = await table(browser, 'start-dungeon'), maps = (page: Page) => page.getByRole('button', { name: 'Maps', exact: true });
+  const mapsIn = async (page: Page) => { await maps(page).click(); const all = await page.locator('.list button').allInnerTexts(); await page.keyboard.press('Escape'); return all.map((t) => t.replace(/\s+/g, ' ').trim()); };
+  await referee.getByTestId('map-file').setInputFiles({ name: 'HA.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(book('HA', 'The Vault'))) });
+  await expect(maps(guest)).toContainText('HA The Vault'); await expect.poll(() => floor(guest)).toBeGreaterThan(5000);
+  await maps(guest).click(); await expect(guest.getByRole('group', { name: 'Drawn by' })).toHaveCount(0); await guest.keyboard.press('Escape');
+  await maps(referee).click(); await referee.getByRole('group', { name: 'Drawn by' }).getByRole('button', { name: 'The players' }).click(); await saved(referee);
+  // The guest is on blank paper with the party; the referee stays where they were.
+  await expect.poll(() => floor(guest)).toBe(0); expect(await floor(referee)).toBeGreaterThan(5000);
+  expect(await mapsIn(guest)).toEqual(['Level 1', 'HA The Vault']); expect(await mapsIn(referee)).toEqual(['Level 1', 'HA The Vault Only yours', "HA The Vault Players'"]);
+  for (const page of [referee, guest]) { await page.getByRole('tab', { name: 'Party' }).click(); await expect(page.locator('aside .who')).toHaveCount(1); }
+  // What the guest draws and keys is theirs to read, and the referee's screen does not move.
+  await guest.keyboard.press('r'); await drag(guest, 620, 200, 800, 380); await saved(guest);
+  const see = (name: string) => referee.getByRole('group', { name: 'Map you see' }).getByRole('button', { name }); await expect(see('Your map')).toHaveAttribute('aria-pressed', 'true');
+  await see("Players' map").click();
+  await expect.poll(() => floor(referee)).toBe(0); await see('Your map').click(); await expect.poll(() => floor(referee)).toBeGreaterThan(5000);
+  // A room picked on the referee's map goes across, without its key.
+  const items = async () => (await mapsIn(guest)).length; expect(await items()).toBe(2);
+  const spot = await referee.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, r = c.getBoundingClientRect(), k = c.width / r.width, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let x = 1e9, y = 1e9; for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 224 && d[i + 2] === 160) { x = Math.min(x, (i / 4) % c.width); y = Math.min(y, Math.floor(i / 4 / c.width)); } return { x: x / k + r.left + 14, y: y / k + r.top + 14 }; });
+  await referee.keyboard.press('v'); await referee.mouse.click(spot.x, spot.y);
+  await referee.screenshot({ path: 'test-results/referees-own-map.png' });
+  await referee.getByRole('button', { name: "Copy to the players' map" }).click(); await saved(referee);
+  await guest.getByRole('button', { name: 'Show the whole map' }).click(); await guest.screenshot({ path: 'test-results/players-map.png' });
+  await guest.getByRole('tab', { name: 'Keys' }).click(); await expect(guest.getByText('No keys yet.')).toBeVisible();
+  // A fight runs on the players' map from either.
+  await referee.getByRole('tab', { name: 'Party' }).click(); await referee.getByLabel('Kind of foe').fill('Goblin'); await referee.keyboard.press('Enter'); await guest.getByRole('tab', { name: 'Party' }).click();
+  await expect(guest.locator('aside .who')).toHaveCount(2); await referee.getByRole('button', { name: 'Start a fight' }).click(); await referee.getByRole('button', { name: 'One by one' }).click(); await expect(guest.getByText(/^Round 1/)).toBeVisible();
+  // Coming back, a guest is on the players' map, and so is the referee until they open their own.
+  await saved(guest); await guest.goto(link); await guest.getByTestId('join-name').waitFor({ timeout: 2000 }).then(() => guest.keyboard.press('Enter')).catch(() => {}); await saved(guest); expect(await floor(guest)).toBe(0); expect(await mapsIn(guest)).toEqual(['Level 1', 'HA The Vault']);
+  // The referee shows their map after all, and everybody is on it.
+  await maps(referee).click(); await referee.getByRole('group', { name: 'Drawn by' }).getByRole('button', { name: 'The referee' }).click();
+  await expect.poll(() => floor(guest)).toBeGreaterThan(1000); expect(await mapsIn(guest)).toHaveLength(3);
+});
+
 /** Stands in for a page of the book: any page without the app, with the file setting_builder keeps a copy of, and what it last heard from the room. */
 async function sheets(browser: Browser) {
   const page = await person(browser);

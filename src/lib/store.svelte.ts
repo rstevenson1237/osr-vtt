@@ -3,12 +3,13 @@ import { current, produce, type Draft } from 'immer';
 import { createStore, del, get, keys, getMany, setMany } from 'idb-keyval';
 import { LOOKS, TERRAIN, toolsFor, type Look, type Table, type ToolId } from './content';
 import {
-  clockText, COLOURS, isWide, newCampaign, newMap, uid, type Actor, type Campaign, type Entry, type GameMap, type Item, type Passing, type Place, type Pt, type Scale, TURN, WATCH,
+  clockText, COLOURS, isWide, MARKER, markerOf, newCampaign, newMap, tableOf, uid, type Actor, type Campaign, type Entry, type GameMap, type Item, type Passing, type Place, type Pt, type Scale, TURN, WATCH,
 } from './model';
-import { cellsBetween, hexAt, hexesWithin, hexKey, inRing, itemBox, seenFrom } from './geo';
+import { cellsBetween, hexAt, hexesWithin, hexKey, inRing, itemBox, moveItem, seenFrom } from './geo';
 import { isSeen } from './draw';
 import { joinRegion, wayIn, type Region } from './region';
-import { ratio, regrid } from './scale';
+import { measured, ratio, regrid, resized } from './scale';
+import { unfound } from '../map/paint';
 import { bumped, diceText, readDice, startFields, usesActionDice } from './rules';
 import { dueIn, entering, harder, moved, passingIn, placeOf, rolled, stepOf as stepOn, unitOf, type Due } from './passing';
 import { entranceOf, march, nearestFloor, standing } from './walk';
@@ -42,7 +43,12 @@ export const partyToken = (c: Campaign): Actor => ({ id: uid(), name: 'Party', l
 
 /** The books a campaign's maps came from. */
 export const booksOf = (c: Campaign) => [...new Set(c.maps.flatMap((m) => (m.source ? [m.source.split('/')[0]!] : [])))];
-
+/** Marks what somebody at a spot of a map can see as explored, and what they passed on the way from another. `map` is the map as it was. */
+function explore(m: GameMap, map: GameMap, at: Pt, from?: Pt) {
+  if (!m.fog.on) return;
+  const seen = m.kind === 'hex' ? hexesWithin(hexAt(at[0], at[1]), m.fog.radius).map(hexKey) : cellsBetween(from ?? at, at).flatMap((p) => seenFrom(map, p, m.fog.radius));
+  for (const s of seen) m.fog.seen[s] = 1;
+}
 const summaryOf = (c: Campaign): Summary => ({ id: c.id, name: c.name, changed: c.changed, maps: c.maps.length, backedUp: c.backedUp, books: booksOf(c), ...(c.book?.id ? { book: c.book.id } : {}) });
 
 class App {
@@ -160,9 +166,24 @@ class App {
 
   get map(): GameMap { return this.doc.maps.find((m) => m.id === this.doc.mapId) ?? this.doc.maps[0]!; }
   get look(): Look { return LOOKS.find((l) => l.id === ((this.demo && this.demoLook) || this.set.look)) ?? LOOKS[0]!; }
-  get here(): Actor[] { return this.doc.actors.filter((a) => a.mapId === this.map.id); }
+  /** The map the party is on in the open place: the players' own, where they draw it themselves. */
+  get table(): GameMap { const id = tableOf(this.doc); return this.doc.maps.find((m) => m.id === id) ?? this.map; }
+  /** Everybody on the table's map. */
+  get here(): Actor[] { const id = this.table.id; return this.doc.actors.filter((a) => a.mapId === id); }
+  /** Everybody on the open map, and the party's marker on a map of the referee's own. */
+  get tokens(): Actor[] { const m = this.map, mark = markerOf(m), on = this.doc.actors.filter((a) => a.mapId === m.id); return mark ? [...on, mark] : on; }
+  /** The maps this person may open. */
+  get maps(): GameMap[] { return this.referee ? this.doc.maps : this.doc.maps.filter((m) => m.drawn === undefined); }
+  /** The map a key leads to, as this person sees that place. */
+  mapFor(id = ''): GameMap | undefined { const m = this.doc.maps.find((x) => x.id === id); return this.maps.find((x) => x.id === (this.referee ? m?.id : (m?.drawn ?? m?.id))); }
+  /** The other map of the open place: the players' own, or the referee's. */
+  get twin(): GameMap | undefined { const m = this.map; return this.doc.maps.find((x) => (m.drawn !== undefined ? x.id === m.drawn : x.drawn === m.id)); }
+  /** Unexplored ground shows through: for a moment, or because nobody else sees this map. */
+  get through() { return this.peek || this.map.drawn !== undefined; }
+  /** Whether what the referee has hidden on the open map is kept from this person. */
+  get blind() { return !this.referee && !this.map.players; }
   /** Everybody a fight here can reach: foes set waiting out of sight stay out of it until the party finds them. */
-  get facing(): Actor[] { return this.here.filter((a) => !a.waiting || isSeen(this.map, a.x, a.y)); }
+  get facing(): Actor[] { return this.here.filter((a) => !a.waiting || isSeen(this.table, a.x, a.y)); }
   get canUndo() { return (this.room ? this.#drawn : this.#undo).length > 0; }
   get canRedo() { return (this.room ? this.#redrawn : this.#redo).length > 0; }
   /** Whether this person may see what the party has not found. Alone, you are the referee. */
@@ -218,7 +239,7 @@ class App {
   /** Lets go of picked things that are no longer there. */
   #tidy() {
     if (this.selected.length) { const there = new Set(this.map.items.map((i) => i.id)); if (!this.selected.every((id) => there.has(id))) this.selected = this.selected.filter((id) => there.has(id)); }
-    if (this.actorId && !this.doc.actors.some((a) => a.id === this.actorId)) this.actorId = '';
+    if (this.actorId && this.actorId !== MARKER && !this.doc.actors.some((a) => a.id === this.actorId)) this.actorId = '';
   }
   #step(which: '#undo' | '#redo') {
     const from = which === '#undo' ? this.#undo : this.#redo, step = from[from.length - 1];
@@ -234,9 +255,11 @@ class App {
   /** Takes a new state of the campaign and keeps it. In a room that means telling the others; `quiet` keeps to yourself which map is open. */
   #put(doc: Campaign, quiet = false): Change[] {
     if (this.room) {
-      const next = ordered(doc), changes = changesIn(this.doc, next);
+      const before = this.doc, next = ordered(doc), changes = changesIn(before, next);
       this.doc = { ...next, changed: Date.now() };
-      this.room.send(quiet ? changes.filter((c) => c.kind !== 'state' || c.at[0] !== 'open') : changes);
+      // A map of the referee's own is open for them alone. The others are on the players' map of that place.
+      const was = before.maps.some((m) => m.id === before.mapId) ? tableOf(before) : '', now = tableOf(next), stay = quiet || was === now || next.maps.find((m) => m.id === now)?.drawn !== undefined;
+      this.room.send(changes.flatMap((c) => (c.kind !== 'state' || c.at[0] !== 'open' ? [c] : stay ? [] : [{ ...c, was: { mapId: was }, now: { mapId: now } }])));
       return changes;
     }
     const was = this.doc; this.doc = { ...doc, changed: Date.now() };
@@ -374,7 +397,7 @@ class App {
     const now = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (this.#goes === go) f(...a); };
     return {
       changed: now((changes: Change[]) => {
-        const next = withChanges(this.doc, changes), map = this.doc.mapId, pictured = !!this.map.image;
+        const next = this.#seated(withChanges(this.doc, changes)), map = this.doc.mapId, pictured = !!this.map.image;
         if (next === this.doc) return;
         this.doc = next;
         if (next.mapId !== map) { this.selected = []; this.tool = 'select'; this.fit(); }
@@ -389,8 +412,24 @@ class App {
       status: now((to: 'saved' | 'saving' | 'failed', why?: string) => { this.status = to; if (why) this.say(why); }),
     };
   }
+  /** The map of the referee's own that a player was last sent to. */
+  #barred = '';
+  /** What came in, open where this person belongs: the referee stays on maps of their own while the players are on theirs, and nobody else is ever on one. */
+  #seated(next: Campaign): Campaign {
+    const open = next.maps.find((m) => m.id === next.mapId), at = (m?: GameMap) => (m && m.id !== next.mapId ? { ...next, mapId: m.id } : next);
+    if (this.referee) return this.map.drawn !== undefined ? at(next.maps.find((m) => m.drawn === next.mapId)) : next;
+    if (open?.drawn === undefined) {
+      // Word that a map is open to everybody again may come after word to go there.
+      const back = next.mapId === this.doc.mapId ? next.maps.find((m) => m.id === this.#barred && m.drawn === undefined) : undefined;
+      if (back || next.mapId !== this.doc.mapId) this.#barred = '';
+      return at(back);
+    }
+    this.#barred = open.id;
+    // The players' map may still be on its way.
+    return at(next.maps.find((m) => m.id === open.drawn) ?? (this.doc.mapId === open.id ? undefined : next.maps.find((m) => m.drawn === undefined)));
+  }
   #enter({ room, doc }: { room: Room; doc: Campaign }) {
-    this.room = room; this.doc = doc; this.open = true; this.#going = 0; this.status = 'saved'; this.dialog = '';
+    this.room = room; this.doc = doc; this.doc = this.#seated(doc); this.open = true; this.#going = 0; this.status = 'saved'; this.dialog = '';
     this.#undo = []; this.#redo = []; this.#drawn = []; this.#redrawn = []; this.#group = ''; this.peek = false; this.#base = 0;
     if (!room.referee && this.tool === 'fog') this.tool = 'select';
     this.#sawRoom();
@@ -467,24 +506,29 @@ class App {
   pickSymbol(id: string) { if (id !== this.set.symbol) this.set.symbolAngle = 0; this.set.symbol = id; }
   /** Follows a key to another map. The party comes too if it is here, and arrives at the key that leads back. */
   travel(mapId: string) {
-    const from = this.doc.mapId, to = this.doc.maps.find((m) => m.id === mapId), going = this.here.filter((a) => a.side === 'party');
-    if (!to || mapId === from) return;
+    const from = [this.map.id, this.twin?.id], to = this.doc.maps.find((m) => m.id === mapId), going = this.here.filter((a) => a.side === 'party');
+    if (!to || from.includes(mapId)) return;
     if (!going.length) { this.goTo(mapId); return; }
-    const back = to.items.find((i) => i.t === 'key' && i.link === from) as { x: number; y: number } | undefined;
-    const at: Pt = back ? [back.x, back.y] : to.kind === 'hex' ? [0, 0] : entranceOf(to);
     this.edit((d) => { d.mapId = mapId; }, 'arrive');
-    this.arrive(going.map((a) => a.id), at);
+    this.#comeIn(going.map((a) => a.id), (m) => { const k = m.items.find((i) => i.t === 'key' && !!i.link && from.includes(i.link)) as { x: number; y: number } | undefined; return k && [k.x, k.y]; }, (m) => (m.kind === 'hex' ? [0, 0] : entranceOf(m)));
     this.selected = []; this.actorId = going[0]!.id; this.tool = 'select'; this.peek = false; this.endGroup(); this.fit();
     this.say(`The party goes to ${to.name}.`, { label: 'Undo', run: () => { this.undo(); this.fit(); } });
   }
-  /** Stands people round a place on the open map, as part of the change before it. */
+  /** Stands people round a place on the table's map, as part of the change before it. */
   arrive(ids: string[], at: Pt) {
-    const spots = standing(this.map, nearestFloor(this.map, at), ids.length, this.here.filter((a) => !ids.includes(a.id)).map((a) => [a.x, a.y] as Pt));
+    const map = this.table, spots = standing(map, nearestFloor(map, at), ids.length, this.here.filter((a) => !ids.includes(a.id)).map((a) => [a.x, a.y] as Pt));
     ids.forEach((id, i) => this.place(id, spots[i] ?? at, undefined, 'arrive', true));
+  }
+  /** Brings people into the open place, at the spot `find` knows or else the usual one. Where the players draw, the referee's marker comes in on the
+   * referee's map, and the party at the same spot of a map that is still blank. */
+  #comeIn(ids: string[], find: (m: GameMap) => Pt | undefined, usual: (m: GameMap) => Pt) {
+    const map = this.table, own = this.doc.maps.find((m) => m.drawn === map.id), mark = own && (find(own) ?? usual(own));
+    if (own) this.mark(mark!, own.id, 'arrive');
+    this.arrive(ids, find(map) ?? (own?.kind === map.kind && !map.items.length && !Object.keys(map.hexes).length ? mark! : usual(map)));
   }
   goTo(mapId: string) {
     if (mapId === this.doc.mapId) return;
-    this.#group = '';
+    this.#group = ''; this.#barred = '';
     // The referee takes everybody along. A player only looks for themselves.
     this.#put({ ...this.doc, mapId }, !this.referee);
     this.selected = []; this.tool = 'select'; this.peek = false; this.fit();
@@ -493,7 +537,7 @@ class App {
   bring() {
     this.edit((d) => { if (!d.actors.some((a) => a.side === 'party')) d.actors.push(partyToken(this.doc)); }, 'arrive');
     const ids = this.doc.actors.filter((a) => a.side === 'party').map((a) => a.id);
-    this.arrive(ids, wayIn(this.map)); this.endGroup();
+    this.#comeIn(ids, () => undefined, wayIn); this.endGroup();
     this.actorId = ids[0]!; this.tool = 'select'; this.fit();
   }
   /** Opens a region in this campaign, bringing in the maps it does not have yet. A party that stands somewhere stays there until asked. */
@@ -503,7 +547,7 @@ class App {
     if (got.added) this.edit((d) => { d.maps = joined.maps as Draft<GameMap>[]; d.actors = joined.actors as Draft<Actor>[]; d.mapId = got.first; }, 'arrive');
     this.#put({ ...this.doc, maps: joined.maps, actors: joined.actors, creatures: joined.creatures, places: joined.places, scales: joined.scales });
     this.goTo(got.first); this.selected = []; this.tool = 'select'; this.show('keys'); this.fit(); this.#sawRoom();
-    const party = this.doc.actors.filter((a) => a.side === 'party'), away = party.some((a) => a.mapId) && !party.some((a) => a.mapId && r.maps.some((m) => m.source === this.doc.maps.find((x) => x.id === a.mapId)?.source));
+    const party = this.doc.actors.filter((a) => a.side === 'party'), away = party.some((a) => a.mapId) && !party.some((a) => a.mapId && r.maps.some((m) => m.source === this.doc.maps.find((x) => x.drawn === a.mapId || (x.id === a.mapId && x.source))?.source));
     if (!party.some((a) => a.mapId)) this.bring(); else this.endGroup();
     this.say(`${r.name} ${got.added ? 'is in' : 'was already here, as you left it'}.${this.map.fog.on ? ' Its rooms show as the party explores.' : ''}${got.regridded[0] ? ` Its squares are now ${got.regridded[0].scale.per} ${got.regridded[0].scale.unit}, as in the setting.` : ''}${got.stale[0] ? ` ${got.stale[0].image ? `${got.stale[0].name} is still a picture here, and the setting now has it as a drawing` : `The setting now draws ${got.stale[0].name} at another scale`}: delete it here and open it again to match.` : ''}`, away ? { label: 'Bring the party in', run: () => this.bring() } : undefined);
   }
@@ -522,7 +566,58 @@ class App {
       if (!m.image) d.scales = { ...d.scales, [m.kind]: scale };
     });
   }
-  addMap(m: GameMap) { this.edit((d) => { d.maps.push(m as Draft<GameMap>); d.mapId = m.id; }); this.selected = []; this.tool = 'select'; this.fit(); }
+  /** Adds a map and opens it. What a player adds is the players' own. */
+  addMap(m: GameMap) {
+    this.edit((d) => { d.maps.push((this.referee ? m : { ...m, players: true }) as Draft<GameMap>); d.mapId = m.id; });
+    this.selected = []; this.tool = 'select'; this.fit();
+  }
+
+  // ---- who draws a map ----
+  /** The players draw the open place themselves. A blank map becomes theirs; one with something on it becomes the referee's own, and they get a blank one, on
+   * hexes for open country. Whoever they can see goes along, and the referee follows with one marker. */
+  playersDraw() {
+    const m = this.map;
+    if (!this.referee || m.players || (m.drawn !== undefined && this.twin)) return;
+    if (m.drawn === undefined && !m.items.length && !Object.keys(m.hexes).length && !m.image && !m.land) { this.editMap((x) => { x.players = true; x.fog.on = false; }); this.say(`The players draw ${m.name}.`); return; }
+    const kind = m.kind === 'hex' || (m.land && !m.land.town) ? 'hex' : 'square', on = this.doc.actors.filter((a) => a.mapId === m.id), lead = on.find((a) => a.side === 'party');
+    const theirs: GameMap = { ...measured(newMap(kind, m.name), kind === m.kind ? m.scale : this.doc.scales?.[kind]), players: true, ...(m.region ? { region: m.region } : {}) };
+    const at: Pt = lead ? [lead.x, lead.y] : (m.party ?? wayIn(m)), going = on.filter((a) => a.side === 'party' || (!a.waiting && isSeen(m, a.x, a.y))).map((a) => a.id);
+    this.edit((d) => {
+      const i = d.maps.findIndex((x) => x.id === m.id); d.maps.splice(i + 1, 0, theirs as Draft<GameMap>);
+      Object.assign(d.maps[i]!, { drawn: theirs.id, party: at, laid: [0, 0] });
+      for (const a of d.actors) if (going.includes(a.id)) a.mapId = theirs.id;
+    }, 'arrive');
+    if (kind !== m.kind) this.arrive(going, [0, 0]);
+    this.endGroup(); this.selected = []; this.actorId = ''; this.tool = 'select'; this.fit();
+    this.say(`The players draw ${m.name} on a blank map. Only you see this one.`);
+  }
+  /** The players see the referee's map of the open place again, and everybody on theirs goes to where the marker stands. What they drew stays in the list. */
+  refereeDraws() {
+    const m = this.map, own = m.drawn !== undefined ? m : this.twin, on = own ? this.doc.actors.filter((a) => a.mapId === own.drawn).map((a) => a.id) : [];
+    if (!this.referee) return;
+    this.edit((d) => { const x = d.maps.find((y) => y.id === (own ?? m).id)!; if (own) { d.mapId = own.id; delete x.drawn; delete x.party; delete x.laid; } else delete x.players; }, 'arrive');
+    if (own && on.length) this.arrive(on, own.party ?? wayIn(own));
+    this.endGroup(); this.selected = []; this.actorId = ''; this.tool = 'select'; this.fit();
+    this.say(own ? `Everybody sees your map of ${own.name}.` : `You draw ${m.name}.`);
+  }
+  /** Moves the marker of the party on a map of the referee's own, and explores that map for when the players are shown it. */
+  mark(at: Pt, on = this.map.id, group = '') {
+    const map = this.doc.maps.find((m) => m.id === on)!;
+    this.edit((d) => { const m = d.maps.find((x) => x.id === on)!; explore(m as GameMap, map, at, map.party); m.party = at; }, group);
+  }
+  /** What of these things the players may have on their map: no keys, and nothing they have yet to find. */
+  copied(items: Item[]): Item[] { return this.map.drawn !== undefined && this.twin?.kind === this.map.kind ? items.filter((i) => i.t !== 'key' && !unfound(i)) : []; }
+  /** Copies things from the referee's own map to the players', lying from the party there as they lie from the marker here. Tokens stand a square or two
+   * off, so when that comes close to where the last copy went, it goes by that and rooms side by side meet. */
+  copyAcross(items: Item[]) {
+    const own = this.map, to = this.twin, some = this.copied(items);
+    if (!to || !some.length) return;
+    const f = ratio(own.scale, to.scale) || 1, lead = this.here.find((a) => a.side === 'party'), last = own.laid ?? [0, 0];
+    const off = ([0, 1] as const).map((i) => (lead && own.party ? Math.round([lead.x, lead.y][i]! - own.party[i] * f) : last[i])) as Pt, by: Pt = off.every((n, i) => Math.abs(n - last[i]!) <= 2) ? last : off;
+    const copies = some.map((i) => { const c = structuredClone(resized(i, f)); c.id = uid(); delete c.o; delete c.of; if (c.t === 'symbol') delete c.to; moveItem(c, by[0], by[1]); return c; });
+    this.edit((d) => { d.maps.find((m) => m.id === to.id)!.items.push(...(copies as Draft<Item>[])); d.maps.find((m) => m.id === own.id)!.laid = by; });
+    this.say("Copied to the players' map, by where the party stands there.", { label: 'Undo', run: () => this.undo() });
+  }
 
   // ---- play ----
   /** Every die in the app is thrown here. Resolves when the last throw has landed. */
@@ -635,36 +730,33 @@ class App {
   setDanger(n: number) { const p = this.spot; if (p) this.#tell(0, (t) => { t.danger = n; t.last = { title: `Danger ${n}`, text: p.rows[n] ?? '' }; }, true); }
   get due(): Due | undefined { const p = this.spot; return p && dueIn(this.doc, p); }
 
-  /** Puts an actor somewhere on the open map, and explores what it can see. `from` is where the move began. */
-  place(id: string, at: Pt, from?: Pt, group = '', quiet = false) {
+  /** Puts an actor somewhere on the table's map, or on another, and explores what it can see. `from` is where the move began. */
+  place(id: string, at: Pt, from?: Pt, group = '', quiet = false, on = this.table.id) {
     if (!quiet) this.actorId = id;
+    const map = this.doc.maps.find((m) => m.id === on)!;
     this.edit((d) => {
-      const a = d.actors.find((x) => x.id === id), m = d.maps.find((x) => x.id === d.mapId)!;
+      const a = d.actors.find((x) => x.id === id), m = d.maps.find((x) => x.id === on)!;
       if (!a) return;
       [a.x, a.y] = at; a.mapId = m.id; delete a.waiting;
       if (a.side !== 'party') return;
       if (m.region && d.passing?.region !== m.region && d.places?.some((p) => p.id === m.region)) d.passing = entering(m.region, d.passing as Passing);
-      if (!m.fog.on) return;
-      const map = this.map;
-      const seen = m.kind === 'hex'
-        ? hexesWithin(hexAt(at[0], at[1]), m.fog.radius).map(hexKey)
-        : cellsBetween(from ?? at, at).flatMap((p) => seenFrom(map, p, m.fog.radius));
-      for (const s of seen) m.fog.seen[s] = 1;
+      explore(m as GameMap, map, at, from);
     }, group);
   }
   /** Whether moving this one moves the whole party. In a fight everybody moves alone. */
   leads(a?: Actor) { return !!a && a.side === 'party' && this.set.together && !this.doc.fight && this.here.filter((x) => x.side === 'party').length > 1; }
-  /** Moves somebody. The party follows its leader: one behind another on a step, gathered round after a longer move. */
+  /** Moves somebody on the open map. The party follows its leader: one behind another on a step, gathered round after a longer move. */
   walk(id: string, to: Pt, step = false) {
-    const a = this.here.find((x) => x.id === id);
+    if (id === MARKER) { this.mark(to); return; }
+    const map = this.map, here = this.doc.actors.filter((x) => x.mapId === map.id), a = here.find((x) => x.id === id);
     if (!a) return;
-    const from: Pt = [a.x, a.y], others = this.leads(a) ? this.here.filter((x) => x.side === 'party' && x.id !== id) : [], group = `walk-${uid()}`;
-    this.place(id, to, from, group);
-    if (step && this.map.kind === 'square') for (const [o, p] of march(a, to, others)) { if (o !== id) this.place(o, p, undefined, group, true); }
+    const from: Pt = [a.x, a.y], others = this.leads(a) ? here.filter((x) => x.side === 'party' && x.id !== id) : [], group = `walk-${uid()}`;
+    this.place(id, to, from, group, false, map.id);
+    if (step && map.kind === 'square') for (const [o, p] of march(a, to, others)) { if (o !== id) this.place(o, p, undefined, group, true, map.id); }
     else if (others.length) {
-      const ids = this.map.kind === 'hex' ? [id, ...others.map((o) => o.id)] : others.map((o) => o.id);
-      const taken = this.here.filter((x) => !ids.includes(x.id)).map((x) => [x.x, x.y] as Pt), spots = standing(this.map, to, ids.length, taken);
-      ids.forEach((o, i) => this.place(o, spots[i] ?? to, undefined, group, true));
+      const ids = map.kind === 'hex' ? [id, ...others.map((o) => o.id)] : others.map((o) => o.id);
+      const taken = this.doc.actors.filter((x) => x.mapId === map.id && !ids.includes(x.id)).map((x) => [x.x, x.y] as Pt), spots = standing(this.map, to, ids.length, taken);
+      ids.forEach((o, i) => this.place(o, spots[i] ?? to, undefined, group, true, map.id));
     }
     this.endGroup();
   }
