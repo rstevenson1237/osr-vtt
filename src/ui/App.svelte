@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/store.svelte';
   import { untrack } from 'svelte';
-  import { bringParty, openLinked } from '../lib/files';
+  import { bringParty, openBook, openLinked } from '../lib/files';
   import { scene } from '../lib/scenes';
   import TopBar from './TopBar.svelte';
   import Dock from './Dock.svelte';
@@ -11,6 +11,7 @@
   import Panel from './Panel.svelte';
   import Start from './Start.svelte';
   import Join from './Join.svelte';
+  import Book from './Book.svelte';
   import Export from './Export.svelte';
   import Find from './Find.svelte';
   import Help from './Help.svelte';
@@ -28,11 +29,11 @@
     s.setProperty('--font', l.font); s.colorScheme = l.scheme;
   });
   $effect(() => { app.keepSettings(); });
-  $effect(() => { if (app.room && app.characters.length && app.action) untrack(bringParty); });
-  const query = new URLSearchParams(location.search), asked = query.get('scene'), linked = query.get('open'), room = query.get('room');
+  $effect(() => { if ((app.room || app.book) && app.characters.length && app.action) untrack(bringParty); });
+  const query = new URLSearchParams(location.search), asked = query.get('scene'), linked = query.get('open'), room = query.get('room'), book = query.get('book');
   if (asked) scene(asked);
   else if (room) { app.asked = room; app.dialog = 'join'; app.ready = true; }
-  else void app.start().then(() => (linked ? openLinked(linked) : undefined));
+  else void app.start().then(() => (linked ? openLinked(linked) : book ? openBook(book, query.get('name') ?? '') : undefined));
 
   /** Whether the field in use has been typed in. Until then Ctrl+Z belongs to the map. */
   let edited = false;
@@ -85,7 +86,7 @@
     </div>
     {#if app.panel}<div class="side"><Panel /></div>{/if}
   </main>
-  {#if app.dialog === 'start'}<Start />{:else if app.dialog === 'join'}<Join />{:else if app.dialog === 'export'}<Export />{:else if app.dialog === 'find'}<Find />{:else if app.dialog === 'help'}<Help />{:else if app.dialog === 'fields'}<Fields />{/if}
+  {#if app.dialog === 'start'}<Start />{:else if app.dialog === 'join'}<Join />{:else if app.dialog === 'book'}<Book />{:else if app.dialog === 'export'}<Export />{:else if app.dialog === 'find'}<Find />{:else if app.dialog === 'help'}<Help />{:else if app.dialog === 'fields'}<Fields />{/if}
 </div>
 
 <style>

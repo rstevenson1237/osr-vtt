@@ -119,7 +119,7 @@ test('a player who has the book opens its map on their own device, not in the ro
 async function sheets(browser: Browser) {
   const page = await person(browser);
   await page.goto('/tour.html');
-  await page.evaluate(async () => { const w = window as any, file = '/osr-cloud.mjs'; w.cloud = await import(/* @vite-ignore */ file); w.hears = { changed: (all: unknown) => { w.seats = all; }, status: (now: string) => { w.status = now; }, closed: () => { w.status = 'closed'; } }; });
+  await page.evaluate(async () => { const w = window as any, file = '/osr-cloud.mjs'; w.cloud = await import(/* @vite-ignore */ file); w.hears = { changed: (all: any) => { w.seats = all.seats; w.all = all; }, status: (now: string) => { w.status = now; }, closed: () => { w.status = 'closed'; } }; });
   return page;
 }
 const hero = (id: string, name: string) => ({ id, class: 'Fighter', name, level: 2, wounds: 0, madness: 0, luck: 0, coins: 40, armorType: {}, conditions: [], weapons: [], features: [], carried: [], dice: Object.fromEntries(['combat', 'skill', 'magic'].map((k) => [k, { size: 'd6', pool: 2, ready: 2 }])) });
@@ -127,14 +127,14 @@ const seat = (page: Page, id: string) => page.evaluate((id) => (window as any).s
 
 test('a character is the same one on its sheet and at the table', async ({ browser }) => {
   const book = await sheets(browser), player = await sheets(browser), made = [hero('one', 'Brannoc'), hero('two', 'Sel')];
-  const id = await book.evaluate(async (made) => { const { cloud, hears } = window as any; await cloud.signIn(); const id = await cloud.makeRoom('The Isle', 'Referee', 'the-isle'); (window as any).party = await cloud.Party.open(id, 'Referee', hears); await (window as any).party.send(made.map((now) => ({ now }))); return id as string; }, made);
+  const id = await book.evaluate(async (made) => { const { cloud, hears } = window as any; await cloud.signIn(); const id = await cloud.makeRoom('The Isle', 'Referee', 'the-isle'); (window as any).party = await cloud.Party.open(id, 'Referee', hears); await (window as any).party.send({ characters: made.map((now) => ({ now })) }); return id as string; }, made);
   // The referee's table opens with no name asked, and the party is at it.
   await book.goto(`/?room=${id}`); await saved(book); await book.getByRole('tab', { name: 'Party' }).click();
   await expect(book.locator('aside .who')).toHaveCount(2); await expect(book.locator('aside .who').first()).toContainText('Brannoc');
   await player.evaluate(async (id) => { const w = window as any; w.party = await w.cloud.Party.open(id, 'Ada', w.hears); await w.party.claim('one'); }, id);
   await expect.poll(async () => (await seat(player, 'one'))?.player).toBe('Ada');
   // From the sheet to the token, and back.
-  await player.evaluate(async () => { const w = window as any, was = w.seats.find((s: any) => s.id === 'one').character; await w.party.send([{ was, now: { ...was, wounds: 1, coins: 7 } }]); });
+  await player.evaluate(async () => { const w = window as any, was = w.seats.find((s: any) => s.id === 'one').character; await w.party.send({ characters: [{ was, now: { ...was, wounds: 1, coins: 7 } }] }); });
   await book.locator('aside .who').first().click(); const wounds = book.getByRole('group', { name: /^Wounds of Brannoc/ });
   await expect(wounds).toHaveAccessibleName('Wounds of Brannoc, 1 of 2');
   await wounds.getByRole('button', { name: 'Wounds 2' }).click();
@@ -153,19 +153,35 @@ test('a character is the same one on its sheet and at the table', async ({ brows
 test('a player takes only a free character, and the referee frees it and deletes the room', async ({ browser }) => {
   const { referee, guest, link } = await table(browser, 'start-sample'), id = new URL(link).searchParams.get('room')!;
   const book = await sheets(browser), ada = await sheets(browser), bo = await sheets(browser);
-  await book.evaluate(async ([id, now]) => { const w = window as any; await w.cloud.signIn(); w.party = await w.cloud.Party.open(id, 'Referee', w.hears); await w.party.send([{ now }]); }, [id, hero('one', 'Brannoc')] as const);
+  await book.evaluate(async ([id, now]) => { const w = window as any; await w.cloud.signIn(); w.party = await w.cloud.Party.open(id, 'Referee', w.hears); await w.party.send({ characters: [{ now }], records: [{ path: ['notes', 'A.1', 'n'], value: { id: 'n', text: 'Secret.' } }] }); }, [id, hero('one', 'Brannoc')] as const);
   for (const [page, name] of [[ada, 'Ada'], [bo, 'Bo']] as const) await page.evaluate(async ([id, name]) => { const w = window as any; w.party = await w.cloud.Party.open(id, name, w.hears); }, [id, name] as const);
   expect((await book.evaluate(() => (window as any).cloud.myRooms())).map((r: any) => r.id)).toContain(id); expect(await ada.evaluate(() => (window as any).cloud.myRooms())).toEqual([]);
   await ada.evaluate(() => (window as any).party.claim('one')); await bo.evaluate(() => (window as any).party.claim('one'));
   await expect.poll(() => bo.evaluate(() => (window as any).status)).toBe('failed'); expect((await seat(ada, 'one')).player).toBe('Ada');
-  await ada.evaluate((now) => (window as any).party.send([{ now }]), hero('mine', 'Tamsin')); await expect.poll(async () => (await seat(book, 'mine'))?.player).toBe('Ada');
+  await ada.evaluate((now) => (window as any).party.send({ characters: [{ now }] }), hero('mine', 'Tamsin')); await expect.poll(async () => (await seat(book, 'mine'))?.player).toBe('Ada');
   await book.evaluate(() => (window as any).party.release('one')); await expect.poll(async () => (await seat(ada, 'one')).owner).toBe('');
   await book.evaluate((id) => (window as any).cloud.deleteRoom(id), id);
   for (const page of [referee, guest]) await expect(page.getByTestId('toast')).toHaveText('The referee has deleted that room.');
   await expect.poll(() => ada.evaluate(() => (window as any).status)).toBe('closed');
   const query = async (collectionId: string) => (await (await fetch('http://127.0.0.1:8080/v1/projects/demo-osr-vtt/databases/(default)/documents:runQuery', { method: 'POST', headers: { Authorization: 'Bearer owner' }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId, allDescendants: true }] } }) })).json()) as { document?: { name: string } }[];
-  const left = async () => (await Promise.all(['rooms', 'state', 'actors', 'log', 'maps', 'items', 'ground', 'characters', 'players'].map(query))).flat().flatMap((d) => (d.document?.name.includes(id) ? [d.document.name] : []));
+  const left = async () => (await Promise.all(['rooms', 'state', 'actors', 'log', 'maps', 'items', 'ground', 'characters', 'records', 'players'].map(query))).flat().flatMap((d) => (d.document?.name.includes(id) ? [d.document.name] : []));
   expect(await left()).toEqual([]);
+});
+
+test('the book and the table run on one clock, and the records are the referee\'s', async ({ browser }) => {
+  const book = await sheets(browser), other = await sheets(browser), ada = await sheets(browser);
+  const id = await book.evaluate(async () => { const w = window as any; await w.cloud.signIn(); const id = await w.cloud.makeRoom('The Isle', 'Referee', 'the-isle'); w.party = await w.cloud.Party.open(id, 'Referee', w.hears); await w.party.send({ time: { clock: 1440, timers: [{ id: 't', name: 'Torch', left: 6, every: 0 }] }, records: [{ path: ['notes', 'A.1', 'n1'], value: { id: 'n1', text: 'One' } }] }); return id as string; });
+  // A room made from the book starts its first table at the book's time, and what the table passes the book has.
+  const table = await book.context().newPage(); await table.goto(`/?room=${id}`); await saved(table); await expect(table.getByRole('button', { name: 'Clock and timers' })).toContainText('Day 2');
+  await table.getByTestId('pass').click(); await expect.poll(() => book.evaluate(() => (window as any).all.time)).toMatchObject({ clock: 1450, timers: [{ left: 5 }] });
+  await book.evaluate(() => { const w = window as any; return w.party.send({ time: { ...w.all.time, clock: 2880 } }); }); await expect(table.getByRole('button', { name: 'Clock and timers' })).toContainText('Day 3');
+  // Two devices of the referee's write to one place at once, and both hold.
+  await other.evaluate(async (id) => { const w = window as any; await w.cloud.signIn(); w.party = await w.cloud.Party.open(id, 'Referee', w.hears); }, id);
+  await Promise.all(([[book, 'n2'], [other, 'n3']] as const).map(([page, n]) => page.evaluate((n) => (window as any).party.send({ records: [{ path: ['notes', 'A.1', n], value: { id: n, text: n } }] }), n)));
+  await expect.poll(() => other.evaluate(() => Object.keys((window as any).all.records.notes['A.1']).sort())).toEqual(['n1', 'n2', 'n3']);
+  await ada.evaluate(async (id) => { const w = window as any; w.party = await w.cloud.Party.open(id, 'Ada', w.hears); }, id);
+  await expect.poll(() => ada.evaluate(() => Object.keys((window as any).all ?? {}))).toEqual(['seats']);
+  await ada.evaluate(() => (window as any).party.send({ records: [{ path: ['notes', 'A.1', 'n1'] }] })); expect(await ada.evaluate(() => (window as any).status)).toBe('failed');
 });
 
 test('a link to no room says so', async ({ browser }) => {

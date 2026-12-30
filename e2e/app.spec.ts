@@ -302,3 +302,19 @@ test('a new campaign is not called saved before it is stored', async ({ page }) 
   await page.evaluate(() => { (window as unknown as { free: boolean }).free = true; });
   await saved(page); await page.reload(); await saved(page);
 });
+
+test('a campaign and its setting\'s book share one clock and one party in this browser', async ({ page }) => {
+  const hero = { id: 'one', class: 'Fighter', name: 'Brannoc', level: 2, wounds: 0, madness: 0, luck: 0, coins: 40, armorType: {}, conditions: [], weapons: [], features: [], dice: Object.fromEntries(['combat', 'skill', 'magic'].map((k) => [k, { size: 'd6', pool: 2, ready: 2 }])) };
+  const book = () => page.evaluate(() => JSON.parse(localStorage.getItem('referee:the-isle')!)), clock = page.getByRole('button', { name: 'Clock and timers' });
+  await page.goto('/tour.html'); await page.evaluate((hero) => localStorage.setItem('referee:the-isle', JSON.stringify({ version: 1, day: 2, time: null, notes: { 'A.1': [{ id: 'n' }] }, party: [hero] })), hero);
+  await page.goto('/?book=the-isle&name=The%20Isle'); await expect(clock).toContainText('Day 2'); await expect(page.locator('aside .who')).toHaveCount(1);
+  await page.locator('aside .who').first().click(); await page.getByRole('button', { name: 'Wounds 1' }).click(); await page.getByTestId('pass').click();
+  await expect.poll(book).toMatchObject({ day: 2, time: { turn: 1 }, notes: { 'A.1': [{ id: 'n' }] }, party: [{ wounds: 1, coins: 40 }] });
+  // The book in another tab changes both. Undo here takes back only what was done here.
+  const other = await page.context().newPage(); await other.goto('/tour.html');
+  await other.evaluate(() => { const j = JSON.parse(localStorage.getItem('referee:the-isle')!); j.day = 5; j.party[0].name = 'Bran'; localStorage.setItem('referee:the-isle', JSON.stringify(j)); });
+  await expect(clock).toContainText('Day 5'); await expect(page.locator('aside .who').first()).toContainText('Bran');
+  await page.getByRole('button', { name: 'Remove Bran' }).click(); await expect(page.locator('aside .who')).toHaveCount(0); await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+  await expect(page.locator('aside .who')).toHaveCount(1); await expect(clock).toContainText('Day 5'); expect((await book()).party[0]).toMatchObject({ name: 'Bran', wounds: 1 });
+  await expect(page.getByTestId('status')).toHaveText('Saved in this browser'); await page.goto('/?book=the-isle'); await expect(clock).toContainText('Day 5'); await expect(page.locator('aside .who')).toHaveCount(1);
+});

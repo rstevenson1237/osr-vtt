@@ -38,6 +38,9 @@ service cloud.firestore {
         allow delete: if isReferee(roomId);
       }
 
+      // What the book keeps for its referee: notes, treasure, hirelings.
+      match /records/{name} { allow read, write: if isReferee(roomId); }
+
       match /state/{name}            { allow read: if signedIn(); allow write: if isIn(roomId); }
       match /actors/{id}             { allow read: if signedIn(); allow write: if isIn(roomId); }
       match /log/{id}                { allow read: if signedIn(); allow write: if isIn(roomId); }

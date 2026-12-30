@@ -41,6 +41,7 @@
       <label class="field"><span>Campaign name</span><input value={app.doc.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.edit((d) => { d.name = v; }); }} /></label>
       <button class="btn plain item" onclick={() => { close(); app.dialog = 'start'; }}><Icon name="file" />New or open…</button>
       {#if !app.room && app.open && !app.demo}<button class="btn plain item" onclick={() => { close(); app.online = true; app.dialog = 'start'; }}><Icon name="party" />Play this with others…</button>{/if}
+      {#if app.room?.referee}<button class="btn plain item" onclick={() => { close(); void app.keepCopy(); }}><Icon name="copy" />Keep a copy in this browser</button>{/if}
       <button class="btn plain item" onclick={() => { close(); backup(); }}><Icon name="export" />Download a backup</button>
       <button class="btn plain item" onclick={() => picker.click()}><Icon name="copy" />Open a backup file…</button>
       <button class="btn plain item" onclick={() => { close(); app.dialog = 'export'; }}><Icon name="image" />Save or print the map…</button>

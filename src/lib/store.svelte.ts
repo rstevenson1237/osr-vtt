@@ -15,6 +15,7 @@ import { entranceOf, march, nearestFloor, standing } from './walk';
 import { changesIn, joined, ordered, takenBack, undoable, withChanges, type Change } from './parts';
 import { fitForRoom } from './pictures';
 import type { Seat } from './cloud';
+import { carried, differs, fromBook, inCloud, isBookKey, readBook, toBook } from './book';
 import type { Person, Room, Table as RoomTable } from './room';
 import { forgetRoom, myName, roomsSeen, sawRoom, setMyName, type RoomSeen } from './seen';
 import { D6, emptyPool, roll, rollTable, type Part, type Pool, type Result, type Throw } from './dice';
@@ -23,7 +24,9 @@ import { D6, emptyPool, roll, rollTable, type Part, type Pool, type Result, type
 const db = createStore('solo-vtt', 'campaigns');
 export interface Summary { id: string; name: string; changed: number; maps: number; backedUp?: number;
   /** The books its maps came from. */
-  books?: string[] }
+  books?: string[];
+  /** The book it is one campaign with. */
+  book?: string }
 type Step = Pick<Campaign, 'maps' | 'mapId' | 'actors' | 'tables' | 'clock' | 'timers' | 'fight' | 'fields' | 'name' | 'rules' | 'passing' | 'scales'>;
 const stepOf = (c: Campaign): Step => ({ maps: c.maps, mapId: c.mapId, actors: c.actors, tables: c.tables, clock: c.clock, timers: c.timers, fight: c.fight, fields: c.fields, name: c.name, rules: c.rules, passing: c.passing, scales: c.scales });
 
@@ -33,12 +36,14 @@ const saved = <T extends object>(key: string, start: T): T => {
 };
 const dark = typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches;
 export type Tab = 'keys' | 'party' | 'tables' | 'journal';
-export type Dialog = '' | 'start' | 'export' | 'find' | 'help' | 'fields' | 'join';
+export type Dialog = '' | 'start' | 'book' | 'export' | 'find' | 'help' | 'fields' | 'join';
 
 export const partyToken = (c: Campaign): Actor => ({ id: uid(), name: 'Party', letter: 'P', color: COLOURS[3]!, side: 'party', fields: startFields(c.fields, 'party'), note: '', x: 0, y: 0 });
 
 /** The books a campaign's maps came from. */
 export const booksOf = (c: Campaign) => [...new Set(c.maps.flatMap((m) => (m.source ? [m.source.split('/')[0]!] : [])))];
+
+const summaryOf = (c: Campaign): Summary => ({ id: c.id, name: c.name, changed: c.changed, maps: c.maps.length, backedUp: c.backedUp, books: booksOf(c), ...(c.book?.id ? { book: c.book.id } : {}) });
 
 class App {
   doc = $state.raw<Campaign>(newCampaign('Untitled campaign', newMap('square', 'Level 1')));
@@ -86,7 +91,7 @@ class App {
   /** The room this campaign is played in, or null when it is only here. */
   room = $state.raw<Room | null>(null);
   people = $state.raw<Person[]>([]);
-  /** The characters its players have on their sheets. */
+  /** The characters of the room, or of the book this campaign is one with. */
   characters = $state.raw<Seat[]>([]);
   /** Tokens other people are holding, and where. */
   held = $state.raw<Record<string, Pt>>({});
@@ -117,10 +122,41 @@ class App {
     this.#channel?.addEventListener('message', async (e) => {
       if (e.data === this.doc.id && this.open && this.status !== 'saving') {
         const c = await get<Campaign>(e.data, db);
-        if (c && c.changed > this.doc.changed) { this.doc = c; this.#base = c.changed; this.#undo = []; this.#redo = []; this.say('Updated from your other tab.'); }
+        if (c && c.changed > this.doc.changed) { this.doc = c; this.#open(); this.#base = c.changed; this.#undo = []; this.#redo = []; this.say('Updated from your other tab.'); }
       }
     });
+    if (typeof addEventListener !== 'undefined') addEventListener('storage', (e) => { if (this.book && isBookKey(e.key, this.book)) this.#open(true); });
   }
+
+  // ---- one campaign with the book, in this browser ----
+  /** The book this campaign shares its clock and party with here. In a room, the room is what they share. */
+  get book() { const id = this.doc.book?.id; return id && this.open && !this.room && !this.demo && !inCloud(id) ? id : ''; }
+  /** Takes the campaign as the book has it. What changed there since is not for Undo to take back. */
+  #open(heard = false) {
+    if (!this.book) return;
+    const was = this.doc, now = fromBook(was, this.book), brought = new Set(was.book!.brought);
+    this.characters = (readBook(this.book)?.party ?? []).map((c) => ({ id: c.id, owner: '', player: '', brought: brought.has(c.id), character: c }));
+    if (now === was) return;
+    if (heard) { this.#undo = this.#undo.map((s) => carried(s, was, now)); this.#redo = this.#redo.map((s) => carried(s, was, now)); }
+    this.doc = { ...now, changed: Date.now() }; this.#later();
+  }
+  /** What the open campaign and a book do not say the same of. */
+  differs(book: string) { return differs(this.doc, book); }
+  /** Makes the open campaign one with a book from now on, by what the book says or by what this table says. No book leaves them apart. */
+  join(book: string, by: 'book' | 'table' = 'table') {
+    if (by === 'table' && book) toBook(this.doc, this.doc, book, true);
+    this.doc = { ...this.doc, book: { id: book, brought: [] }, changed: Date.now() };
+    this.#undo = []; this.#redo = []; this.#open(); this.#later();
+  }
+  /** Remembers that the table has had tokens of these characters, so that one taken off it stays off. */
+  brought(ids: string[]) {
+    if (this.room) { void this.room.brought(ids); return; }
+    if (!this.doc.book) return;
+    this.doc = { ...this.doc, book: { ...this.doc.book, brought: [...new Set([...this.doc.book.brought, ...ids])] }, changed: Date.now() };
+    this.characters = this.characters.map((c) => (ids.includes(c.id) ? { ...c, brought: true } : c)); this.#later();
+  }
+  /** Saves in a moment. */
+  #later() { this.status = 'saving'; clearTimeout(this.#timer); this.#timer = window.setTimeout(() => this.save(), 500); }
 
   get map(): GameMap { return this.doc.maps.find((m) => m.id === this.doc.mapId) ?? this.doc.maps[0]!; }
   get look(): Look { return LOOKS.find((l) => l.id === ((this.demo && this.demoLook) || this.set.look)) ?? LOOKS[0]!; }
@@ -203,11 +239,11 @@ class App {
       this.room.send(quiet ? changes.filter((c) => c.kind !== 'state' || c.at[0] !== 'open') : changes);
       return changes;
     }
-    this.doc = { ...doc, changed: Date.now() };
+    const was = this.doc; this.doc = { ...doc, changed: Date.now() };
     if (!this.open || this.demo || this.#going) return [];
-    this.status = 'saving';
-    clearTimeout(this.#timer);
-    this.#timer = window.setTimeout(() => this.save(), 500);
+    // Something typed that a sheet cannot hold goes back to what the sheet says.
+    if (this.book) { toBook(was, this.doc, this.book); this.#open(); }
+    this.#later();
     return [];
   }
   /** New things on the map. Whatever you draw yourself you have seen, so it is never hidden from you. */
@@ -254,7 +290,7 @@ class App {
       }
     } catch { /* the write below will say what is wrong */ }
     if (c.id === this.doc.id) c = this.doc;
-    const meta: Summary = { id: c.id, name: c.name, changed: c.changed, maps: c.maps.length, backedUp: c.backedUp, books: booksOf(c) };
+    const meta = summaryOf(c);
     try {
       await setMany([[c.id, c], [`meta:${c.id}`, meta]], db);
       if (this.doc.id === c.id) this.#base = c.changed;
@@ -291,7 +327,7 @@ class App {
     clearTimeout(this.#timer); this.status = 'saved'; this.#base = 0; this.toast = null;
     this.doc = c; this.open = true; this.#undo = []; this.#redo = []; this.#group = '';
     this.selected = []; this.actorId = ''; this.tool = 'select'; this.dialog = ''; this.throws = []; this.land(); this.peek = false;
-    this.fit();
+    this.characters = []; this.#open(); this.fit();
   }
   /** Leaves the tour for good: from here on everything is the reader's own, after a reload too. */
   #own() { if (this.demo) { this.demo = false; history.replaceState(null, '', location.pathname); } }
@@ -375,7 +411,7 @@ class App {
     try {
       const { Room } = await import('./room'), sent = ordered(await fitForRoom({ ...this.doc, log: this.doc.log.slice(-200) }));
       if (this.#goes !== go) return;
-      const start = this.doc, got = await Room.host(sent, this.myName || 'Referee', this.#table(go));
+      const start = this.doc, got = await Room.host(sent, this.myName || 'Referee', this.#table(go), this.doc.book?.id || undefined);
       if (this.#goes !== go || this.doc.id !== id) { got.room.leave(); return; }
       // Whatever was done here while the room was being set up goes in after it.
       const late = changesIn(ordered(start), ordered(this.doc));
@@ -393,7 +429,7 @@ class App {
     if (this.open && this.status !== 'saved') await this.save();
     this.#leave(); const go = this.#going = this.#goes;
     try {
-      const { Room } = await import('./room'), got = await Room.join(id, name, this.#table(go));
+      const { Room } = await import('./room'), got = await Room.join(id, name, this.#table(go), (book) => this.#ownTable(book));
       if (this.#goes !== go) { got.room.leave(); return; }
       this.myName = name;
       this.selected = []; this.actorId = ''; this.tool = 'select'; this.throws = []; this.land(); this.toast = null;
@@ -403,6 +439,17 @@ class App {
       this.#going = 0;
       throw e instanceof Error && !('code' in e) ? e : new Error('The room could not be reached. Check the connection and try again.');
     }
+  }
+  /** The campaign on this device that is one with a book, for a room its referee has just made there. */
+  async #ownTable(book: string): Promise<Campaign | undefined> {
+    const at = (await this.library()).find((s) => s.book === book), c = at && (await get<Campaign>(at.id, db));
+    return c && ordered(await fitForRoom({ ...c, log: c.log.slice(-200) }));
+  }
+  /** Puts the room's campaign in this browser as well. Doing it again brings that copy up to date. */
+  async keepCopy() {
+    if (!this.room) return;
+    const { id, info } = this.room, c: Campaign = { ...this.doc, id, changed: Date.now(), ...(info.book ? { book: { id: info.book, brought: this.characters.map((x) => x.id) } } : {}) };
+    try { await setMany([[id, c], [`meta:${id}`, summaryOf(c)]], db); this.say('A copy is in this browser, as the room is now.'); } catch { this.say('This browser would not save a copy. Download a backup instead.'); }
   }
   /** Rooms do not undo play. Instead the referee can clear the table: no fight, nobody's initiative, and the party back at the way in. */
   resetPlay() {

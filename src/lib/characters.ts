@@ -2,6 +2,7 @@
 // the few of its numbers that a token shows and changes. The rest of the sheet passes through here unread.
 import { readDice } from './rules';
 import { readSheet } from './sheets';
+import type { Actor } from './model';
 
 export type Character = Record<string, any> & { id: string };
 /** Whole values, each by its path in the character. A value left out is taken away. */
@@ -55,4 +56,14 @@ export function fromToken(c: Character, name: string | undefined, fields: Record
     else if (k === 'conditions') now.conditions = text.split(';').map((x) => x.trim()).filter(Boolean);
   }
   return patchOf(c, now);
+}
+/** What a change to a token changes in the character it shows. Without `was`, all that the token says. */
+export function fromSheet(c: Character, was: Actor | undefined, now: Actor): Patch {
+  return fromToken(c, was?.name === now.name ? undefined : now.name, Object.fromEntries(SHOWN.filter((k) => now.fields[k] !== undefined && was?.fields[k] !== now.fields[k]).map((k) => [k, now.fields[k]])));
+}
+/** A token with what it shows of its character. Being down of its wounds follows from them. */
+export function dressed(a: Actor, c: Character): Actor {
+  const s = shown(c); if (!s) return a;
+  const hurt = ['level', 'wounds'].some((k) => a.fields[k] !== s.fields[k]);
+  return { ...a, name: s.name, fields: { ...a.fields, ...s.fields }, down: s.down || (!hurt && a.down) || undefined };
 }

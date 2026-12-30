@@ -7,7 +7,7 @@ import {
   type DocumentData, type DocumentReference, type Query,
 } from 'firebase/firestore';
 import { actor, creatures, entry, item, map as readMap, passing, place, readFields, readFight, readTables, readTimers, scales } from './backup';
-import { fromToken, shown, SHOWN, type Character, type Patch } from './characters';
+import { fromSheet, shown, SHOWN } from './characters';
 import { charactersOf, db, EMULATED, enterRoom, firebase, makeRoom, markBrought, patchCharacter, readSeat, safe, type RoomInfo, type Seat } from './cloud';
 import { newCampaign, newMap, type Actor, type Campaign, type GameMap, type Item, type Place, type Pt } from './model';
 import { changesIn, emptyCampaign, keyOf, ordered, same, STATES, withChanges, type Change, type MapHead, type State, type StateName } from './parts';
@@ -48,7 +48,7 @@ function writesFor(room: string, changes: Change[], played: (a: Actor) => boolea
       else {
         // Only what is different, so that moving somebody and wounding them at the same moment both hold.
         const { fields: old, ...a } = c.was, { fields: now, ...b } = c.now, theirs = played(c.now);
-        // What a token shows of its character is written there (patchFor), and being down of its wounds follows from them.
+        // What a token shows of its character is written there (fromSheet), and being down of its wounds follows from them.
         const hurt = theirs && ['level', 'wounds'].some((k) => old[k] !== now[k]);
         for (const k of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof typeof b>) if (!same(a[k], b[k]) && !(theirs && (k === 'name' || (hurt && k === 'down')))) put(w, b[k], k);
         for (const k of new Set([...Object.keys(old), ...Object.keys(now)])) if (old[k] !== now[k] && !(theirs && SHOWN.includes(k))) put(w, now[k], 'fields', k);
@@ -59,10 +59,6 @@ function writesFor(room: string, changes: Change[], played: (a: Actor) => boolea
     case 'log': { const w = at('log', safe(c.at[0])); if (c.now) w.whole = { at: c.now.at, json: JSON.stringify(c.now) }; else w.gone = true; break; }
   }
   return [...all.values()];
-}
-/** What a change to a token changes in the character it shows. */
-function patchFor(c: Character, was: Actor, now: Actor): Patch {
-  return fromToken(c, was.name === now.name ? undefined : now.name, Object.fromEntries(SHOWN.filter((k) => was.fields[k] !== now.fields[k]).map((k) => [k, now.fields[k]])));
 }
 const weigh = (w: Write) => (w.gone ? 100 : JSON.stringify(w.whole ?? [...w.fields.values()].map((f) => f.value ?? '')).length);
 /** Sends the documents, as few times as the limits on one sending allow. */
@@ -149,9 +145,9 @@ export class Room {
   private constructor(readonly id: string, private uid: string, readonly info: RoomInfo, private table: Table) { this.referee = uid === info.gm; }
 
   /** Opens a room for a campaign and puts the campaign in it. */
-  static async host(c: Campaign, name: string, table: Table): Promise<{ room: Room; doc: Campaign }> {
+  static async host(c: Campaign, name: string, table: Table, book?: string): Promise<{ room: Room; doc: Campaign }> {
     const large = writesFor('large', changesIn(undefined, c)).find((w) => weigh(w) > MOST); if (large) throw new Error(large.ref.path.includes('/pictures/') ? 'A map picture in this campaign is too large for a room.' : 'This campaign holds something too large for a room.');
-    const id = await makeRoom(c.name, name);
+    const id = await makeRoom(c.name, name, book);
     await Room.#lay(id, c);
     return Room.join(id, name, table);
   }
@@ -161,7 +157,8 @@ export class Room {
     await write(rest); await write(ready);
   }
 
-  static async join(id: string, name: string, table: Table): Promise<{ room: Room; doc: Campaign }> {
+  /** `bring` finds the campaign that a book's referee has at a table of their own, for a room that has none yet. */
+  static async join(id: string, name: string, table: Table, bring?: (book: string) => Promise<Campaign | undefined>): Promise<{ room: Room; doc: Campaign }> {
     const { uid, info } = await enterRoom(id, name);
     const room = new Room(id, uid, info, table);
     try {
@@ -169,8 +166,10 @@ export class Room {
       const c = withChanges(emptyCampaign(id), early);
       if (!c.maps.length) {
         if (!room.referee) throw new Error('The referee has not opened the table yet. Try again in a moment.');
-        // A room made from a book has characters and no table. Its first sight of one is a blank map, by the book's rules.
-        room.leave(); await Room.#lay(id, ordered({ ...newCampaign(info.name, newMap('square', 'Level 1'), 'action'), id }));
+        // A room made from a book has characters and a clock, and no table. Without one to bring, it starts with a blank map, by the book's rules.
+        room.leave();
+        const own = (info.book && (await bring?.(info.book))) || { ...newCampaign(info.name, newMap('square', 'Level 1'), 'action'), clock: 0 };
+        await Room.#lay(id, ordered({ ...own, id, ...(early.some((x) => x.kind === 'state' && x.at[0] === 'time') ? { clock: c.clock, timers: c.timers, passing: c.passing } : {}) }));
         return await Room.join(id, name, table);
       }
       room.#early = null; room.#meet(name, info.gm);
@@ -265,7 +264,7 @@ export class Room {
     clearTimeout(this.#timer); this.#since = 0;
     if (!this.#queue.size) return;
     const changes = [...this.#queue.values()], writes = writesFor(this.id, changes, (a) => !!a.sheet && this.#seats.has(a.sheet)); this.#queue.clear();
-    const patches = changes.flatMap((c) => { const seat = c.kind === 'actor' && c.was && c.now?.sheet ? this.#seats.get(c.now.sheet) : undefined; return seat ? [{ token: c.at[0]!, id: seat.id, patch: patchFor(seat.character, c.was as Actor, c.now as Actor) }] : []; });
+    const patches = changes.flatMap((c) => { const seat = c.kind === 'actor' && c.was && c.now?.sheet ? this.#seats.get(c.now.sheet) : undefined; return seat ? [{ token: c.at[0]!, id: seat.id, patch: fromSheet(seat.character, c.was as Actor, c.now as Actor) }] : []; });
     const fit = writes.filter((w) => weigh(w) <= MOST);
     if (fit.length < writes.length) this.#fail('That is too large for a room, so the others will not see it. Undo it, or use a smaller one.');
     this.#sending++;

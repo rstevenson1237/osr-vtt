@@ -129,6 +129,8 @@ export interface Campaign {
   /** Its setting's scales, or the last ones chosen here. */
   scales?: Scales;
   passing?: Passing;
+  /** The setting's book it is one campaign with in this browser: they share the clock and the party. `brought` has been at the table. No id says that the two were left apart. */
+  book?: { id: string; brought: string[] };
   /** Minutes since the campaign began. */
   clock: number; timers: Timer[];
   fight?: Fight;
