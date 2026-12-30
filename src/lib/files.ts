@@ -2,7 +2,7 @@
 import { app, booksOf } from './store.svelte';
 import { isRegion, joinRegion, readRegion } from './region';
 import { readBackup } from './backup';
-import { COLOURS, newCampaign, nextLetter, uid, type Actor } from './model';
+import { COLOURS, newCampaign, newMap, nextLetter, uid, type Actor } from './model';
 import { fitted, packed, ROOM_PICTURE } from './pictures';
 import type { Seat } from './cloud';
 import { isSheetFile, readSheet, tokenOf, type Sheet } from './sheets';
@@ -33,7 +33,7 @@ async function takeRegion(j: unknown, add = false) {
   if (!add && !(app.open && (books.includes(r.book) || (app.action && !books.length)))) {
     const kept = (await app.library()).find((s) => s.books?.includes(r.book));
     if (kept) await app.openSaved(kept.id);
-    else { const c = newCampaign(r.title, r.maps[0]!, 'action'); c.maps = []; c.clock = 0; joinRegion(c, r); app.begin(c); app.openRegion(r); app.say(`${r.name} is open in a new campaign.${app.map.fog.on ? ' Its rooms show as the party explores.' : ''}`); return; }
+    else { const c = newCampaign(r.title, r.maps[0]!, 'action'); c.maps = []; c.clock = 0; c.book = { id: r.book, brought: [] }; joinRegion(c, r); app.begin(c); bringParty(); app.openRegion(r); if (app.characters.length) app.bring(); app.say(`${r.name} is open in a new campaign.${app.map.fog.on ? ' Its rooms show as the party explores.' : ''}`); return; }
   }
   app.dialog = ''; app.openRegion(r);
 }
@@ -52,8 +52,21 @@ export async function openLinked(path: string) {
     const got = await fetch(url).catch(() => null);
     if (!got?.ok) throw new Error('The map that link leads to could not be fetched.');
     const j: unknown = await got.json().catch(() => null);
-    await backToRoom(j); await takeRegion(j);
+    await backToRoom(j); await takeRegion(j); if (isRegion(j)) meetBook(readRegion(j).book);
   } catch (e) { app.say(e instanceof Error ? e.message : 'That map could not be opened.'); }
+}
+/** Opens the campaign that a book's Party page links to with ?book=: the one that is one with it, one that has its maps, or a new one. */
+export async function openBook(book: string, title: string) {
+  history.replaceState(null, '', location.pathname);
+  if (!/^[\w.-]{1,90}$/.test(book)) return;
+  const all = await app.library(), kept = all.find((s) => s.book === book) ?? all.find((s) => s.books?.includes(book));
+  if (kept) { if (!(app.open && app.doc.id === kept.id)) await app.openSaved(kept.id); app.dialog = ''; meetBook(book); } else app.begin({ ...newCampaign(title.slice(0, 200) || 'Untitled campaign', newMap('square', 'Level 1'), 'action'), clock: 0, book: { id: book, brought: [] } });
+  if (app.book) app.show('party');
+}
+/** A campaign from before the two were one: it joins the book it was opened from. Where they say different things, its player is asked which is right. */
+function meetBook(book: string) {
+  if (app.room || !app.action || app.doc.book) return;
+  if (app.differs(book).length) { app.asked = book; app.dialog = 'book'; } else app.join(book);
 }
 /** Opens a backup, or a map file from another tool. A map joins the open campaign with `add`, or else starts one. */
 export async function takeFile(input: HTMLInputElement, add = false) {
@@ -123,10 +136,10 @@ export const sheetOf = (c: Seat): Sheet | null => { const s = readSheet(c.charac
 /** The party of a room made from a book is at the table from the start. A token taken off it later stays off. */
 export function bringParty() {
   const fresh = app.characters.filter((c) => !c.brought), ids = fresh.map((c) => c.id).filter((id) => !bringing.has(id));
-  if (!ids.length || !app.room?.referee || !app.action) return;
+  if (!ids.length || !(app.room ? app.room.referee : app.book) || !app.action) return;
   for (const id of ids) bringing.add(id);
   takeSheets(fresh.filter((c) => ids.includes(c.id) && !app.doc.actors.some((a) => a.sheet === c.id)).flatMap((c) => sheetOf(c) ?? []));
-  void app.room.brought(ids);
+  app.brought(ids); if (!app.room) bringing.clear();
 }
 const bringing = new Set<string>();
 export async function takeSheetFiles(input: HTMLInputElement) {
