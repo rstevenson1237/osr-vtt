@@ -48,7 +48,9 @@ export async function signIn(): Promise<void> {
 export async function whoever(): Promise<string> { await auth.authStateReady(); return (auth.currentUser ?? (await signInAnonymously(auth)).user).uid; }
 
 // ---- rooms ----
-export interface RoomInfo { gm: string; name: string; made: number; book?: string }
+export interface RoomInfo { gm: string; name: string; made: number; book?: string;
+  /** The book has set up a table here, and lists its maps at this address on its own site. Without it a room made from a book holds the characters alone. */
+  table?: string }
 /** An id that is safe as the name of a document in either database. */
 export const safe = (id: string) => encodeURIComponent(id).replace(/[.!'()*~_]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 /** Makes a room with nobody in it but its referee, and answers its id. */
@@ -65,8 +67,10 @@ export async function enterRoom(id: string, as: string, known = false): Promise<
   if (!there) throw new Error('There is no room at that link.');
   if (there.schemaVersion !== ROOM_VERSION) throw new Error('That room was made by another version of this app and cannot be opened.');
   if (!known || there.gmUid !== uid) await setDoc(doc(db, 'rooms', id, 'players', uid), { name: as, joined: Date.now() });
-  return { uid, info: { gm: String(there.gmUid), name: String(there.name ?? 'Room'), made: Number(there.made) || 0, ...(typeof there.book === 'string' ? { book: there.book } : {}) } };
+  return { uid, info: { gm: String(there.gmUid), name: String(there.name ?? 'Room'), made: Number(there.made) || 0, ...(typeof there.book === 'string' ? { book: there.book } : {}), ...(typeof there.table === 'string' ? { table: there.table } : {}) } };
 }
+/** Sets up the table of a room made from a book, with the address of the book's list of maps, or without one takes it away. What is on it stays. */
+export async function setTable(id: string, maps = ''): Promise<void> { await updateDoc(doc(db, 'rooms', id), { table: maps || deleteField() }); }
 /** The rooms the signed-in referee has made, the latest first. */
 export async function myRooms(): Promise<{ id: string; name: string; made: number; book?: string }[]> {
   if (!(await signedIn())) return [];
@@ -111,7 +115,9 @@ function readTime(d: Record<string, any> | undefined): Time | undefined {
 const readRecords = (docs: { id: string; data(): Record<string, any> }[]): Records => Object.fromEntries(docs.map((d) => [d.id, d.data().v ?? {}]));
 
 /** All that the book has in a room. The clock and the records are the referee's, and nobody else hears them. */
-export interface Kept { seats: Seat[]; time?: Time; records?: Records }
+export interface Kept { seats: Seat[]; time?: Time; records?: Records;
+  /** Whether a table is set up here. */
+  table?: boolean }
 export interface Sends { characters?: { was?: Character; now?: Character }[]; time?: Time; records?: Patch }
 export interface Hears {
   /** Everything there is, once it has all arrived and again when some of it changes. `settled` says that none of it is still on its way out from here. */
@@ -129,7 +135,7 @@ export class Party {
   private constructor(readonly id: string, readonly uid: string, readonly info: RoomInfo, private as: string, private hears: Hears) { this.referee = uid === info.gm; }
 
   static async open(id: string, as: string, hears: Hears): Promise<Party> {
-    const { uid, info } = await enterRoom(id, as, true), p = new Party(id, uid, info, as, hears);
+    const { uid, info } = await enterRoom(id, as, true), p = new Party(id, uid, info, as, hears); p.#kept.table = !!info.table;
     setMyName(as); sawRoom({ id, name: info.name, referee: p.referee, ...(info.book ? { books: [info.book] } : {}) });
     const lost = () => p.#fail('The connection to the cloud was lost. Reload the page.');
     const waiting = new Set(p.referee ? ['seats', 'time', 'records'] : ['seats']), out = new Set<string>();
@@ -144,7 +150,7 @@ export class Party {
         onSnapshot(timeIn(id), { includeMetadataChanges: true }, (s) => heard('time', readTime(s.data()), s.metadata), lost),
         onSnapshot(recordsIn(id), { includeMetadataChanges: true }, (s) => heard('records', readRecords(s.docs), s.metadata), lost),
       ] : []),
-      onSnapshot(doc(db, 'rooms', id), (s) => { if (!s.exists() && !s.metadata.fromCache) { p.leave(); hears.closed(); } }, lost),
+      onSnapshot(doc(db, 'rooms', id), (s) => { if (!s.exists()) { if (!s.metadata.fromCache) { p.leave(); hears.closed(); } return; } const table = typeof s.data().table === 'string'; if (table !== p.#kept.table) { p.#kept = { ...p.#kept, table }; if (!waiting.size) hears.changed(p.#kept, !out.size); } }, lost),
     );
     return p;
   }
@@ -173,6 +179,8 @@ export class Party {
   claim(id: string): Promise<void> { return this.#send([updateDoc(doc(charactersOf(this.id), safe(id)), { owner: this.uid, player: this.as })]); }
   /** Frees a character, for its player or another to pick again. */
   release(id: string): Promise<void> { return this.#send([updateDoc(doc(charactersOf(this.id), safe(id)), { owner: '', player: '' })]); }
+  /** Sets up the table here, or takes it away: see setTable. */
+  setTable(maps: string): Promise<void> { return this.#send([setTable(this.id, maps)]); }
   leave() { for (const stop of this.#stops) stop(); this.#stops = []; }
 }
 const deleteDocument = async (at: DocumentReference) => { const b = writeBatch(db); b.delete(at); await b.commit(); };

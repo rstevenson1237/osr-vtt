@@ -13,6 +13,8 @@ export const scale = (v: any, or: Scale): Scale => ({ per: num(v?.per, or.per, 0
 export function item(i: any, id: string): Item | null {
   const made = plain(i, id);
   if (made && i.of) made.of = str(i.of, '', 40);
+  if (made && i.over) made.over = true;
+  if (made?.t === 'key' && typeof i.hid === 'boolean') made.hid = i.hid;
   return made;
 }
 function plain(i: any, id: string): Item | null {

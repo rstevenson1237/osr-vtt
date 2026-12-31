@@ -91,8 +91,7 @@
       delete d.fight!.declaring; const [top] = roundTurns(d as Campaign); d.fight!.who = top!.a.id;
     });
     parts.sort((a, b) => b.best - a.best);
-    void app.throwDice({ parts, say: `Round ${n}` });
-    app.log('fight', `Round ${n}`, `${parts.map((p) => `${p.who} ${p.each.join(' and ')}`).join(', ')}.${out.length ? ` No dice: ${out.join(', ')}.` : ''}`);
+    void app.toss(['fight', `Round ${n}`, `${parts.map((p) => `${p.who} ${p.each.join(' and ')}`).join(', ')}.${out.length ? ` No dice: ${out.join(', ')}.` : ''}`], [{ parts, say: `Round ${n}` }]);
   }
   /** Hands the round to a roll, or lets everybody declare again when none is left. */
   function pass(d: Draft<Campaign>, then?: Turn) {
@@ -108,7 +107,7 @@
     if (mode === 'side') {
       const s = sides();
       app.edit((d) => { d.fight = { mode, round: 1, turn: 0 }; s.set(d); });
-      void app.throwDice(...s.throws); app.log('fight', 'Initiative', s.text); return;
+      void app.toss(['fight', 'Initiative', s.text], s.throws); return;
     }
     const parts = app.facing.map((a) => ({ ...roll(initiative(a)), who: a.name, tag: a.letter, colour: a.color, id: a.id }));
     app.edit((d) => {
@@ -116,7 +115,7 @@
       d.fight = { mode, round: 1, turn: 0, who: turnOrder(d as Campaign).find((a) => !a.down)?.id };
     });
     parts.sort((a, b) => b.total - a.total);
-    void app.throwDice({ parts, say: 'Initiative' }); app.log('fight', 'Initiative', parts.map((p) => `${p.who} ${p.total}`).join(', '));
+    void app.toss(['fight', 'Initiative', parts.map((p) => `${p.who} ${p.total}`).join(', ')], [{ parts, say: 'Initiative' }]);
   }
   /** On to the next one standing; past the end a new round begins. */
   function advance(d: Draft<Campaign>) {
@@ -129,7 +128,7 @@
     if (f.mode === 'side' && f.turn >= 1) {
       const s = sides();
       app.edit((d) => { d.fight!.turn = 0; d.fight!.round++; s.set(d); });
-      void app.throwDice(...s.throws); app.log('fight', `Round ${app.doc.fight!.round}`, s.text); return;
+      void app.toss(['fight', `Round ${app.doc.fight!.round}`, s.text], s.throws); return;
     }
     app.edit((d) => { if (f.mode === 'side') d.fight!.turn++; else advance(d); });
     const a = app.doc.actors.find((x) => x.id === nowId); if (a?.mapId === app.map.id) app.lookAt(a.x, a.y);

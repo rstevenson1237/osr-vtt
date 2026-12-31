@@ -1,5 +1,5 @@
 // Where a token can stand and step. Arrow keys obey the walls; dragging never has to.
-import { crosses, doorSeg, groundOf, hexAt, hexCentre, inFloor, near, outlineSegs } from './geo';
+import { countryHex, countryMid, crosses, doorSeg, groundOf, hexAt, hexCentre, hexDistance, hexesWithin, inFloor, inHexes, near, outlineSegs } from './geo';
 import { doorKind } from './content';
 import type { Door, GameMap, Pt } from './model';
 
@@ -24,6 +24,10 @@ export function standing(map: GameMap, from: Pt, count: number, taken: Pt[], opt
     const c = hexCentre(...hexAt(from[0], from[1]));
     return Array.from({ length: count }, (_, i): Pt => (count === 1 ? c : [c[0] + 0.44 * Math.cos((i * 2 * Math.PI) / count - Math.PI / 2), c[1] + 0.44 * Math.sin((i * 2 * Math.PI) / count - Math.PI / 2)]));
   }
+  if (inHexes(map)) {
+    const c = countryHex(from), far = opts.far ?? 0, free = hexesWithin(c, far + 6).map((h) => ({ at: countryMid(h), n: hexDistance(c, h) })).filter(({ at, n }) => n >= far && !taken.some((t) => Math.hypot(t[0] - at[0], t[1] - at[1]) < 0.6));
+    return free.sort((a, b) => a.n - b.n).slice(0, count).map(({ at }) => at);
+  }
   const rings = groundOf(map), anyFloor = inFloor(rings, from[0], from[1]);
   const seen = new Set<string>(), queue: { p: Pt; n: number }[] = [{ p: cellOf(from), n: 0 }], good: Pt[] = [], spare: Pt[] = [];
   seen.add(String(queue[0]!.p));
@@ -45,6 +49,7 @@ export function standing(map: GameMap, from: Pt, count: number, taken: Pt[], opt
 /** The floor cell nearest to a point, explored if the map hides the rest. */
 export function nearestFloor(map: GameMap, to: Pt): Pt {
   if (map.kind === 'hex') return to;
+  if (inHexes(map)) return countryMid(countryHex(to));
   const rings = groundOf(map);
   if (!rings.length) return cellOf(to);
   let best: Pt = cellOf(to), d = Infinity;

@@ -34,13 +34,13 @@ export function lines(c: Ctx, items: Item[], times = 1) {
     c.beginPath(); smooth(c, l.pts); c.strokeStyle = river ? '#2f74a3' : '#6b4a2a'; c.lineWidth = (river ? .17 : .1) * t; if (!river) c.setLineDash([.28 * times, .2 * times]); c.stroke(); c.setLineDash([]);
   }
 }
-/** What is drawn and written freehand, `halo` keeping the words clear of what is under them. */
-export function writing(c: Ctx, items: Item[], ink: string, halo: string, font: string) {
-  c.strokeStyle = ink; c.lineWidth = .08; c.lineCap = 'round'; c.lineJoin = 'round';
+/** What is drawn and written freehand, `halo` keeping the words clear of what is under them. With `k`, how many pixels a square is, it stays large enough to read. */
+export function writing(c: Ctx, items: Item[], ink: string, halo: string, font: string, k = Infinity) {
+  c.strokeStyle = ink; c.lineWidth = Math.max(.08, 2.5 / k); c.lineCap = 'round'; c.lineJoin = 'round';
   for (const i of those(items, 'pen')) { c.beginPath(); smooth(c, i.pts); c.stroke(); }
   for (const i of those(items, 'text')) {
-    c.font = `500 ${i.size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.strokeStyle = halo; c.lineWidth = i.size * .28; c.strokeText(i.text, i.x, i.y); c.fillStyle = ink; c.fillText(i.text, i.x, i.y);
+    const size = Math.max(i.size, 13 / k); c.font = `500 ${size}px ${font}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.strokeStyle = halo; c.lineWidth = size * .28; c.strokeText(i.text, i.x, i.y); c.fillStyle = ink; c.fillText(i.text, i.x, i.y);
   }
 }
 /** The colours a map is drawn in: its own over a look's. */

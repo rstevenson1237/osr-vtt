@@ -18,6 +18,8 @@ export function download(name: string, data: Blob | string, type = 'application/
 }
 export const fileName = (s: string) => s.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').toLowerCase() || 'campaign';
 export function backup() {
+  // It would hold what the referee keeps from the players.
+  if (!app.referee) return;
   app.markBackedUp();
   download(`${fileName(app.doc.name)}.osrvtt.json`, JSON.stringify(app.doc));
   app.say('Backup downloaded. Keep it somewhere safe.');
@@ -30,12 +32,21 @@ function arrived({ map, walls, doors, lights }: Imported) {
 /** A region joins the open campaign with `add`. Otherwise it goes to the campaign that already holds its setting, or starts one. */
 async function takeRegion(j: unknown, add = false) {
   const r = readRegion(j), books = booksOf(app.doc);
+  if (add && app.shelf?.book === r.book) throw new Error('This table already has every map of its book. Pick one in the Maps menu.');
   if (!add && !(app.open && (books.includes(r.book) || (app.action && !books.length)))) {
     const kept = (await app.library()).find((s) => s.books?.includes(r.book));
     if (kept) await app.openSaved(kept.id);
     else { const c = newCampaign(r.title, r.maps[0]!, 'action'); c.maps = []; c.clock = 0; c.book = { id: r.book, brought: [] }; joinRegion(c, r); app.begin(c); bringParty(); app.openRegion(r); if (app.characters.length) app.bring(); app.say(`${r.name} is open in a new campaign.${app.map.fog.on ? ' Its rooms show as the party explores.' : ''}`); return; }
   }
   app.dialog = ''; app.openRegion(r);
+}
+/** Brings a region of the book that this table was set up from, and opens one of its maps. */
+export async function takeFromShelf(file: string, map: string) {
+  const shelf = app.shelf, got = await fetch(file).catch(() => null);
+  try {
+    if (!got?.ok) throw new Error('That map could not be fetched. Check the connection and try again.');
+    const r = readRegion(await got.json()); if (app.shelf === shelf) app.openRegion(r, `${r.book}/${map}`);
+  } catch (e) { app.say(e instanceof Error ? e.message : 'That map could not be opened.'); }
 }
 /** Goes back into the room that plays this region's setting, if that is where its referee last had it open. */
 async function backToRoom(j: unknown) {
@@ -102,7 +113,7 @@ export async function takeFile(input: HTMLInputElement, add = false) {
   } catch (e) { app.say(e instanceof Error ? e.message : 'That file could not be read.'); }
 }
 export function journalText(): string {
-  return `# ${app.doc.name}\n\n` + app.doc.log.map((e) => `- **${app.clockText(e.clock)}** ${e.title}${e.text && e.type !== 'roll' ? `: ${e.text}` : ''}`).join('\n') + '\n';
+  return `# ${app.doc.name}\n\n` + app.doc.log.filter((e) => app.reads(e)).map((e) => `- **${app.clockText(e.clock)}** ${e.by && e.type !== 'time' ? `${e.by}: ` : ''}${e.title}${e.text && e.type !== 'roll' ? `: ${e.text}` : ''}`).join('\n') + '\n';
 }
 
 /** Characters from the Party page come in as tokens, or bring the tokens they already have up to date. */

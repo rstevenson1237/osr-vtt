@@ -150,8 +150,8 @@ export const emptyCampaign = (id: string): Campaign => ({ ...newCampaign('Room',
 // ---- undo in a room ----
 /** A door that was only opened or shut. That is play, not drawing. */
 const shutAgain = (i: Item | undefined) => (i?.t === 'door' ? { ...i, open: undefined } : i);
-/** A map without who draws it and where the party's marker stands on it: that is play too. */
-const unplayed = (m: MapHead | undefined) => m && { ...m, players: undefined, drawn: undefined, party: undefined, laid: undefined };
+/** A map without who draws it, whether the party has been there and where the party's marker stands on it: that is play too. */
+const unplayed = (m: MapHead | undefined) => m && { ...m, been: undefined, players: undefined, drawn: undefined, party: undefined, laid: undefined };
 const drawn = (c: Change) => (c.kind === 'map' && !same(unplayed(c.was), unplayed(c.now))) || c.kind === 'hex' || (c.kind === 'item' && !same(shutAgain(c.was), shutAgain(c.now)));
 /**
  * The part of a change that Undo takes back in a room: drawing, and people removed from the campaign. Never where somebody stands,
@@ -174,7 +174,7 @@ export function takenBack(c: Campaign, step: Change[]): Change[] {
   const onMap = (id: string) => { let m = items.get(id); if (!m) items.set(id, (m = byId(maps.get(id)?.items))); return m; };
   return step.flatMap((x): Change[] => {
     switch (x.kind) {
-      case 'map': { const m = maps.get(x.at[0]), now = m && headOf(m); if (!same(unplayed(now), unplayed(x.now))) return []; return [{ ...x, was: now, now: now && x.was ? { ...x.was, players: now.players, drawn: now.drawn, party: now.party, laid: now.laid } : x.was }]; }
+      case 'map': { const m = maps.get(x.at[0]), now = m && headOf(m); if (!same(unplayed(now), unplayed(x.now))) return []; return [{ ...x, was: now, now: now && x.was ? { ...x.was, been: now.been, players: now.players, drawn: now.drawn, party: now.party, laid: now.laid } : x.was }]; }
       case 'item': {
         const now = onMap(x.at[0]).get(x.at[1]), then = x.was;
         if (!same(shutAgain(now), shutAgain(x.now))) return [];

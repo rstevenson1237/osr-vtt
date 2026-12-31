@@ -1,5 +1,5 @@
 // Paints open country: its ground, coast, heights, waters, roads and borders. paint.ts hands it every map that is land.
-import { clipped, hexAt, hexCentre, hexCorners, hexKey, inFloor, inRing, joined, lineDistance, nearestOnSeg, rect, ringSegs, boxOf, withinRing, type Box } from '../lib/geo';
+import { clipped, COUNTRY_HEX, hexAt, hexCentre, hexCorners, hexKey, inFloor, inRing, joined, lineDistance, nearestOnSeg, rect, ringSegs, boxOf, withinRing, type Box } from '../lib/geo';
 import type { GameMap, Ground, Item, Pt, Sym } from '../lib/model';
 import { TERRAIN, WET, type MapColours } from './catalog';
 import { drawGlyphs } from './glyphs';
@@ -75,7 +75,8 @@ export function country(s: Surface, map: GameMap, col: MapColours, o: GroundOpti
     heights(c, map, px);
     if (coast.length) { along(); c.lineJoin = 'round'; c.strokeStyle = '#2d3a3f'; c.lineWidth = 1.3 * px; c.stroke(); }
   }
-  if (o.grid && k > 5) { c.globalAlpha = .16; const by = o.square ?? 1, [x0, y0, x1, y1] = [Math.max(0, o.box[0]), Math.max(0, o.box[1]), Math.min(size[0], o.box[2]), Math.min(size[1], o.box[3])]; c.save(); c.scale(by, by); squares(c, [x0 / by, y0 / by, x1 / by, y1 / by], '#1d1d1d', (.7 * px) / by); c.restore(); c.globalAlpha = 1; }
+  // Hexes are the grid where there are any.
+  if (o.grid && k > 5 && !col.hexes) { c.globalAlpha = .16; const by = o.square ?? 1, [x0, y0, x1, y1] = [Math.max(0, o.box[0]), Math.max(0, o.box[1]), Math.min(size[0], o.box[2]), Math.min(size[1], o.box[3])]; c.save(); c.scale(by, by); squares(c, [x0 / by, y0 / by, x1 / by, y1 / by], '#1d1d1d', (.7 * px) / by); c.restore(); c.globalAlpha = 1; }
   const wide = Math.min(4, Math.max(.3, 15 / k));
   // A river stops at the shore it runs out over.
   c.save(); if (coast.length) { outline(c, island ? coast : [edge, ...coast]); c.clip('evenodd'); } lines(c, items.filter((i) => i.t === 'river'), wide); c.restore(); lines(c, items.filter((i) => i.t !== 'river'), wide);
@@ -105,7 +106,7 @@ export function heights(c: Ctx, map: GameMap, px: number) {
   c.globalAlpha = 1;
 }
 
-const R = 1 / Math.sqrt(3);
+const R = COUNTRY_HEX;
 /** The hexes of a map a square across each, and what lies in the middle of every one. */
 export function hexesOf(map: GameMap, laid = those(map.items, 'ground')): { at: Pt; kind: string; q: number; r: number }[] {
   const out: { at: Pt; kind: string; q: number; r: number }[] = [], [w, h] = map.land!.size, seen = new Set<string>();

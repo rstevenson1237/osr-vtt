@@ -1,5 +1,6 @@
 // Reads a backup file. Nothing in it is trusted: each part is rebuilt piece by piece, so a damaged file opens with
 // what can be saved of it and can never stop the app from starting.
+import type { Part, Throw } from './dice';
 import { RULES, TERRAIN, type Table } from './content';
 import { colour, item, list, manner, num, scale, str } from '../map/items';
 import { newCampaign, newMap, uid, type Actor, type Campaign, type Creature, type Entry, type Field, type Fight, type GameMap, type Item, type Passing, type Place, type Pt, type Scales, type Timer } from './model';
@@ -22,7 +23,7 @@ export function place(p: any): Place | null {
   if (!p || typeof p !== 'object' || !p.id || !['SAFE', 'WILD', 'DANGEROUS'].includes(p.rating) || ![4, 6, 8, 10, 12].includes(p.die)) return null;
   return { id: str(p.id, '', 200), name: str(p.name, '', 200), rating: p.rating, die: p.die, rows: rows(p.rows), weather: rows(p.weather), distance: rows(p.distance) };
 }
-export const passing = (t: any): Passing => ({ region: str(t.region, '', 200), danger: Math.round(num(t.danger, 6, 1, 6)), events: num(t.events, 0, 0), met: t.met === 'Encounter' || t.met === 'Distance' ? t.met : '', weather: { n: Math.round(num(t.weather?.n, 0, 0, 6)), until: num(t.weather?.until, 0, 0) }, last: { title: str(t.last?.title, '', 200), text: str(t.last?.text, '', 2000) } });
+export const passing = (t: any): Passing => ({ region: str(t.region, '', 200), danger: Math.round(num(t.danger, 6, 1, 6)), events: num(t.events, 0, 0), met: t.met === 'Encounter' || t.met === 'Distance' ? t.met : '', weather: { n: Math.round(num(t.weather?.n, 0, 0, 6)), until: num(t.weather?.until, 0, 0) }, last: { title: str(t.last?.title, '', 200), text: str(t.last?.text, '', 2000), ...(t.last?.secret ? { secret: true } : {}) } });
 /** One map, rebuilt from whatever was read. */
 export function map(m: any, id: string): GameMap {
   const base = newMap(m.kind === 'hex' ? 'hex' : 'square', str(m.name, 'Map', 200) || 'Map'), own = ids(), cell = /^-?\d{1,5},-?\d{1,5}$/;
@@ -32,7 +33,7 @@ export function map(m: any, id: string): GameMap {
   const im = m.image, spot = (v: any): Pt | undefined => (Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) ? [num(v[0]), num(v[1])] : undefined), party = spot(m.party), laid = spot(m.laid);
   return {
     ...base, id, ...(m.source ? { source: str(m.source, '', 200) } : {}), ...(m.region ? { region: str(m.region, '', 200) } : {}), hexes, items: list(m.items).map((i) => item(i, own(i.id))).filter((i): i is Item => !!i),
-    scale: scale(m.scale, base.scale), ...manner(m), ...(m.players ? { players: true } : {}), ...(typeof m.drawn === 'string' ? { drawn: m.drawn.slice(0, 60), ...(party ? { party } : {}), ...(laid ? { laid } : {}) } : {}),
+    scale: scale(m.scale, base.scale), ...manner(m), ...(m.players ? { players: true } : {}), ...(m.been ? { been: true } : {}), ...(typeof m.drawn === 'string' ? { drawn: m.drawn.slice(0, 60), ...(party ? { party } : {}), ...(laid ? { laid } : {}) } : {}),
     fog: { on: !!m.fog?.on, radius: num(m.fog?.radius, base.fog.radius, 0, 30), seen },
     // A picture travels inside the file. A link to somewhere else is never followed.
     ...(im && typeof im === 'object' && /^data:image\//.test(String(im.src)) ? { image: { src: String(im.src), x: num(im.x), y: num(im.y), w: num(im.w, 30, 0.1), h: num(im.h, 30, 0.1), opacity: num(im.opacity, 0.6, 0, 1), locked: !!im.locked, ...(im.ground ? { ground: true } : {}), ...(im.lines ? { lines: true } : {}) } } : {}),
@@ -48,7 +49,11 @@ export const actor = (a: any, id: string): Actor => ({
   ...(typeof a.mapId === 'string' && a.mapId ? { mapId: a.mapId } : {}), ...(Number.isFinite(a.init) ? { init: a.init } : {}), ...(typeof a.down === 'boolean' ? { down: a.down } : {}), ...(a.waiting ? { waiting: true } : {}), ...(a.ownLetter ? { ownLetter: true } : {}), ...(a.die ? { die: str(a.die, '', 60) } : {}), ...(a.sheet ? { sheet: str(a.sheet, '', 60) } : {}), ...(Array.isArray(a.rolls) ? { rolls: a.rolls.slice(0, 40).map((n: unknown) => num(n)) } : {}), ...(typeof a.pic === 'string' && a.pic.length < 2e6 && PORTRAIT.test(a.pic) ? { pic: a.pic } : {}),
 });
 export const readTimers = (v: unknown, tables: Table[], own: Ids = ids()): Timer[] => list(v, 200).map((t) => ({ id: own(t.id), name: str(t.name, 'Timer', 100), left: num(t.left, 0, 0), every: num(t.every, 0, 0), ...(tables.some((b) => b.id === t.table) ? { table: t.table } : {}), ...(Number.isFinite(t.chance) ? { chance: num(t.chance, 1, 1, 6) } : {}) }));
-export const entry = (e: any, id: string): Entry => ({ id, at: num(e.at, 0, 0, 1e14), clock: num(e.clock, 0, 0, 1e9), type: ['note', 'roll', 'table', 'time', 'fight'].includes(e.type) ? e.type : 'note', title: str(e.title), ...(e.text ? { text: str(e.text) } : {}) });
+/** Dice somebody else threw, to be shown here as well. */
+const thrown = (t: any): Throw => ({ say: str(t.say, '', 2000), parts: list(t.parts, 100).map((p): Part => ({
+  pool: { dice: [], bonus: num(p.pool?.bonus), mode: p.pool?.mode === 'each' ? 'each' : 'sum', edge: '' }, dice: list(p.dice, 100).map((d) => ({ sides: num(d.sides, 6, 2, 1000), value: num(d.value, 1, 0, 1000), dropped: !!d.dropped })),
+  total: num(p.total), title: str(p.title, '', 200), text: str(p.text, '', 400), bands: (Array.isArray(p.bands) ? p.bands : []).slice(0, 100).map((b: unknown) => str(b, '', 20)), ...(p.who ? { who: str(p.who, '', 200) } : {}), ...(p.tag ? { tag: str(p.tag, '', 20) } : {}), ...(p.colour ? { colour: colour(p.colour, '#3d4a55') } : {}) })) });
+export const entry = (e: any, id: string): Entry => ({ id, at: num(e.at, 0, 0, 1e14), clock: num(e.clock, 0, 0, 1e9), type: ['note', 'roll', 'table', 'time', 'fight'].includes(e.type) ? e.type : 'note', title: str(e.title), ...(e.text ? { text: str(e.text) } : {}), ...(e.by ? { by: str(e.by, '', 60) } : {}), ...(e.secret ? { secret: true } : {}), ...(Array.isArray(e.dice) ? { dice: list(e.dice, 10).map(thrown) } : {}) });
 /** A fight nobody rolled for is no fight. Without `actors`, what it says about them is taken as it stands. */
 export function readFight(f: any, actors?: Actor[]): Fight | undefined {
   if (!f || typeof f !== 'object' || (actors && !f.declaring && !actors.some((a) => a.init !== undefined))) return undefined;

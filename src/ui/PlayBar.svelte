@@ -9,7 +9,7 @@
   import { warmDice } from '../lib/dicebox';
   const pool = $derived(app.pool), wide = $derived(isWide(app.map));
   const spot = $derived(app.spot), unit = $derived(app.action ? unitOf(app.doc) : wide ? 'watch' : 'turn'), pips = $derived(app.action ? dots(app.doc) : null);
-  const now = $derived(spot && passingIn(app.doc, spot)), due = $derived(app.due), offered = $derived<Due[]>(spot?.rating === 'SAFE' ? ['Events'] : ['Weather', 'Encounter', 'Distance']), weather = $derived(spot ? weatherNow(app.doc, spot) : '');
+  const now = $derived.by(() => { const t = spot && passingIn(app.doc, spot); return t && t.last.secret && !app.referee ? { ...t, last: { title: '', text: '' } } : t; }), due = $derived(app.due), offered = $derived<Due[]>(spot?.rating === 'SAFE' ? ['Events'] : ['Weather', 'Encounter', 'Distance']), weather = $derived(spot ? weatherNow(app.doc, spot) : '');
   const SHAPE: Record<number, string> = { 4: '12,3 22,20 2,20', 6: '4,4 20,4 20,20 4,20', 8: '12,2 21,12 12,22 3,12', 10: '12,2 21,10 21,14 12,22 3,14 3,10', 12: '12,2 21.500,9 18,20 6,20 2.500,9', 20: '12,2 20.700,7 20.700,17 12,22 3.300,17 3.300,7', 100: '12,2 21,10 21,14 12,22 3,14 3,10' };
   const groups = $derived([...new Set(pool.dice)].sort((a, b) => a - b).map((s) => ({ s, n: pool.dice.filter((d) => d === s).length })));
   const add = (s: number) => { if (app.set.dice3d) warmDice(); if (pool.dice.length < 20) app.pool = fitting({ ...pool, dice: [...pool.dice, s] }); };
@@ -31,7 +31,8 @@
 
   <div class="dice">
     {#each SIDES as s}<button class="d" title="Add a d{s === 100 ? '%' : s}. Double-click to roll it at once." aria-label="Add d{s}" data-testid="d{s}" onclick={() => add(s)} ondblclick={() => { drop(s); rollNow(); }}><svg viewBox="0 0 24 24" width="33" height="33" aria-hidden="true"><polygon points={SHAPE[s]} /><text x="12" y={s === 4 ? 17.500 : 15.500}>{s === 100 ? '%' : s}</text></svg></button>{/each}
-    <button class="btn main roll" disabled={!pool.dice.length || app.throwing} onclick={rollNow} data-testid="roll">Roll</button>
+    <button class="btn main roll" disabled={!pool.dice.length || app.busy} onclick={rollNow} data-testid="roll">Roll</button>
+    {#if app.room && app.referee}<button class="btn plain" aria-pressed={app.secret} title={app.secret ? 'Only you see your rolls. Press to show them to everybody again' : 'Everybody sees your rolls. Press to keep the next ones to yourself. Initiative always shows'} onclick={() => (app.secret = !app.secret)} data-testid="secret">Secret</button>{/if}
   </div>
   <span class="sep"></span>
   <div class="time">
@@ -66,13 +67,13 @@
           {#if weather && !now.last.title.startsWith('Weather')}<p class="small dim">{weather}</p>{/if}
           {#if spot.rating === 'DANGEROUS'}{#if !now.last.text.startsWith('Danger') && !now.last.title.startsWith('Danger')}<p>{spot.rows[now.danger]}</p>{/if}
             <div class="row"><span class="small dim">Danger die</span><div class="seg" role="group" aria-label="Danger die">{#each [6, 5, 4, 3, 2, 1] as n}<button class="num" aria-pressed={n === now.danger} aria-label="Set Danger to {n}" onclick={() => app.setDanger(n)}>{n}</button>{/each}</div></div>
-          {:else}<div class="row wrap">{#each offered as name}<button class="btn" disabled={app.throwing} onclick={() => { close(); void app.rollDue(name); }}>Roll {name}</button>{/each}</div>{/if}
+          {:else}<div class="row wrap">{#each offered as name}<button class="btn" disabled={app.busy} onclick={() => { close(); void app.rollDue(name); }}>Roll {name}</button>{/each}</div>{/if}
         {/snippet}
       </Menu>
-      {#if due}<button class="btn due" disabled={app.throwing} title="The {due} table is due" onclick={() => app.rollDue(due)}>Roll {due}</button>{/if}
+      {#if due}<button class="btn due" disabled={app.busy} title="The {due} table is due" onclick={() => app.rollDue(due)}>Roll {due}</button>{/if}
     {/if}
-    <button class="btn" title="Pass one {unit} (.)" disabled={!!spot && app.throwing} onclick={() => app.passOne()} data-testid="pass">+1 {unit}</button>
-    {#if spot}<button class="btn main" disabled={app.throwing} title={spot.rating === 'SAFE' ? 'Roll the Difficulty die; no time passes' : `Roll the Difficulty die, and a ${unit} passes`} onclick={() => app.move()}>Move d{spot.die}</button>{/if}
+    <button class="btn" title="Pass one {unit} (.)" disabled={!!spot && app.busy} onclick={() => app.passOne()} data-testid="pass">+1 {unit}</button>
+    {#if spot}<button class="btn main" disabled={app.busy} title={spot.rating === 'SAFE' ? 'Roll the Difficulty die; no time passes' : `Roll the Difficulty die, and a ${unit} passes`} onclick={() => app.move()}>Move d{spot.die}</button>{/if}
   </div>
 </div>
 

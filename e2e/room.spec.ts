@@ -214,7 +214,7 @@ test('the book and the table run on one clock, and the records are the referee\'
   await Promise.all(([[book, 'n2'], [other, 'n3']] as const).map(([page, n]) => page.evaluate((n) => (window as any).party.send({ records: [{ path: ['notes', 'A.1', n], value: { id: n, text: n } }] }), n)));
   await expect.poll(() => other.evaluate(() => Object.keys((window as any).all.records.notes['A.1']).sort())).toEqual(['n1', 'n2', 'n3']);
   await ada.evaluate(async (id) => { const w = window as any; w.party = await w.cloud.Party.open(id, 'Ada', w.hears); }, id);
-  await expect.poll(() => ada.evaluate(() => Object.keys((window as any).all ?? {}))).toEqual(['seats']);
+  await expect.poll(() => ada.evaluate(() => Object.keys((window as any).all ?? {}).sort())).toEqual(['seats', 'table']);
   await ada.evaluate(() => (window as any).party.send({ records: [{ path: ['notes', 'A.1', 'n1'] }] })); expect(await ada.evaluate(() => (window as any).status)).toBe('failed');
 });
 
@@ -236,4 +236,56 @@ test('a guest cannot open a room or list the rooms there are, and a stranger can
   expect(await ask(`/${room}/players/${token.localId}`, 'PATCH', { name: { stringValue: 'x' } })).toBe(200);
   expect(await ask(`/${room}/state/other`, 'PATCH', { json: { stringValue: '{}' } })).toBe(200);
   expect(await ask(`/${room}`, 'PATCH', { gmUid: { stringValue: token.localId }, schemaVersion: { integerValue: '1' } })).toBe(403);
+});
+
+test('a table set up from its book lists every map of it, and what is laid on one of them never changes it', async ({ browser }) => {
+  const referee = await person(browser), guest = await person(browser), maps = (page: Page) => page.getByRole('button', { name: 'Maps', exact: true });
+  const files: Record<string, unknown> = { index: { format: 'setting-tabletop-list', setting: 'the-isle', regions: ['HA', 'HB'].map((code) => ({ code, name: code, maps: [{ id: code, name: `Vault ${code}` }] })) }, HA: book('HA', 'Vault HA'), HB: book('HB', 'Vault HB') };
+  for (const page of [referee, guest]) await page.route((u) => u.pathname.startsWith('/book/tabletop/'), (r) => r.fulfill({ json: files[/(\w+)\.json/.exec(r.request().url())![1]!] as object }));
+  // What the book does: a room for its characters, then its table.
+  await referee.goto('/'); const id = await referee.evaluate(async () => { const c = await import(/* @vite-ignore */ `${location.origin}/osr-cloud.mjs`); await c.signIn(); const id = await c.makeRoom('The Isle', 'Referee', 'the-isle'); await c.setTable(id, '/book/tabletop/index.json'); return id as string; });
+  await referee.goto(`/?room=${id}`); await referee.getByTestId('join-name').fill('Referee'); await referee.keyboard.press('Enter'); await saved(referee);
+  await expect(referee.getByTestId('toast')).toContainText('Every map of the book'); await maps(referee).click(); await expect(referee.getByTestId('shelf').getByRole('button')).toHaveCount(2);
+  await referee.getByTestId('shelf').getByRole('button', { name: 'HB Vault HB' }).click(); await expect(maps(referee)).toContainText('HB Vault HB'); await saved(referee);
+  await maps(referee).click(); await expect(referee.getByTestId('shelf').getByRole('button')).toHaveCount(1); await referee.keyboard.press('Escape');
+  await guest.goto(`/?room=${id}`); await guest.getByTestId('join-name').fill('Ada'); await guest.keyboard.press('Enter'); await saved(guest);
+  await maps(guest).click(); await expect(guest.getByTestId('shelf')).toHaveCount(0); await expect(guest.getByRole('button', { name: 'Delete this map' })).toHaveCount(0); await guest.keyboard.press('Escape');
+  for (const page of [referee, guest]) { await expect(page.getByTestId('tool-room')).toHaveCount(0); await expect(page.getByTestId('tool-erase')).toHaveCount(0); await expect(page.getByTestId('tool-pen')).toBeVisible(); await page.getByRole('tab', { name: 'Keys' }).click(); await expect(page.getByRole('button', { name: 'Add a key' })).toHaveCount(0); }
+  await guest.getByTestId('tool-text').click(); await guest.mouse.click(600, 300); await guest.keyboard.type('Trap here'); await guest.keyboard.press('Enter'); await saved(guest);
+  const before = await floor(referee); await referee.locator('aside li button.head').first().click(); await referee.locator('.host canvas').focus(); await referee.keyboard.press('Delete');
+  await expect(referee.locator('aside li')).toHaveCount(1); expect(await floor(referee)).toBeGreaterThan(before * .9);
+});
+
+test('a roll is shown to everybody under the name of who rolled, unless the referee keeps it secret', async ({ browser }) => {
+  const { referee, guest } = await table(browser, 'start-dungeon'), result = (page: Page) => page.getByTestId('result'), log = (page: Page) => page.getByRole('tabpanel').or(page.locator('aside'));
+  for (const page of [referee, guest]) await page.emulateMedia({ reducedMotion: 'reduce' });
+  await guest.getByTestId('d20').dblclick(); await expect(result(referee)).toContainText('Ada rolled'); await expect(result(guest)).toContainText('d20'); await expect(result(guest)).not.toContainText('Ada');
+  await expect(guest.getByTestId('secret')).toHaveCount(0); await expect(guest.getByTestId('roll')).toBeVisible();
+  await referee.getByTestId('secret').click(); await referee.getByTestId('d6').dblclick(); await expect(result(referee)).toContainText('d6'); await saved(referee);
+  for (const page of [referee, guest]) await page.getByRole('tab', { name: 'Journal' }).click();
+  await expect(log(referee).getByText('in secret').first()).toBeVisible();
+  await referee.getByTestId('secret').click(); await referee.getByTestId('d8').dblclick(); await expect(result(guest)).toContainText('rolled'); await expect(result(guest)).toContainText('d8');
+  await expect(log(guest).getByText('in secret')).toHaveCount(0); await expect(log(guest).getByText(/d6/)).toHaveCount(0); await expect(log(guest).getByText(/Ada:/).first()).toBeVisible();
+});
+
+test('a player who comes first waits, and comes in when the referee opens the table', async ({ browser }) => {
+  const referee = await person(browser), guest = await person(browser);
+  await referee.goto('/'); const id = await referee.evaluate(async () => { const c = await import(/* @vite-ignore */ `${location.origin}/osr-cloud.mjs`); await c.signIn(); return c.makeRoom('The Isle', 'Referee', 'the-isle'); });
+  await guest.goto(`/?room=${id}`); await guest.getByTestId('join-name').fill('Ada'); await guest.keyboard.press('Enter'); await expect(guest.getByRole('alert')).toContainText('as soon as it opens');
+  await referee.goto(`/?room=${id}`); await referee.getByTestId('join-name').fill('Referee'); await referee.keyboard.press('Enter'); await saved(referee);
+  await saved(guest); await expect(guest.getByTestId('join-name')).toHaveCount(0); await expect(referee.getByTestId('people')).toHaveText('2');
+});
+
+test('players are told of a place when the referee shows it, and of a map when they get there', async ({ browser }) => {
+  const { referee, guest } = await table(browser, 'start-sample'), menu = (page: Page) => page.getByRole('button', { name: 'Maps', exact: true });
+  await referee.getByTestId('tool-fog').click(); await referee.getByLabel('Hide unexplored').uncheck();
+  for (const page of [referee, guest]) await page.getByRole('tab', { name: 'Keys' }).click();
+  const keys = guest.locator('aside li'); await expect(keys.first()).toBeVisible(); const n = await referee.locator('aside li').count(); await expect(keys).toHaveCount(n);
+  await expect(guest.getByRole('button', { name: /Renumber/ })).toHaveCount(0);
+  await referee.locator('aside li button.head').first().click(); await referee.getByLabel('Players can see this place').uncheck(); await expect(keys).toHaveCount(n - 1);
+  await referee.getByLabel('Players can see this place').check(); await expect(keys).toHaveCount(n);
+  // A map nobody has been to is the referee's to know of.
+  const count = async (page: Page) => { await menu(page).click(); const rows = await page.locator('.item').allInnerTexts(); await page.keyboard.press('Escape'); return rows; };
+  const his = await count(referee), hers = await count(guest); expect(hers.length).toBeLessThan(his.length);
+  await guest.getByRole('button', { name: 'Campaign', exact: false }).first().click(); await expect(guest.getByRole('button', { name: 'Download a backup' })).toHaveCount(0);
 });

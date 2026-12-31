@@ -43,13 +43,13 @@
   <div class="result float pop" role="status" data-testid="result">
     {#if lone}
       <strong class="num total">{lone.title}</strong>
-      <div class="grow"><span class="small dim">{lone.text}</span>
+      <div class="grow"><span class="small dim">{shown.by ? `${shown.by} rolled ` : ''}{lone.text}</span>
         <div class="row faces">{@render faces(lone)}</div>
         {#if lone.bands.some(Boolean)}<div class="row wrap">{#each lone.bands.filter(Boolean) as b}<span class="band {b}">{names[b]}</span>{/each}</div>{/if}
       </div>
     {:else}
       <div class="grow many">
-        {#if shown.say}<p class="say">{shown.say}</p>{/if}
+        {#if shown.say || shown.by}<p class="say">{shown.by ? `${shown.by} rolled${shown.say ? ": " : ""}` : ''}{shown.say}</p>{/if}
         <ul class:pair={shown.parts.length === 2}>{#each shown.parts as p}<li><span class="chip" style:background={p.colour ?? 'var(--text)'}></span><span class="cut who">{p.who}</span><b class="num">{p.title}</b>{#if p.dice.length > 1 || p.pool.bonus}<span class="row faces">{@render faces(p)}</span>{/if}</li>{/each}</ul>
       </div>
     {/if}

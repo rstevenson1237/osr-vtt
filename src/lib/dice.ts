@@ -14,7 +14,9 @@ export interface Result { pool: Pool; dice: Die[]; total: number; title: string;
 /** One roller's share of a throw. `tag` is the letter beside the dice, so telling them apart never needs the colour. */
 export interface Part extends Result { who?: string; tag?: string; colour?: string }
 /** Dice thrown together, by one hand or by everybody at once. `say` is what came of it. */
-export interface Throw { parts: Part[]; say: string }
+export interface Throw { parts: Part[]; say: string;
+  /** Who threw them, when that was somebody else in the room. */
+  by?: string }
 
 /** The words setting_builder's dice roller uses, for the same rolls. */
 export const EDGES: Record<Edge, { label: string; hint: string }> = {
