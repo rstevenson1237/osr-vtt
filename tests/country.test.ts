@@ -84,5 +84,9 @@ describe('open country on the table', () => {
     const m = readRegion(file()).maps[0]!, keys = m.items.flatMap((i) => (i.t === 'key' ? [i.n] : []));
     expect(m).toMatchObject({ source: 's/B', region: 's/B', land: { size: [20, 14] }, fog: { on: false } }); expect(keys.sort()).toEqual(['A', 'B', 'B.1', 'B.2']); expect(regionBox(m)).toEqual([10, 0, 20, 14]); expect(wayIn(m)).toEqual([17, 3]);
   });
+  test('a place the players do not know of starts hidden, and one they do does not', () => {
+    const f = file(); Object.assign(f.maps[0]!.keys[0]!, { hidden: true }); const keys = readRegion(f).maps[0]!.items.flatMap((i) => (i.t === 'key' ? [i] : []));
+    expect(keys.find((k) => k.n === 'B.2')!.hid).toBe(true); expect(keys.find((k) => k.n === 'B.1')!.hid).toBeUndefined();
+  });
   test('it goes on the squares its setting asks for', () => { const m = readRegion(file({ per: 0.5, unit: 'miles' })).maps[0]!; expect(m).toMatchObject({ scale: { per: 0.5 }, land: { size: [40, 28] } }); expect(regionBox(m)).toEqual([20, 0, 40, 28]); });
 });

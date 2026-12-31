@@ -103,6 +103,14 @@ function readItem(json: unknown, id: string): Item | undefined { const j = parse
 /** A token somebody removed while another was changing it leaves scraps behind, which are nobody. */
 const readActor = (d: DocumentData | undefined): Actor | undefined => (d?.id && d.side && d.name ? { ...actor(d, String(d.id)), ...order(d) } : undefined);
 
+/** A room whose referee has not put a table in it yet. `opened` resolves once there is one, and `stop` gives up waiting. */
+export class NotOpen extends Error {
+  opened: Promise<void>; stop!: () => void;
+  constructor(id: string) {
+    super('The referee has not opened the table yet. You will come in as soon as it opens.');
+    this.opened = new Promise((ok) => { this.stop = onSnapshot(doc(db, 'rooms', id, 'state', 'open'), (s) => { if (s.exists() && !s.metadata.fromCache) { this.stop(); ok(); } }, () => {}); });
+  }
+}
 export interface Person { id: string; name: string; referee: boolean }
 export interface Table {
   /** Pieces that somebody else changed, or that came back as the room now has them. */
@@ -165,7 +173,7 @@ export class Room {
       const early = await room.#listen();
       const c = withChanges(emptyCampaign(id), early);
       if (!c.maps.length) {
-        if (!room.referee) throw new Error('The referee has not opened the table yet. Try again in a moment.');
+        if (!room.referee) throw new NotOpen(id);
         // A room made from a book has characters and a clock, and no table. Without one to bring, it starts with a blank map, by the book's rules.
         room.leave();
         const own = (info.book && (await bring?.(info.book))) || { ...newCampaign(info.name, newMap('square', 'Level 1'), 'action'), clock: 0 };
@@ -230,11 +238,12 @@ export class Room {
   }
   #hear(what: Query, read: (id: string, d: DocumentData | undefined) => Change[], stops = this.#stops, arrived?: () => void) {
     let first = true; this.#waiting++;
-    stops.push(onSnapshot(what, (snap) => {
+    stops.push(onSnapshot(what, { includeMetadataChanges: true }, (snap) => {
       const changes = snap.docChanges().flatMap((c) => read(c.doc.id, c.type === 'removed' ? undefined : c.doc.data()));
       if (this.#early) this.#early.push(...changes);
-      else this.#tell(changes);
-      if (first) { first = false; arrived?.(); if (!--this.#waiting) this.#whole(); }
+      else if (changes.length) this.#tell(changes);
+      // Until the server has answered, what this browser remembers of the room may be old, or nothing.
+      if (first && !snap.metadata.fromCache) { first = false; arrived?.(); if (!--this.#waiting) this.#whole(); }
     }, (e) => { this.#broke(e); if (!this.#early) this.#fail('The connection to the room was lost. Reload the page to join it again.'); }));
   }
 

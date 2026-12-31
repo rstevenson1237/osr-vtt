@@ -4,7 +4,8 @@ import { SITES, TERRAIN, type Look } from './content';
 import type { Actor, GameMap, Item, Key, Pt } from './model';
 import { groundOf, hexAt, hexCentre, hexCorners, hexKey, hexOf, itemBox } from './geo';
 import { drawGlyphs } from '../map/glyphs';
-import { coloursOf, ground, lines, squares, those, trace, writing } from '../map/paint';
+import { forPlayers } from './veil';
+import { coloursOf, ground, lines, mark, squares, those, trace, writing } from '../map/paint';
 import type { Surface } from '../map/surface';
 
 type Ctx = CanvasRenderingContext2D;
@@ -19,7 +20,9 @@ export interface PaintOptions {
   /** In the look's colours, though the map has its own. */
   plain?: boolean;
   /** Drawn for the players: nothing on it that only the referee knows. */
-  players?: boolean; images?: (src: string) => HTMLImageElement | null; onImage?: () => void;
+  players?: boolean;
+  /** Fade the places that the players have yet to be shown. */
+  veils?: boolean; images?: (src: string) => HTMLImageElement | null; onImage?: () => void;
 }
 const TAU = Math.PI * 2;
 /** The type of the look being painted. */
@@ -61,8 +64,23 @@ export const canvasSurface = (c: Ctx): Surface => ({
   },
 });
 
-/** Paints a map. Order, bottom to top: rock, image, floor, grid, walls, marks, unexplored ground, tokens, selection. */
-export function paint(c: Ctx, map: GameMap, o: PaintOptions) {
+const parted = new WeakMap<GameMap, { map: GameMap; notes: Item[] }>();
+/** A map without what was laid on top of it, and that by itself. */
+function part(map: GameMap) {
+  let got = parted.get(map); const notes = map.items.filter((i) => i.over);
+  if (!got) parted.set(map, (got = notes.length ? { map: { ...map, items: map.items.filter((i) => !i.over) }, notes } : { map, notes }));
+  return got;
+}
+/** The ink of what is laid on top of a locked map, told apart from the book's own at a glance. */
+const NOTE = '#c2261c';
+function drawNotes(c: Ctx, notes: Item[], k: number) {
+  writing(c, notes, NOTE, '#ffffffd9', FONT, k);
+  for (const i of those(notes, 'symbol')) { c.save(); c.translate(i.x, i.y); c.rotate((i.a * Math.PI) / 180); mark(canvasSurface(c), i.kind, Math.max(i.s, 15 / k), NOTE, '#ffffff'); c.restore(); }
+}
+/** Paints a map. Order, bottom to top: rock, image, floor, grid, walls, marks, unexplored ground, what was laid on top, tokens, selection. */
+export function paint(c: Ctx, whole: GameMap, o: PaintOptions) {
+  if (o.players) whole = forPlayers(whole);
+  const { map, notes } = part(whole);
   FONT = o.look.font;
   const { view: v, w, h } = o, col = coloursOf(o.plain ? { ...map, look: undefined } : map, o.look.map), dpr = c.getTransform().a, k = v.k;
   const sel = new Set(o.selected);
@@ -105,14 +123,15 @@ export function paint(c: Ctx, map: GameMap, o: PaintOptions) {
     if (img) { const [x, y] = hexCentre(q, r); c.fillStyle = '#ffffffd9'; c.beginPath(); c.arc(x, y, .5, 0, TAU); c.fill(); c.drawImage(img, x - .42, y - .42, .84, .84); }
   }
   writing(c, map.items, col.ink, map.kind === 'hex' ? '#ffffffcc' : col.floor, FONT);
-  if (o.keys !== false) for (const i of those(map.items, 'key')) drawKey(c, i, k, sel.has(i.id) ? col.select : col.ink, map.kind === 'hex' ? '#ffffff' : col.floor, map.image?.ground ? 5 : 1.7);
+  if (o.keys !== false) for (const i of those(map.items, 'key')) drawKey(o.veils && i.hid ? .5 : 1, c, i, k, sel.has(i.id) ? col.select : col.ink, map.kind === 'hex' ? '#ffffff' : col.floor, map.image?.ground ? 5 : 1.7);
 
   if (map.fog.on && (o.fog ?? 1) > 0) cover(c, map, o, dpr);
   world();
+  if (notes.length) drawNotes(c, notes, k);
   if (o.tokens) drawTokens(c, map, o, px);
   if (sel.size) {
     c.strokeStyle = col.select; c.lineWidth = 2 * px; c.lineJoin = 'round';
-    for (const i of map.items) if (sel.has(i.id)) outline(c, i, px);
+    for (const i of whole.items) if (sel.has(i.id)) outline(c, i, px);
   }
   screen();
 }
@@ -125,9 +144,9 @@ export function visibleHexes(x0: number, y0: number, x1: number, y1: number): Pt
 }
 /** Keys keep a readable size on screen when the map is far away. */
 /** Keys grow as the map shrinks, by up to `most`: further on a picture, whose squares are many and small. */
-function drawKey(c: Ctx, i: Key, k: number, ink: string, paper: string, most: number) {
+function drawKey(alpha: number, c: Ctx, i: Key, k: number, ink: string, paper: string, most: number) {
   const s = Math.min(most, Math.max(1, (most > 2 ? 24 : 29) / k));
-  c.save(); c.translate(i.x, i.y); c.scale(s, s); c.translate(-i.x, -i.y);
+  c.save(); c.globalAlpha = alpha; c.translate(i.x, i.y); c.scale(s, s); c.translate(-i.x, -i.y);
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.font = `600 .5px ${FONT}`;
   const w = Math.max(.62, c.measureText(i.n).width + .26);

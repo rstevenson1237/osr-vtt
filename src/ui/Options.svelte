@@ -3,6 +3,7 @@
   import { app } from '../lib/store.svelte';
   import { DOORS, doorKind, OFTEN, SITES, SYMBOL_GROUPS, SYMBOLS, TERRAIN, TERRAIN_FAMILIES, TOOLS } from '../lib/content';
   import { boxOf, inRing } from '../lib/geo';
+  import { isFree } from '../lib/lock';
   import { MARKER, nextKey, uid, type Key } from '../lib/model';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
@@ -27,6 +28,8 @@
   const hint = $derived(plain(app.tool !== 'select' ? (hex ? (tool.hintHex ?? tool.hint) : app.tool === 'erase' && app.set.eraseBrush ? 'Paint to fill with rock.' : tool.hint) : actor ? 'Drag to move. Arrow keys walk.' : picked.length ? '' : app.map.items.length || Object.keys(app.map.hexes).length ? '' : hex ? 'A blank region. Pick Terrain to start painting.' : 'A blank level. Pick Room to start drawing.'));
   /** The key already standing in the picked room. */
   const inside = $derived.by(() => { const r = one; return r?.t === 'shape' && !r.cut && r.form !== 'corridor' ? app.map.items.find((i): i is Key => i.t === 'key' && inRing(r.pts, i.x, i.y)) : undefined; });
+  /** What may be done to the picked things: on a map from the book, only to what was laid on top. */
+  const free = $derived(picked.some((i) => isFree(app.map, i)));
   const setDoor = (k: string) => app.editMap((m) => { for (const i of m.items) if (i.t === 'door' && app.selected.includes(i.id)) i.kind = k; });
 </script>
 
@@ -37,6 +40,7 @@
   </Menu>
 {/snippet}
 {#snippet across()}{#if app.copied(picked).length}<button class="btn" title="The players see it on their own map, without its keys, traps and secret doors" onclick={() => act.across()}><Icon name="party" size={16} />Copy to the players' map</button>{/if}{/snippet}
+{#snippet change()}{#if free}<button class="icon" title="Duplicate (Ctrl+D)" aria-label="Duplicate" onclick={() => act.duplicate()}><Icon name="copy" /></button><button class="icon" title="Delete" aria-label="Delete" onclick={() => act.remove()}><Icon name="trash" /></button>{/if}{/snippet}
 {#snippet sizes(list: number[], value: number, set: (n: number) => void, what: string)}
   <div class="seg" role="group" aria-label={what}>{#each list as n}<button aria-pressed={value === n} title="{n} wide" aria-label="{n} wide" onclick={() => set(n)}><i class="dot" style:width="{4 + n * 3.4}px" style:height="{4 + n * 3.4}px"></i></button>{/each}</div>
 {/snippet}
@@ -54,19 +58,17 @@
       <strong class="cut">{nameOf(one)}</strong>
       {#if one.t === 'door'}
         <button class="btn" onclick={() => act.toggleDoor(one.id)}>{one.open ? 'Shut it' : 'Open it'}</button>
-        <Menu label="Kind of door">{#snippet button()}{doorKind(one.kind).label}<Icon name="down" size={16} />{/snippet}{#snippet children(close)}{#each DOORS as d}<button class="btn plain left" aria-pressed={one.kind === d.id} onclick={() => { setDoor(d.id); close(); }}>{d.label}</button>{/each}{/snippet}</Menu>
-      {:else if one.t === 'key'}<button class="btn" onclick={() => act.openItem(one)}>Notes</button>{#each [app.mapFor(one.link)] as to}{#if to}<button class="btn" onclick={() => app.travel(to.id)}><Icon name="link" size={16} />Go to {to.name}</button>{/if}{/each}
-      {:else if one.t === 'text'}<button class="btn" onclick={() => act.openItem(one)}>Edit words</button>
+        {#if free}<Menu label="Kind of door">{#snippet button()}{doorKind(one.kind).label}<Icon name="down" size={16} />{/snippet}{#snippet children(close)}{#each DOORS as d}<button class="btn plain left" aria-pressed={one.kind === d.id} onclick={() => { setDoor(d.id); close(); }}>{d.label}</button>{/each}{/snippet}</Menu>{/if}
+      {:else if one.t === 'key'}<button class="btn" onclick={() => act.openItem(one)}>Notes</button>{#each [app.mapFor(one.link)] as to}{#if to}<button class="btn" onclick={() => app.travel(to.id)}><Icon name="link" size={16} />{app.named(to) ? `Go to ${to.name}` : 'Go where it leads'}</button>{/if}{/each}
+      {:else if one.t === 'text' && free}<button class="btn" onclick={() => act.openItem(one)}>Edit words</button>
         <div class="seg" role="group" aria-label="Text size">{#each [[.4, 'S'], [.6, 'M'], [1, 'L']] as [s, l]}<button aria-pressed={one.size === s} onclick={() => app.editMap((m) => { const i = m.items.find((x) => x.id === one.id); if (i?.t === 'text') i.size = s as number; })}>{l}</button>{/each}</div>
-      {:else if one.t === 'symbol'}<button class="icon" title="Turn (])" aria-label="Turn" onclick={() => act.turn(1)}><Icon name="turn" /></button>
+      {:else if one.t === 'symbol' && free}<button class="icon" title="Turn (])" aria-label="Turn" onclick={() => act.turn(1)}><Icon name="turn" /></button>
         <div class="seg" role="group" aria-label="Symbol size">{#each [1, 2, 3] as s}<button aria-pressed={one.s === s} aria-label="{s} squares" title="{s} squares" onclick={() => app.editMap((m) => { const i = m.items.find((x) => x.id === one.id); if (i?.t === 'symbol') i.s = s; })}>{s}×</button>{/each}</div>
       {:else if inside}<button class="btn" onclick={() => act.openItem(inside!)}><Icon name="key" size={16} />Key {inside.n}</button>
-      {:else if one.t === 'shape' && !one.cut && one.form !== 'corridor'}<button class="btn" onclick={numberIt}><Icon name="key" size={16} />Number it</button>{/if}
-      {@render across()}
-      <button class="icon" title="Duplicate (Ctrl+D)" aria-label="Duplicate" onclick={() => act.duplicate()}><Icon name="copy" /></button>
-      <button class="icon" title="Delete" aria-label="Delete" onclick={() => act.remove()}><Icon name="trash" /></button>
+      {:else if one.t === 'shape' && !one.cut && one.form !== 'corridor' && free}<button class="btn" onclick={numberIt}><Icon name="key" size={16} />Number it</button>{/if}
+      {@render across()}{@render change()}
     {:else if picked.length}
-      <strong>{picked.length} things</strong>{@render across()}<button class="icon" title="Duplicate (Ctrl+D)" aria-label="Duplicate" onclick={() => act.duplicate()}><Icon name="copy" /></button><button class="icon" title="Delete" aria-label="Delete" onclick={() => act.remove()}><Icon name="trash" /></button>
+      <strong>{picked.length} things</strong>{@render across()}{@render change()}
     {/if}
   {:else}
     {#if app.tool === 'room'}

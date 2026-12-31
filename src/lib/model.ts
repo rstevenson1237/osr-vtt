@@ -1,6 +1,7 @@
 // What a campaign is. Everything here is plain JSON: it is what the browser stores and what a backup file holds.
 import type { MapColours, MapKind, Table } from './content';
 import { RULES, STARTER_TABLES } from './content';
+import type { Throw } from './dice';
 
 /** Square maps use grid cells, hex maps use hex-widths-from-centre units. Never pixels. */
 export type Pt = [number, number];
@@ -25,6 +26,8 @@ export interface Area { id: string; t: 'area'; kind: 'water' | 'sky' | 'gap' | '
 export interface Text { id: string; t: 'text'; x: number; y: number; text: string; size: number }
 export interface Pen { id: string; t: 'pen'; pts: Pt[] }
 export interface Key { id: string; t: 'key'; n: string; name: string; note: string; x: number; y: number; link?: string;
+  /** Kept from the players until the referee shows it. */
+  hid?: boolean;
   /** From floor to ceiling, in the map's unit. */
   high?: number;
   /** Creatures its setting puts here, by name, and how many: 4, or 3-6. */
@@ -46,7 +49,9 @@ export interface Border { id: string; t: 'border'; pts: Pt[] }
 /** `o` is a thing's place among the others. Only rooms use it, where lists are put together from pieces that arrive in any order. */
 export type Item = (Shape | Area | Wall | Door | Sym | Text | Pen | Key | Line | Ground | Contour | Border | House) & { o?: number;
   /** The place it belongs to, by its key's number. Without one, the key that stands on a floor says it. */
-  of?: string };
+  of?: string;
+  /** Laid on top of a map that is locked (lock.ts). */
+  over?: true };
 
 export interface Scale { per: number; unit: string }
 /** What a new map of each kind starts from. */
@@ -67,6 +72,8 @@ export interface GameMap {
   land?: { base: string; size: Pt; /** A town, a village or a castle: its buildings and streets are drawn at their size. */ town?: boolean };
   /** The players' own: they draw it, and nothing on it is kept from them. */
   players?: boolean;
+  /** The party has been here, so its name is no secret. */
+  been?: boolean;
   /** The referee's alone: the players draw this place themselves, on the map with this id. That is where tokens and fights are. */
   drawn?: string;
   /** While the players draw it: where the referee's marker for the party stands, and how far off their map what was last copied to it lies. */
@@ -108,11 +115,13 @@ export interface Actor {
 export interface Timer { id: string; name: string; left: number; every: number; table?: string;
   /** With a table: how many times in six the check comes up. Left out, it always does. */
   chance?: number }
-export interface Entry { id: string; at: number; clock: number; type: 'note' | 'roll' | 'table' | 'time' | 'fight'; title: string; text?: string }
+export interface Entry { id: string; at: number; clock: number; type: 'note' | 'roll' | 'table' | 'time' | 'fight'; title: string; text?: string;
+  /** In a room: whose it is, the dice thrown for it, and whether only the referee is to see it. */
+  by?: string; dice?: Throw[]; secret?: boolean }
 /** A setting's region, and what passing time rolls there: rows is its d6 table of Events, Encounters or Danger. */
 export interface Place { id: string; name: string; rating: 'SAFE' | 'WILD' | 'DANGEROUS'; die: number; rows: Record<string, string>; weather: Record<string, string>; distance: Record<string, string> }
 /** How things stand in the region the party is in. `events` is the day Events was last rolled in this stay, and `met` what a FAILURE in the wild has still to roll. */
-export interface Passing { region: string; danger: number; events: number; met: '' | 'Encounter' | 'Distance'; weather: { n: number; until: number }; last: { title: string; text: string } }
+export interface Passing { region: string; danger: number; events: number; met: '' | 'Encounter' | 'Distance'; weather: { n: number; until: number }; last: { title: string; text: string; /** Rolled in secret. */ secret?: boolean } }
 export interface Fight { mode: 'side' | 'each'; round: number; turn: number; first?: 'party' | 'foe';
   /** Whose turn it is when everybody acts alone. */
   who?: string;

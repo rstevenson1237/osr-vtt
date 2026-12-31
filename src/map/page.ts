@@ -74,7 +74,7 @@ export function page(map: GameMap, places: Place[], ask: PageAsk): { svg: string
     frame(fx, fy, w, 45 * u);
     const room = w - 52 * u, n = [40, 30, 20, 10, 8, 6, 5, 4, 3, 2, 1, .5, .2, .1].find((v) => v * square * k <= room) ?? .1, long = Math.min(room, n * square * k), bar = fx + 10 * u, top = fy + 18 * u, parts = n > 1 ? 2 : 1, measure = (v: number) => `${Math.round(v * 100) / 100} ${v === 1 ? map.scale.unit.replace(/s$/, '') : map.scale.unit}`;
     for (let i = 0; i < parts; i++) { c.beginPath(); c.rect(bar + (long / parts) * i, top, long / parts, 4.5 * u); c.fillStyle = i ? '#ffffff' : col.ink; c.fill(); c.strokeStyle = col.ink; c.lineWidth = .8 * u; c.stroke(); }
-    words('0', bar, top - 7 * u, 10.5 * u, true); words(measure(n * square * map.scale.per), bar + long, top - 7 * u, 10.5 * u, true); words(`1 square is ${measure(square * map.scale.per)}`, bar - 2 * u, top + 16 * u, 10 * u);
+    words('0', bar, top - 7 * u, 10.5 * u, true); words(measure(n * square * map.scale.per), bar + long, top - 7 * u, 10.5 * u, true); words(`1 ${col.hexes && land && !land.town ? `hex is ${measure(map.scale.per)}` : `square is ${measure(square * map.scale.per)}`}`, bar - 2 * u, top + 16 * u, 10 * u);
     const nx = fx + w - 13 * u; c.beginPath(); c.moveTo(nx, fy + 6 * u); c.lineTo(nx + 5 * u, fy + 21 * u); c.lineTo(nx, fy + 17.5 * u); c.lineTo(nx - 5 * u, fy + 21 * u); c.closePath(); c.fillStyle = col.ink; c.fill(); words('N', nx, fy + 29 * u, 10.5 * u, true);
   }
   function key(fx: number, fy: number, b: { h: number; w: number; rows: number }, cols: number) {

@@ -4,7 +4,7 @@
   import { download, fileName, journalText } from '../lib/files';
   import Icon from './Icon.svelte';
   let only = $state(false), limit = $state(200), list: HTMLDivElement;
-  const all = $derived(app.doc.log.filter((e) => (!only || e.type === 'note') && !app.hushed(e))), shown = $derived(all.slice(-limit));
+  const all = $derived(app.doc.log.filter((e) => (!only || e.type === 'note') && !app.hushed(e) && app.reads(e))), shown = $derived(all.slice(-limit));
   const ICON = { note: 'pen', roll: 'dice', table: 'table', time: 'clock', fight: 'swords' } as const;
   $effect(() => { void app.doc.log.length; void only; if (list) list.scrollTop = list.scrollHeight; });
   function send(e?: Event) {
@@ -21,7 +21,7 @@
   {#if all.length > limit}<button class="btn plain" onclick={() => (limit += 400)}>Show older</button>{/if}
   {#each shown as e, i (e.id)}
     {#if !i || shown[i - 1]!.clock !== e.clock}<p class="when small dim num">{app.clockText(e.clock)}</p>{/if}
-    <div class="e {e.type}">{#if e.type !== 'note'}<Icon name={ICON[e.type]} size={16} />{/if}<p><span class="t">{e.title}</span>{#if e.text}<span class:dim={e.type === 'roll'}>{e.type !== 'roll' ? ` ${e.text}` : e.text.includes(' ') ? ` (${e.text})` : ''}</span>{/if}</p>
+    <div class="e {e.type}">{#if e.type !== 'note'}<Icon name={ICON[e.type]} size={16} />{/if}<p>{#if e.by && e.type !== 'time'}<span class="dim">{e.by}{e.secret ? ', in secret' : ''}: </span>{:else if e.secret}<span class="dim">In secret: </span>{/if}<span class="t">{e.title}</span>{#if e.text}<span class:dim={e.type === 'roll'}>{e.type !== 'roll' ? ` ${e.text}` : e.text.includes(' ') ? ` (${e.text})` : ''}</span>{/if}</p>
       <button class="icon tight del" aria-label="Delete entry" title="Delete entry" onclick={() => app.unlog(e.id)}><Icon name="x" size={14} /></button></div>
   {:else}<p class="empty">Rolls, tables and time land here by themselves. Write what happened between them.</p>{/each}
 </div>

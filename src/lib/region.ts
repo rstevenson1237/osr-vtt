@@ -18,7 +18,7 @@ export interface Region { book: string; title: string; name: string;
   scales: Scales }
 const FORMAT = 'setting-tabletop';
 const list = (v: unknown): any[] => (Array.isArray(v) ? v.slice(0, 5000).filter((x) => x && typeof x === 'object') : []);
-const slug = (v: unknown) => String(v ?? '').replace(/[^\w.-]+/g, '-').slice(0, 90);
+export const slug = (v: unknown) => String(v ?? '').replace(/[^\w.-]+/g, '-').slice(0, 90);
 
 export const isRegion = (j: any): boolean => !!j && typeof j === 'object' && j.format === FORMAT;
 
@@ -41,7 +41,8 @@ export function readRegion(j: any): Region {
     }
     for (const k of list(m.keys)) {
       const drawn = items.find((i): i is Key => i.t === 'key' && i.n === k.code), id = drawn?.id ?? uid(), to = Array.isArray(k.to) ? k.to.filter((t: unknown): t is string => typeof t === 'string').slice(0, 20) : [];
-      if (drawn) Object.assign(drawn, { name: k.name, note: k.note, who: k.creatures }); else items.push({ id, t: 'key', n: k.code, name: k.name, note: k.note, x: k.x, y: k.y, who: k.creatures });
+      const hid = made.land && k.hidden === true ? { hid: true } : {};
+      if (drawn) Object.assign(drawn, { name: k.name, note: k.note, who: k.creatures, ...hid }); else items.push({ id, t: 'key', n: k.code, name: k.name, note: k.note, x: k.x, y: k.y, who: k.creatures, ...hid });
       if (to.length) leads.set(id, to);
     }
     const map = clean({ ...base, scale: m.scale, items, source: `${book}/${slug(m.id)}`, ...(here ? { region: here.id } : {}) }, base.id);
@@ -84,7 +85,7 @@ export function joinRegion(c: Campaign, r: Region): { first: string; added: numb
   }
   c.scales = { ...c.scales, ...r.scales };
   if (r.place) c.places = [...(c.places ?? []).filter((p) => p.id !== r.place!.id), r.place];
-  for (const m of r.maps) for (const k of keysOf(m)) { const old = c.maps.find((x) => x.source === m.source)?.items.find((i): i is Key => i.t === 'key' && i.n === k.n); if (old && k.who) old.who = k.who; }
+  for (const m of r.maps) for (const k of keysOf(m)) { const old = c.maps.find((x) => x.source === m.source)?.items.find((i): i is Key => i.t === 'key' && i.n === k.n); if (old && k.who) old.who = k.who; if (old && k.hid && old.hid === undefined) old.hid = true; }
   c.maps.push(...fresh);
   if (r.creatures.length) c.creatures = [...(c.creatures ?? []).filter((x) => !r.creatures.some((y) => y.name === x.name)), ...r.creatures];
   const book = c.maps.filter((m) => m.source?.startsWith(`${r.book}/`));
