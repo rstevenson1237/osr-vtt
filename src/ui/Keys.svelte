@@ -27,7 +27,7 @@
   {#each shown.filter((k) => !hidden(k)) as k (k.id)}
     <li class:open={open === k.id}>
       {#if open !== k.id}<button class="head" aria-expanded="false" onclick={() => toggle(k)}><span class="n num">{k.n}</span>
-        <span class="words"><span class="cut name" class:dim={!k.name}>{k.name || 'Unnamed'}{#if app.room && k.hid && !app.blind}<span class="small dim"> Players can't see this</span>{/if}</span>{#if k.note && !app.blind}<span class="cut dim small peek">{k.note.replace(/[*#]/g, '')}</span>{/if}</span></button>
+        <span class="words"><span class="cut name" class:dim={!k.name}>{k.name || 'Unnamed'}{#if app.room && k.hid && !app.blind}<span class="small dim veil">Players can't see this</span>{/if}</span>{#if k.note && !app.blind}<span class="cut dim small peek">{k.note.replace(/[*#]/g, '')}</span>{/if}</span></button>
       {:else}<div class="head"><button class="n num" aria-expanded="true" aria-label="Close key {k.n}" title="Close" onclick={() => toggle(k)}>{k.n}</button><input class="name" id="name-{k.id}" aria-label="Name" placeholder="Name this place" readonly={app.locked} value={k.name} oninput={(e) => { const v = e.currentTarget.value; set(k.id, (x) => { x.name = v; }, `name-${k.id}`); }} /></div>{/if}
       {#if open === k.id}
         <div class="in">
@@ -47,7 +47,7 @@
 <div class="row wrap foot">{#if !app.locked}<button class="btn" onclick={() => { app.pick('key'); if (innerWidth < 1000) app.panel = false; }}><Icon name="plus" size={16} />Add a key</button>{#if keys.length > 1 && !app.blind}<button class="btn plain" onclick={renumber}>Renumber</button>{/if}{/if}
   {#if app.map.fog.on && app.referee && app.map.drawn === undefined}<button class="btn plain" aria-pressed={app.peek} onclick={() => (app.peek = !app.peek)} title="See the whole map and every note, for now"><Icon name="eye" size={16} />Peek</button>{/if}</div>
 
-<style>
+<style>.veil { margin-left: 8px; font-weight: 400; } 
   ul { list-style: none; display: grid; } li { border-bottom: 1px solid var(--line); } li.open { background: var(--inset); margin: 0 -12px; padding: 0 12px; }
   .head { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 7px 0; text-align: left; min-height: 44px; }
   .words { flex: 1; min-width: 0; display: grid; } input.name { background: var(--panel); } .n { border: 0; flex: none; background: var(--text); color: var(--panel); min-width: 27px; padding: 1px 6px; border-radius: 6px; text-align: center; font-weight: 600; } .open .n { background: var(--accent); color: var(--accent-text); }

@@ -104,7 +104,7 @@ test('a map from a setting reaches everybody as its drawing, and its book leads 
   await referee.route((u) => u.pathname === '/book/HB.json', (r) => r.fulfill({ json: book('HB', 'The Crypt') }));
   await referee.goto('/?open=/book/HB.json'); await saved(referee);
   await expect(maps(referee)).toContainText('HB The Crypt'); expect(referee.url()).toBe(link); await expect(maps(guest)).toContainText('HB The Crypt');
-  await maps(guest).click(); await expect(guest.locator('.list button')).toHaveCount(3);
+  await maps(guest).click(); await expect(guest.locator('.list button')).toHaveCount(2);
 });
 
 test('a player who has the book opens its map on their own device, not in the room', async ({ browser }) => {
@@ -124,7 +124,8 @@ test('the players draw a map of their own, and only the referee sees the one it 
   await maps(referee).click(); await referee.getByRole('group', { name: 'Drawn by' }).getByRole('button', { name: 'The players' }).click(); await saved(referee);
   // The guest is on blank paper with the party; the referee stays where they were.
   await expect.poll(() => floor(guest)).toBe(0); expect(await floor(referee)).toBeGreaterThan(5000);
-  expect(await mapsIn(guest)).toEqual(['Level 1', 'HA The Vault']); expect(await mapsIn(referee)).toEqual(['Level 1', 'HA The Vault Only yours', "HA The Vault Players'"]);
+  // Nobody of the party has been on Level 1, so the guest is not told of it.
+  expect(await mapsIn(guest)).toEqual(['HA The Vault']); expect(await mapsIn(referee)).toEqual(['Level 1', 'HA The Vault Only yours', "HA The Vault Players'"]);
   for (const page of [referee, guest]) { await page.getByRole('tab', { name: 'Party' }).click(); await expect(page.locator('aside .who')).toHaveCount(1); }
   // What the guest draws and keys is theirs to read, and the referee's screen does not move.
   await guest.keyboard.press('r'); await drag(guest, 620, 200, 800, 380); await saved(guest);
@@ -132,7 +133,7 @@ test('the players draw a map of their own, and only the referee sees the one it 
   await see("Players' map").click();
   await expect.poll(() => floor(referee)).toBe(0); await see('Your map').click(); await expect.poll(() => floor(referee)).toBeGreaterThan(5000);
   // A room picked on the referee's map goes across, without its key.
-  const items = async () => (await mapsIn(guest)).length; expect(await items()).toBe(2);
+  const items = async () => (await mapsIn(guest)).length; expect(await items()).toBe(1);
   const spot = await referee.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, r = c.getBoundingClientRect(), k = c.width / r.width, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let x = 1e9, y = 1e9; for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 224 && d[i + 2] === 160) { x = Math.min(x, (i / 4) % c.width); y = Math.min(y, Math.floor(i / 4 / c.width)); } return { x: x / k + r.left + 14, y: y / k + r.top + 14 }; });
   await referee.keyboard.press('v'); await referee.mouse.click(spot.x, spot.y);
   await referee.screenshot({ path: 'test-results/referees-own-map.png' });
@@ -143,10 +144,10 @@ test('the players draw a map of their own, and only the referee sees the one it 
   await referee.getByRole('tab', { name: 'Party' }).click(); await referee.getByLabel('Kind of foe').fill('Goblin'); await referee.keyboard.press('Enter'); await guest.getByRole('tab', { name: 'Party' }).click();
   await expect(guest.locator('aside .who')).toHaveCount(2); await referee.getByRole('button', { name: 'Start a fight' }).click(); await referee.getByRole('button', { name: 'One by one' }).click(); await expect(guest.getByText(/^Round 1/)).toBeVisible();
   // Coming back, a guest is on the players' map, and so is the referee until they open their own.
-  await saved(guest); await guest.goto(link); await guest.getByTestId('join-name').waitFor({ timeout: 2000 }).then(() => guest.keyboard.press('Enter')).catch(() => {}); await saved(guest); expect(await floor(guest)).toBe(0); expect(await mapsIn(guest)).toEqual(['Level 1', 'HA The Vault']);
+  await saved(guest); await guest.goto(link); await guest.getByTestId('join-name').waitFor({ timeout: 2000 }).then(() => guest.keyboard.press('Enter')).catch(() => {}); await saved(guest); expect(await floor(guest)).toBe(0); expect(await mapsIn(guest)).toEqual(['HA The Vault']);
   // The referee shows their map after all, and everybody is on it.
   await maps(referee).click(); await referee.getByRole('group', { name: 'Drawn by' }).getByRole('button', { name: 'The referee' }).click();
-  await expect.poll(() => floor(guest)).toBeGreaterThan(1000); expect(await mapsIn(guest)).toHaveLength(3);
+  await expect.poll(() => floor(guest)).toBeGreaterThan(1000); expect(await mapsIn(guest)).toHaveLength(2);
 });
 
 /** Stands in for a page of the book: any page without the app, with the file setting_builder keeps a copy of, and what it last heard from the room. */
