@@ -17,16 +17,20 @@ export interface Wall { id: string; t: 'wall'; pts: Pt[];
 export interface House { id: string; t: 'house'; kind: string; pts: Pt[]; name?: string;
   /** Its doors, on its outline. */
   doors?: Pt[] }
-export interface Door { id: string; t: 'door'; x: number; y: number; a: number; kind: string; open?: boolean; w: number }
+export interface Door { id: string; t: 'door'; x: number; y: number; a: number; kind: string; open?: boolean; w: number;
+  /** Whether the players are kept from what it is. Left out, veil.ts says by its kind. */
+  hid?: boolean }
 export interface Sym { id: string; t: 'symbol'; kind: string; x: number; y: number; a: number; s: number;
   /** Where a stair, a shaft or a way out leads, off this map. */
-  to?: string }
+  to?: string;
+  /** As a door's. */
+  hid?: boolean }
 /** Ground that differs: water or open sky over the floor, a gap where the floor has fallen away, or the deck of a ship under it. */
 export interface Area { id: string; t: 'area'; kind: 'water' | 'sky' | 'gap' | 'deck'; pts: Pt[] }
 export interface Text { id: string; t: 'text'; x: number; y: number; text: string; size: number }
 export interface Pen { id: string; t: 'pen'; pts: Pt[] }
 export interface Key { id: string; t: 'key'; n: string; name: string; note: string; x: number; y: number; link?: string;
-  /** Kept from the players until the referee shows it. */
+  /** Kept from the players until the referee shows it. Left out, veil.ts says by its map. */
   hid?: boolean;
   /** From floor to ceiling, in the map's unit. */
   high?: number;
@@ -121,7 +125,13 @@ export interface Entry { id: string; at: number; clock: number; type: 'note' | '
 /** A setting's region, and what passing time rolls there: rows is its d6 table of Events, Encounters or Danger. */
 export interface Place { id: string; name: string; rating: 'SAFE' | 'WILD' | 'DANGEROUS'; die: number; rows: Record<string, string>; weather: Record<string, string>; distance: Record<string, string> }
 /** How things stand in the region the party is in. `events` is the day Events was last rolled in this stay, and `met` what a FAILURE in the wild has still to roll. */
-export interface Passing { region: string; danger: number; events: number; met: '' | 'Encounter' | 'Distance'; weather: { n: number; until: number }; last: { title: string; text: string; /** Rolled in secret. */ secret?: boolean } }
+export interface Passing { region: string; danger: number; events: number; met: '' | 'Encounter' | 'Distance'; weather: { n: number; until: number }; last: { title: string; text: string; /** Rolled in secret. */ secret?: boolean };
+  /** The book's map the party is on, by its name there, and nothing on a map the book does not have. The book and the table both move the party by it. */
+  map?: string;
+  /** The map the party last stood on in each region it has been to, by the region's code. */
+  stood?: Record<string, string>;
+  /** A player's Move failed where a failure lowers the Danger die, and the referee has yet to say whether it does. */
+  waits?: boolean }
 export interface Fight { mode: 'side' | 'each'; round: number; turn: number; first?: 'party' | 'foe';
   /** Whose turn it is when everybody acts alone. */
   who?: string;
@@ -135,6 +145,7 @@ export interface Campaign {
   /** Which of content/rules.kdl it is played by. Left out, the first. */
   rules?: string;
   id: string; name: string; made: number; changed: number; backedUp?: number;
+  /** The map the party is on. Which one a person has open is their own affair. */
   mapId: string; maps: GameMap[];
   actors: Actor[]; fields: Field[];
   tables: Table[];
@@ -144,21 +155,28 @@ export interface Campaign {
   /** Its setting's scales, or the last ones chosen here. */
   scales?: Scales;
   passing?: Passing;
-  /** The setting's book it is one campaign with in this browser: they share the clock and the party. `brought` has been at the table. No id says that the two were left apart. */
-  book?: { id: string; brought: string[] };
+  /** The setting's book it is one campaign with in this browser: they share the clock and the party. `brought` has been at the table, and `maps` is where the book lists its maps. No id says that the two were left apart. */
+  book?: { id: string; brought: string[]; maps?: string };
   /** Minutes since the campaign began. */
   clock: number; timers: Timer[];
   fight?: Fight;
   log: Entry[];
 }
 
-/** The map that tokens and fights of the open place are on: the players' own, where they draw it themselves. */
+/** The map that the party's tokens and fights are on: the players' own, where they draw the place themselves. */
 export const tableOf = (c: Pick<Campaign, 'maps' | 'mapId'>): string => { const to = c.maps.find((m) => m.id === c.mapId)?.drawn; return to && c.maps.some((m) => m.id === to) ? to : c.mapId; };
 /** Everybody on the table's map with an initiative, highest first. */
 export const turnOrder = (c: Campaign): Actor[] => c.actors.filter((a) => a.mapId === tableOf(c) && a.init !== undefined).sort((a, b) => b.init! - a.init!);
 /** Stands for the whole party on a map of the referee's own. It is part of the map, and no actor of the campaign. */
 export const MARKER = 'party-marker';
 export const markerOf = (m: GameMap): Actor | undefined => (m.drawn !== undefined && m.party ? { id: MARKER, name: 'The party', letter: 'P', color: COLOURS[3]!, side: 'party', fields: {}, note: '', mapId: m.id, x: m.party[0], y: m.party[1] } : undefined);
+/** A map from a book by its name there. */
+export const codeOf = (m: GameMap) => m.source?.slice(m.source.indexOf('/') + 1) ?? '';
+/** What a map is called. Its code is the referee's alone: it says that there are others. */
+export function titleOf(m: GameMap, referee = true): string {
+  const code = codeOf(m), bare = code && (m.name === code || m.name.startsWith(`${code} `)) ? m.name.slice(code.length).trim() : m.name;
+  return referee && code ? `${code} ${bare}`.trim() : bare || 'Somewhere';
+}
 export const uid = () => Math.random().toString(36).slice(2, 9);
 export const COLOURS = ['#b3331f', '#c77812', '#2f7d4a', '#23598f', '#6d4a99', '#a8325e', '#3d4a55'];
 

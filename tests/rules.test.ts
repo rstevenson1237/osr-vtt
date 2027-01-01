@@ -4,7 +4,7 @@ import { readBackup } from '../src/lib/backup';
 import { roll } from '../src/lib/dice';
 import { newCampaign, newMap, type Actor } from '../src/lib/model';
 import { bumped, declared, diceText, readDice, roundTurns, setRules, settle, startFields, turnAfter, vital } from '../src/lib/rules';
-import { isSheetFile, readSheet, sheetsHere } from '../src/lib/sheets';
+import { isSheetFile, readSheet } from '../src/lib/sheets';
 
 const actor = (side: Actor['side'], fields: Record<string, string>): Actor => ({ id: side, name: side, letter: 'X', color: '#23598f', side, fields, note: '', x: 0, y: 0 });
 const campaign = () => newCampaign('x', newMap('square', 'y'), 'action');
@@ -69,9 +69,5 @@ describe('sheets from the Party page', () => {
   test('damaged ones are mended or refused', () => {
     expect(readSheet(null)).toBeNull(); expect(readSheet({ name: 'x' })).toBeNull(); expect(isSheetFile({ kind: 'character' })).toBe(false);
     const s = readSheet({ dice: { combat: { size: 'd900', pool: 1e9, ready: -4 } }, level: 'lots', name: 7, features: 'no' })!; expect(s.name).toBe('Unnamed'); expect(s.fields).toMatchObject({ combat: '0/20d6', level: '1' });
-  });
-  test('are found in this browser, and nothing else is', () => {
-    const all: Record<string, string> = { 'referee:the-isle': JSON.stringify({ version: 1, party: [kept(), 'junk'] }), 'referee:broken': '{', 'solo-vtt:settings': JSON.stringify({ party: [kept()] }) }, keys = Object.keys(all);
-    expect(sheetsHere({ length: keys.length, key: (i) => keys[i] ?? null, getItem: (k) => all[k] ?? null }).map((s) => s.name)).toEqual(['Maren']);
   });
 });

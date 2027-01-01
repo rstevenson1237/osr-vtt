@@ -1,8 +1,10 @@
 // Files in and out: campaign backups, maps from other tools, and the journal as text.
-import { app, booksOf } from './store.svelte';
-import { isRegion, joinRegion, readRegion } from './region';
+import { app } from './store.svelte';
+import { readBook, sharedTime } from './book';
+import { isRegion } from './region';
+import { bookCampaign } from './shelf';
 import { readBackup } from './backup';
-import { COLOURS, newCampaign, newMap, nextLetter, uid, type Actor } from './model';
+import { COLOURS, newCampaign, nextLetter, uid, type Actor } from './model';
 import { fitted, packed, ROOM_PICTURE } from './pictures';
 import type { Seat } from './cloud';
 import { isSheetFile, readSheet, tokenOf, type Sheet } from './sheets';
@@ -29,55 +31,16 @@ function arrived({ map, walls, doors, lights }: Imported) {
   const count = (n: number, one: string) => (n ? [`${n} ${one}${n === 1 ? '' : 's'}`] : []), got = [...count(walls, 'wall'), ...count(doors, 'door')].join(' and ') || 'no walls';
   app.say(`${map.name} is in, with ${got}.${lights ? ' Its lights are not used.' : ''}`, { label: 'Hide unexplored', run: () => app.editMap((m) => { m.fog.on = true; }) });
 }
-/** A region joins the open campaign with `add`. Otherwise it goes to the campaign that already holds its setting, or starts one. */
-async function takeRegion(j: unknown, add = false) {
-  const r = readRegion(j), books = booksOf(app.doc);
-  if (add && app.shelf?.book === r.book) throw new Error('This table already has every map of its book. Pick one in the Maps menu.');
-  if (!add && !(app.open && (books.includes(r.book) || (app.action && !books.length)))) {
-    const kept = (await app.library()).find((s) => s.books?.includes(r.book));
-    if (kept) await app.openSaved(kept.id);
-    else { const c = newCampaign(r.title, r.maps[0]!, 'action'); c.maps = []; c.clock = 0; c.book = { id: r.book, brought: [] }; joinRegion(c, r); app.begin(c); bringParty(); app.openRegion(r); if (app.characters.length) app.bring(); app.say(`${r.name} is open in a new campaign.${app.map.fog.on ? ' Its rooms show as the party explores.' : ''}`); return; }
-  }
-  app.dialog = ''; app.openRegion(r);
-}
-/** Brings a region of the book that this table was set up from, and opens one of its maps. */
-export async function takeFromShelf(file: string, map: string) {
-  const shelf = app.shelf, got = await fetch(file).catch(() => null);
-  try {
-    if (!got?.ok) throw new Error('That map could not be fetched. Check the connection and try again.');
-    const r = readRegion(await got.json()); if (app.shelf === shelf) app.openRegion(r, `${r.book}/${map}`);
-  } catch (e) { app.say(e instanceof Error ? e.message : 'That map could not be opened.'); }
-}
-/** Goes back into the room that plays this region's setting, if that is where its referee last had it open. */
-async function backToRoom(j: unknown) {
-  const seen = isRegion(j) ? await app.roomWith(readRegion(j).book) : undefined;
-  // Without the sign-in this browser would come in as a guest, so the map opens on this device instead.
-  if (seen && (await (await import('./room')).signedIn())) await app.joinRoom(seen.id, app.myName || 'Referee');
-}
-/** Opens the region a setting's page links to with ?open=. Only a page of this same site is ever fetched. */
-export async function openLinked(path: string) {
-  history.replaceState(null, '', location.pathname);
-  try {
-    const url = new URL(path, location.href);
-    if (url.origin !== location.origin) throw new Error('That link leads to another site, so it was not opened. Download the map file there and open it here.');
-    const got = await fetch(url).catch(() => null);
-    if (!got?.ok) throw new Error('The map that link leads to could not be fetched.');
-    const j: unknown = await got.json().catch(() => null);
-    await backToRoom(j); await takeRegion(j); if (isRegion(j)) meetBook(readRegion(j).book);
-  } catch (e) { app.say(e instanceof Error ? e.message : 'That map could not be opened.'); }
-}
-/** Opens the campaign that a book's Party page links to with ?book=: the one that is one with it, one that has its maps, or a new one. */
-export async function openBook(book: string, title: string) {
+/** Opens the campaign that a book links to with ?book=: the one this browser keeps of it, or a new one with the map its party is on. `maps` is where the book lists its maps. */
+export async function openBook(book: string, title: string, maps: string) {
   history.replaceState(null, '', location.pathname);
   if (!/^[\w.-]{1,90}$/.test(book)) return;
-  const all = await app.library(), kept = all.find((s) => s.book === book) ?? all.find((s) => s.books?.includes(book));
-  if (kept) { if (!(app.open && app.doc.id === kept.id)) await app.openSaved(kept.id); app.dialog = ''; meetBook(book); } else app.begin({ ...newCampaign(title.slice(0, 200) || 'Untitled campaign', newMap('square', 'Level 1'), 'action'), clock: 0, book: { id: book, brought: [] } });
-  if (app.book) app.show('party');
-}
-/** A campaign from before the two were one: it joins the book it was opened from. Where they say different things, its player is asked which is right. */
-function meetBook(book: string) {
-  if (app.room || !app.action || app.doc.book) return;
-  if (app.differs(book).length) { app.asked = book; app.dialog = 'book'; } else app.join(book);
+  try {
+    const kept = (await app.library()).find((s) => s.book === book);
+    if (kept) { if (!(app.open && app.doc.id === kept.id)) await app.openSaved(kept.id); app.dialog = ''; app.listedAt(maps); }
+    else app.begin(await bookCampaign(maps, title, sharedTime(readBook(book) ?? { day: 1, time: null }, book).passing));
+    app.show('party');
+  } catch (e) { app.say(e instanceof Error ? e.message : 'The table could not be opened.'); }
 }
 /** Opens a backup, or a map file from another tool. A map joins the open campaign with `add`, or else starts one. */
 export async function takeFile(input: HTMLInputElement, add = false) {
@@ -86,7 +49,7 @@ export async function takeFile(input: HTMLInputElement, add = false) {
   try {
     const text = await f.text();
     let j: unknown; try { j = JSON.parse(text); } catch { throw new Error(add ? 'That file is not a map.' : 'That file is not an OSR VTT backup or a map.'); }
-    if (isRegion(j)) { await takeRegion(j, add); return; }
+    if (isRegion(j)) throw new Error("That map belongs to a setting's book. Open the table from the book's Campaign Log, and every map of it is in the Maps menu.");
     if (isMapFile(j)) {
       const m = { ...openMap(j), id: uid() };
       if (add) app.addMap(m); else app.begin(newCampaign(m.name, m, app.set.rules));
@@ -99,21 +62,17 @@ export async function takeFile(input: HTMLInputElement, add = false) {
       if (add) app.addMap(got.map); else app.begin(newCampaign(got.map.name, got.map, app.set.rules));
       arrived(got); return;
     }
-    if (!add && isSheetFile(j)) {
-      const s = readSheet((j as any).character);
-      if (!s) throw new Error('That character could not be read.');
-      if (!app.open) throw new Error('That file is a character. Start a campaign first, then bring it in from the Party page.');
-      app.dialog = ''; takeSheets([s]); return;
-    }
-    if (add) throw new Error('That file is not a map file, a region from a setting or a Universal VTT map.');
+    if (isSheetFile(j)) throw new Error("That file is a character. Characters live in the book: add it on its Party page, and it comes to the book's table by itself.");
+    if (add) throw new Error('That file is not a map file or a Universal VTT map.');
     const c = readBackup(text);
     // Opening a backup never overwrites the copy already here: it comes in beside it.
     if ((await app.library()).some((s) => s.id === c.id)) { c.id = uid(); c.name = `${c.name} (from backup)`; }
+    if (c.book?.id) await app.unbook(c.book.id);
     app.begin(c);
   } catch (e) { app.say(e instanceof Error ? e.message : 'That file could not be read.'); }
 }
 export function journalText(): string {
-  return `# ${app.doc.name}\n\n` + app.doc.log.filter((e) => app.reads(e)).map((e) => `- **${app.clockText(e.clock)}** ${e.by && e.type !== 'time' ? `${e.by}: ` : ''}${e.title}${e.text && e.type !== 'roll' ? `: ${e.text}` : ''}`).join('\n') + '\n';
+  return `# ${app.doc.name}\n\n` + app.doc.log.filter((e) => app.reads(e)).map((e) => `- **${app.clockText(e.clock)}** ${e.by && e.type !== 'time' ? `${e.by}: ` : ''}${app.words(e.title)}${e.text && e.type !== 'roll' ? `: ${app.words(e.text)}` : ''}`).join('\n') + '\n';
 }
 
 /** Characters from the Party page come in as tokens, or bring the tokens they already have up to date. */
@@ -153,13 +112,3 @@ export function bringParty() {
   app.brought(ids); if (!app.room) bringing.clear();
 }
 const bringing = new Set<string>();
-export async function takeSheetFiles(input: HTMLInputElement) {
-  const files = [...(input.files ?? [])], got: Sheet[] = []; input.value = '';
-  for (const f of files) {
-    let s: Sheet | null = null;
-    try { const j = JSON.parse(await f.text()); s = isSheetFile(j) ? readSheet(j.character) : null; } catch { /* said below */ }
-    if (!s) { app.say(`${f.name} is not a character from the Party page.`); return; }
-    got.push(s);
-  }
-  takeSheets(got);
-}

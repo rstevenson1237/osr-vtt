@@ -4,7 +4,8 @@
   import { DOORS, doorKind, OFTEN, SITES, SYMBOL_GROUPS, SYMBOLS, TERRAIN, TERRAIN_FAMILIES, TOOLS } from '../lib/content';
   import { boxOf, inRing } from '../lib/geo';
   import { isFree } from '../lib/lock';
-  import { MARKER, nextKey, uid, type Key } from '../lib/model';
+  import { canHide, isHid, keyFor } from '../lib/veil';
+  import { MARKER, nextKey, uid, type Item, type Key } from '../lib/model';
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   import Art from './Art.svelte';
@@ -16,7 +17,7 @@
   const widths = [0.5, 1, 2, 3], brushes = $derived(hex ? [1, 2, 3] : [1, 2, 3, 5]);
   const sym = $derived(SYMBOLS.find((s) => s.id === app.set.symbol)), oftenSet = $derived(OFTEN.includes(app.set.symbol) ? OFTEN : [app.set.symbol, ...OFTEN.slice(0, -1)]);
   const NAMES: Record<string, string> = { shape: 'Room', wall: 'Wall', door: 'Door', symbol: 'Symbol', text: 'Text', pen: 'Drawing', key: 'Key', road: 'Road', river: 'River' }, GROUND: Record<string, string> = { water: 'Water', sky: 'Open to the sky', gap: 'Gap in the floor', deck: 'Deck' };
-  const nameOf = (i: any) => (i.t === 'shape' ? (i.cut ? 'Rock' : i.form === 'corridor' ? 'Corridor' : i.form === 'cave' ? 'Cave' : 'Room') : i.t === 'area' ? GROUND[i.kind] : i.t === 'symbol' ? SYMBOLS.find((s) => s.id === i.kind)?.label : i.t === 'key' ? `Key ${i.n}${i.name ? `, ${i.name}` : ''}` : NAMES[i.t]);
+  const nameOf = (i: any) => (i.t === 'shape' ? (i.cut ? 'Rock' : i.form === 'corridor' ? 'Corridor' : i.form === 'cave' ? 'Cave' : 'Room') : i.t === 'area' ? GROUND[i.kind] : i.t === 'symbol' ? SYMBOLS.find((s) => s.id === i.kind)?.label : i.t === 'key' ? (i.n ? `Key ${i.n}${i.name ? `, ${i.name}` : ''}` : i.name) : NAMES[i.t]);
   function numberIt() {
     const [x0, y0, x1, y1] = boxOf((one as any).pts), id = uid();
     app.add({ id, t: 'key', n: nextKey(app.map), name: '', note: '', x: Math.floor((x0 + x1) / 2 - .01) + .5, y: Math.floor((y0 + y1) / 2 - .01) + .5 });
@@ -33,6 +34,7 @@
   const setDoor = (k: string) => app.editMap((m) => { for (const i of m.items) if (i.t === 'door' && app.selected.includes(i.id)) i.kind = k; });
 </script>
 
+{#snippet showing(i: Item)}{#if app.room && app.referee && !app.map.players && !i.over && canHide(i)}{@const of = keyFor(app.map, i) ?? i}<button class="btn" aria-pressed={!isHid(app.map, of)} data-testid="players-see" title={isHid(app.map, of) ? 'Press to show it to the players' : 'Press to hide it from the players'} onclick={() => app.showPlayers(of, isHid(app.map, of))}><Icon name="eye" size={16} />{isHid(app.map, of) ? 'Hidden from players' : 'Players see it'}</button>{/if}{/snippet}
 {#snippet snap()}
   <Menu label="Snap to grid" title="How drawing lines up with the grid">
     {#snippet button()}<span class="dim">Snap</span> {app.set.snap === 'cell' ? 'Whole' : app.set.snap === 'half' ? 'Half' : 'Off'}{/snippet}
@@ -59,14 +61,14 @@
       {#if one.t === 'door'}
         <button class="btn" onclick={() => act.toggleDoor(one.id)}>{one.open ? 'Shut it' : 'Open it'}</button>
         {#if free}<Menu label="Kind of door">{#snippet button()}{doorKind(one.kind).label}<Icon name="down" size={16} />{/snippet}{#snippet children(close)}{#each DOORS as d}<button class="btn plain left" aria-pressed={one.kind === d.id} onclick={() => { setDoor(d.id); close(); }}>{d.label}</button>{/each}{/snippet}</Menu>{/if}
-      {:else if one.t === 'key'}<button class="btn" onclick={() => act.openItem(one)}>Notes</button>{#each [app.mapFor(one.link)] as to}{#if to}<button class="btn" onclick={() => app.travel(to.id)}><Icon name="link" size={16} />{app.named(to) ? `Go to ${to.name}` : 'Go where it leads'}</button>{/if}{/each}
+      {:else if one.t === 'key'}{#if app.keyed}<button class="btn" onclick={() => act.openItem(one)}>Notes</button>{/if}{#each [app.mapFor(one.link)] as to}{#if to && app.named(to)}<button class="btn" onclick={() => app.travel(to.id)}><Icon name="link" size={16} />{app.leading ? 'Take the party to' : 'Look at'} {app.titleOf(to)}</button>{/if}{/each}
       {:else if one.t === 'text' && free}<button class="btn" onclick={() => act.openItem(one)}>Edit words</button>
         <div class="seg" role="group" aria-label="Text size">{#each [[.4, 'S'], [.6, 'M'], [1, 'L']] as [s, l]}<button aria-pressed={one.size === s} onclick={() => app.editMap((m) => { const i = m.items.find((x) => x.id === one.id); if (i?.t === 'text') i.size = s as number; })}>{l}</button>{/each}</div>
       {:else if one.t === 'symbol' && free}<button class="icon" title="Turn (])" aria-label="Turn" onclick={() => act.turn(1)}><Icon name="turn" /></button>
         <div class="seg" role="group" aria-label="Symbol size">{#each [1, 2, 3] as s}<button aria-pressed={one.s === s} aria-label="{s} squares" title="{s} squares" onclick={() => app.editMap((m) => { const i = m.items.find((x) => x.id === one.id); if (i?.t === 'symbol') i.s = s; })}>{s}×</button>{/each}</div>
-      {:else if inside}<button class="btn" onclick={() => act.openItem(inside!)}><Icon name="key" size={16} />Key {inside.n}</button>
+      {:else if inside && app.keyed}<button class="btn" onclick={() => act.openItem(inside!)}><Icon name="key" size={16} />Key {inside.n}</button>
       {:else if one.t === 'shape' && !one.cut && one.form !== 'corridor' && free}<button class="btn" onclick={numberIt}><Icon name="key" size={16} />Number it</button>{/if}
-      {@render across()}{@render change()}
+      {@render showing(one)}{@render across()}{@render change()}
     {:else if picked.length}
       <strong>{picked.length} things</strong>{@render across()}{@render change()}
     {/if}

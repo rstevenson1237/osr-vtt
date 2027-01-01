@@ -8,11 +8,12 @@ export const isFree = (m: GameMap, i: Item) => !isLocked(m) || !!i.over;
 /** What can be laid on top. */
 export const NOTES = ['pen', 'text', 'symbol'];
 
-/** What play changes in the book's own things: doors open and shut, and the referee writes at a key, says where it leads and shows it to the players. */
+/** What play changes in the book's own things: doors open and shut, and the referee writes at a key, says where it leads, and shows things to the players. */
 function played(was: Item, now: Item, referee: boolean): Item {
   const out = structuredClone(was) as Item;
   if (out.t === 'door' && now.t === 'door') { if (now.open === undefined) delete out.open; else out.open = now.open; }
-  if (out.t === 'key' && now.t === 'key' && referee) { out.note = now.note; if (now.link) out.link = now.link; else delete out.link; if (now.hid !== undefined) out.hid = now.hid; }
+  if (out.t === 'key' && now.t === 'key' && referee) { out.note = now.note; if (now.link) out.link = now.link; else delete out.link; }
+  if ((out.t === 'key' || out.t === 'door' || out.t === 'symbol') && out.t === now.t && referee && now.hid !== undefined) out.hid = now.hid;
   return same(was, out) ? was : out;
 }
 /** A locked map after a change to it: the book's drawing as it was, with play, exploring and what was laid on top taken from the change. */

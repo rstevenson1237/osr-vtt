@@ -1,5 +1,4 @@
-// Characters from setting_builder's Party page: a file it exports, or its own records where both sites share an address.
-// Only ever read. Nothing in a sheet is trusted, and nothing is written back.
+// Characters as setting_builder's Party page keeps them, for the tokens that show them. Only ever read. Nothing in a sheet is trusted, and nothing is written back.
 import type { Actor } from './model';
 
 export interface Sheet { ref: string; name: string; fields: Record<string, string>; note: string }
@@ -27,15 +26,5 @@ export function readSheet(c: any): Sheet | null {
 }
 export const isSheetFile = (j: any): boolean => j?.kind === 'character' && !!j.character;
 
-/** Every party kept by a setting_builder site in this browser. */
-export function sheetsHere(store: Pick<Storage, 'length' | 'key' | 'getItem'>): Sheet[] {
-  const out: Sheet[] = [];
-  for (let i = 0; i < store.length; i++) {
-    const key = store.key(i) ?? '';
-    if (!key.startsWith('referee:')) continue;
-    try { for (const c of list(JSON.parse(store.getItem(key) ?? '').party)) { const s = readSheet(c); if (s) out.push(s); } } catch { /* not a party */ }
-  }
-  return out;
-}
 /** The token a sheet was brought in as before. */
-export const tokenOf = (actors: Actor[], s: Sheet) => (s.ref ? actors.find((a) => a.sheet === s.ref) : undefined);
+export const tokenOf = (actors: Actor[], s: Pick<Sheet, 'ref'>) => (s.ref ? actors.find((a) => a.sheet === s.ref) : undefined);

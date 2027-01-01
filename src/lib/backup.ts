@@ -23,7 +23,8 @@ export function place(p: any): Place | null {
   if (!p || typeof p !== 'object' || !p.id || !['SAFE', 'WILD', 'DANGEROUS'].includes(p.rating) || ![4, 6, 8, 10, 12].includes(p.die)) return null;
   return { id: str(p.id, '', 200), name: str(p.name, '', 200), rating: p.rating, die: p.die, rows: rows(p.rows), weather: rows(p.weather), distance: rows(p.distance) };
 }
-export const passing = (t: any): Passing => ({ region: str(t.region, '', 200), danger: Math.round(num(t.danger, 6, 1, 6)), events: num(t.events, 0, 0), met: t.met === 'Encounter' || t.met === 'Distance' ? t.met : '', weather: { n: Math.round(num(t.weather?.n, 0, 0, 6)), until: num(t.weather?.until, 0, 0) }, last: { title: str(t.last?.title, '', 200), text: str(t.last?.text, '', 2000), ...(t.last?.secret ? { secret: true } : {}) } });
+export const passing = (t: any): Passing => ({ region: str(t.region, '', 200), danger: Math.round(num(t.danger, 6, 1, 6)), events: num(t.events, 0, 0), met: t.met === 'Encounter' || t.met === 'Distance' ? t.met : '', weather: { n: Math.round(num(t.weather?.n, 0, 0, 6)), until: num(t.weather?.until, 0, 0) }, last: { title: str(t.last?.title, '', 200), text: str(t.last?.text, '', 2000), ...(t.last?.secret ? { secret: true } : {}) },
+  ...(typeof t.map === 'string' ? { map: t.map.slice(0, 90) } : {}), ...(t.stood && typeof t.stood === 'object' ? { stood: Object.fromEntries(Object.entries(t.stood).slice(0, 500).map(([k, v]) => [k.slice(0, 90), str(v, '', 90)])) } : {}), ...(t.waits === true ? { waits: true } : {}) });
 /** One map, rebuilt from whatever was read. */
 export function map(m: any, id: string): GameMap {
   const base = newMap(m.kind === 'hex' ? 'hex' : 'square', str(m.name, 'Map', 200) || 'Map'), own = ids(), cell = /^-?\d{1,5},-?\d{1,5}$/;

@@ -14,7 +14,7 @@ export function item(i: any, id: string): Item | null {
   const made = plain(i, id);
   if (made && i.of) made.of = str(i.of, '', 40);
   if (made && i.over) made.over = true;
-  if (made?.t === 'key' && typeof i.hid === 'boolean') made.hid = i.hid;
+  if ((made?.t === 'key' || made?.t === 'door' || made?.t === 'symbol') && typeof i.hid === 'boolean') made.hid = i.hid;
   return made;
 }
 function plain(i: any, id: string): Item | null {

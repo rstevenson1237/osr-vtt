@@ -21,7 +21,7 @@
   {#if all.length > limit}<button class="btn plain" onclick={() => (limit += 400)}>Show older</button>{/if}
   {#each shown as e, i (e.id)}
     {#if !i || shown[i - 1]!.clock !== e.clock}<p class="when small dim num">{app.clockText(e.clock)}</p>{/if}
-    <div class="e {e.type}">{#if e.type !== 'note'}<Icon name={ICON[e.type]} size={16} />{/if}<p>{#if e.by && e.type !== 'time'}<span class="dim">{e.by}{e.secret ? ', in secret' : ''}: </span>{:else if e.secret}<span class="dim">In secret: </span>{/if}<span class="t">{e.title}</span>{#if e.text}<span class:dim={e.type === 'roll'}>{e.type !== 'roll' ? ` ${e.text}` : e.text.includes(' ') ? ` (${e.text})` : ''}</span>{/if}</p>
+    <div class="e {e.type}">{#if e.type !== 'note'}<Icon name={ICON[e.type]} size={16} />{/if}<p>{#if e.by && e.type !== 'time'}<span class="dim">{e.by}{e.secret ? ', in secret' : ''}: </span>{:else if e.secret}<span class="dim">In secret: </span>{/if}<span class="t">{app.words(e.title)}</span>{#if e.text}<span class:dim={e.type === 'roll'}>{e.type !== 'roll' ? ` ${app.words(e.text)}` : e.text.includes(' ') ? ` (${e.text})` : ''}</span>{/if}</p>
       <button class="icon tight del" aria-label="Delete entry" title="Delete entry" onclick={() => app.unlog(e.id)}><Icon name="x" size={14} /></button></div>
   {:else}<p class="empty">Rolls, tables and time land here by themselves. Write what happened between them.</p>{/each}
 </div>

@@ -20,6 +20,11 @@ describe('time in a region', () => {
     moved(t, p, 1); expect(t.last).toEqual({ title: 'Difficulty 1, FAILURE', text: 'Danger 5: Row 5.' }); moved(t, p, 2); moved(t, p, 8); expect(t.danger).toBe(5); expect(t.last.title).toBe('Difficulty 8, SUCCESS');
     t.danger = 1; moved(t, p, 1); expect(t.danger).toBe(6); expect(entering(p.id, { ...t, danger: 2 }).danger).toBe(6);
   });
+  test("a player's FAILURE leaves Danger to the referee", () => {
+    const [c, p] = at('DANGEROUS'), t = (c.passing = { ...passingIn(c, p), map: 'BA.b', stood: { BA: 'BA.b' } }); moved(t, p, 1, true); expect(t).toMatchObject({ danger: 6, waits: true });
+    expect(readBackup(JSON.stringify(c)).passing).toMatchObject({ map: 'BA.b', stood: { BA: 'BA.b' }, waits: true }); moved(t, p, 8, true); expect(t.danger).toBe(6);
+    expect(entering('isle/E', t)).toMatchObject({ stood: { BA: 'BA.b' } }); expect(entering('isle/E', t)).not.toHaveProperty('waits');
+  });
   test('in the wild Weather lasts as many days as it rolled, and a FAILURE has an Encounter and its Distance to roll', () => {
     const [c, p] = at('WILD'), t = (c.passing = passingIn(c, p)); expect(dueIn(c, p)).toBe('Weather');
     rolled(t, p, 'Weather', 2, 0); expect(t.last).toEqual({ title: 'Weather 2', text: 'Sky 2. Lasts 2 days.' }); expect(dueIn(c, p)).toBeUndefined(); c.clock = 2 * 1440; expect(dueIn(c, p)).toBe('Weather');

@@ -21,7 +21,7 @@
   let pics = $state(0);
   const map = $derived(app.map), hex = $derived(map.kind === 'hex');
   /** Open country drawn in hexes: people stand in them and distances count them. */
-  const land = $derived(inHexes(map) && !app.set.plain);
+  const land = $derived(inHexes(map));
   const free = (i: Item) => isFree(map, i);
 
   // ---- places ----
@@ -255,7 +255,7 @@
     if (one && !('pts' in one)) { const p = alt ? w : middle([one.x + dx, one.y + dy]); dx = p[0] - one.x; dy = p[1] - one.y; }
     else if (unit && !alt) { dx = Math.round(dx / unit) * unit; dy = Math.round(dy / unit) * unit; }
     app.edit((d) => {
-      const m = d.maps.find((x) => x.id === d.mapId)!;
+      const m = d.maps.find((x) => x.id === map.id)!;
       for (const o of orig) { const n = m.items.findIndex((x) => x.id === o.id); if (n < 0) continue; const c = structuredClone(o); moveItem(c, dx, dy); m.items[n] = c; }
       for (const p of crowd) { const a = d.actors.find((x) => x.id === p.id); if (a) { a.x = p.x + dx; a.y = p.y + dy; } }
     }, 'move');
@@ -305,7 +305,7 @@
   /** Double-click: a door opens or shuts, a key opens its notes, words can be retyped. */
   export function openItem(i: Item) {
     if (i.t === 'door') toggleDoor(i.id);
-    else if (i.t === 'key') { app.show('keys'); app.focusKey = i.id; }
+    else if (i.t === 'key') { if (app.keyed) app.show('keys'); app.focusKey = i.id; }
     else if (i.t === 'text') typing = { at: [i.x, i.y], text: i.text, id: i.id };
   }
   export function toggleDoor(id: string) {
@@ -395,7 +395,7 @@
   });
   let frame = 0;
   $effect(() => {
-    const o = { look: app.look, w: app.size.w, h: app.size.h, view: app.view, grid: app.set.grid, plain: app.set.plain, walls, players: app.blind, veils: !!app.room, selected: app.selected, actorId: app.actorId, turnIds,
+    const o = { look: app.look, w: app.size.w, h: app.size.h, view: app.view, grid: app.set.grid, plain: app.set.plain, walls, players: app.blind, veils: !!app.room && app.referee && !map.players, selected: app.selected, actorId: app.actorId, turnIds,
       tokens: app.tokens.map((a) => { const p = a.id === ghost?.id ? ghost.at : app.held[a.id]; return p ? { ...a, x: p[0], y: p[1] } : a; }), fog: app.through ? 0.55 : 1, images: image, onImage: () => { pics++; } };
     const state = { map, draft, hover, alt, ghost, handles, tool: app.tool, set: { ...app.set }, pics, touching: touch };
     cancelAnimationFrame(frame);
@@ -472,8 +472,8 @@
   // The map is drawn again once its type has loaded.
   $effect(() => { void document.fonts.load(`600 16px ${app.look.font}`).then(() => pics++); });
   // Leaving a tool drops what it had half drawn.
-  $effect(() => { void app.tool; void app.doc.mapId; draft = null; });
-  $effect(() => { void app.doc.mapId; typing = null; });
+  $effect(() => { void app.tool; void app.map.id; draft = null; });
+  $effect(() => { void app.map.id; typing = null; });
   const cursor = $derived(panning ? 'grabbing' : space ? 'grab' : app.tool === 'select' ? 'default' : app.tool === 'text' ? 'text' : 'crosshair');
   export const zoom = (by: number) => zoomAt([app.size.w / 2, app.size.h / 2], by);
   export const running = () => draft?.kind === 'run';
@@ -483,7 +483,7 @@
 <svelte:window onkeydown={(e) => { if (e.key === ' ' && document.activeElement === canvas) { space = true; e.preventDefault(); } if (e.key === 'Alt') alt = true; }} onkeyup={(e) => { if (e.key === ' ') space = false; if (e.key === 'Alt') alt = false; }} onblur={() => { space = false; alt = false; }} />
 <div class="host" bind:this={host}>
   <canvas bind:this={canvas} tabindex="0" style:cursor data-testid="map"
-    aria-label="Map: {map.name}. Arrow keys move the picked character, or the map."
+    aria-label="Map: {app.titleOf(map)}. Arrow keys move the picked character, or the map."
     {onpointerdown} {onpointermove} {onpointerup} onpointercancel={() => { pointers.clear(); cancel(); }} onpointerleave={() => { hover = null; }}
     {onwheel} oncontextmenu={(e) => e.preventDefault()}></canvas>
   {#if typing}

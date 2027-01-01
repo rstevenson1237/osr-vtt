@@ -3,23 +3,23 @@ import { current, produce, type Draft } from 'immer';
 import { createStore, del, get, keys, getMany, setMany } from 'idb-keyval';
 import { LOOKS, TERRAIN, toolsFor, type Look, type Table, type ToolId } from './content';
 import {
-  clockText, COLOURS, isWide, MARKER, markerOf, newCampaign, newMap, tableOf, uid, type Actor, type Campaign, type Entry, type GameMap, type Item, type Passing, type Place, type Pt, type Scale, TURN, WATCH,
+  clockText, codeOf, COLOURS, isWide, MARKER, markerOf, newCampaign, newMap, tableOf, titleOf, uid, type Actor, type Campaign, type Entry, type GameMap, type Item, type Passing, type Place, type Pt, type Scale, TURN, WATCH,
 } from './model';
 import { cellsBetween, hexAt, hexesWithin, hexKey, inRing, itemBox, moveItem, seenFrom } from './geo';
 import { isSeen } from './draw';
 import { joinRegion, wayIn, type Region } from './region';
-import { measured, ratio, regrid, resized } from './scale';
-import { forPlayers, visited } from './veil';
+import { measured, ratio, resized } from './scale';
+import { forPlayers, unnumbered, visited } from './veil';
 import { unfound } from '../map/paint';
 import { isLocked, kept, NOTES } from './lock';
-import { readShelf, type Shelf } from './shelf';
+import { bookCampaign, fetchRegion, readShelf, type Shelf } from './shelf';
 import { bumped, diceText, readDice, startFields, usesActionDice } from './rules';
 import { dueIn, entering, harder, moved, passingIn, placeOf, rolled, stepOf as stepOn, unitOf, type Due } from './passing';
 import { entranceOf, march, nearestFloor, standing } from './walk';
 import { changesIn, joined, ordered, takenBack, undoable, withChanges, type Change } from './parts';
 import { fitForRoom } from './pictures';
-import type { Seat } from './cloud';
-import { carried, differs, fromBook, inCloud, isBookKey, readBook, toBook } from './book';
+import type { RoomInfo, Seat } from './cloud';
+import { carried, fromBook, inCloud, isBookKey, readBook, toBook } from './book';
 import type { Person, Room, Table as RoomTable } from './room';
 import { forgetRoom, myName, roomsSeen, sawRoom, setMyName, type RoomSeen } from './seen';
 import { D6, emptyPool, roll, rollTable, type Part, type Pool, type Result, type Throw } from './dice';
@@ -27,8 +27,6 @@ import { D6, emptyPool, roll, rollTable, type Part, type Pool, type Result, type
 // Everything kept under the name solo-vtt keeps it, and so do backup files: campaigns made before the app was renamed open by it.
 const db = createStore('solo-vtt', 'campaigns');
 export interface Summary { id: string; name: string; changed: number; maps: number; backedUp?: number;
-  /** The books its maps came from. */
-  books?: string[];
   /** The book it is one campaign with. */
   book?: string }
 type Step = Pick<Campaign, 'maps' | 'mapId' | 'actors' | 'tables' | 'clock' | 'timers' | 'fight' | 'fields' | 'name' | 'rules' | 'passing' | 'scales'>;
@@ -40,19 +38,31 @@ const saved = <T extends object>(key: string, start: T): T => {
 };
 const dark = typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches;
 export type Tab = 'keys' | 'party' | 'tables' | 'journal';
-export type Dialog = '' | 'start' | 'book' | 'export' | 'find' | 'help' | 'fields' | 'join';
+export type Dialog = '' | 'start' | 'export' | 'find' | 'help' | 'fields' | 'join';
 
 export const partyToken = (c: Campaign): Actor => ({ id: uid(), name: 'Party', letter: 'P', color: COLOURS[3]!, side: 'party', fields: startFields(c.fields, 'party'), note: '', x: 0, y: 0 });
 
-/** The books a campaign's maps came from. */
-export const booksOf = (c: Campaign) => [...new Set(c.maps.flatMap((m) => (m.source ? [m.source.split('/')[0]!] : [])))];
+/** The referee's own map of a place that the players draw on this one. */
+const ownOf = (c: Pick<Campaign, 'maps'>, m: GameMap) => c.maps.find((x) => x.drawn === m.id);
+/** The party is on a map: its region's die and tables are in play, and the book hears where. */
+function arriveAt(d: Campaign, m: GameMap) {
+  m.been = true;
+  const at = ownOf(d, m) ?? m;
+  if (!m.region) { if (d.passing && d.passing.map !== '') d.passing.map = ''; return; }
+  if (d.passing?.region !== m.region) d.passing = entering(m.region, d.passing);
+  const map = codeOf(at), region = m.region.slice(m.region.indexOf('/') + 1);
+  if (d.passing.map !== map) d.passing.map = map;
+  if (d.passing.stood?.[region] !== map) d.passing.stood = { ...d.passing.stood, [region]: map };
+}
+/** Where the party was before it was moved. */
+interface Left { mapId: string; at: Record<string, { mapId?: string; x: number; y: number }>; passing?: Passing }
 /** Marks what somebody at a spot of a map can see as explored, and what they passed on the way from another. `map` is the map as it was. */
 function explore(m: GameMap, map: GameMap, at: Pt, from?: Pt) {
   if (!m.fog.on) return;
   const seen = m.kind === 'hex' ? hexesWithin(hexAt(at[0], at[1]), m.fog.radius).map(hexKey) : cellsBetween(from ?? at, at).flatMap((p) => seenFrom(map, p, m.fog.radius));
   for (const s of seen) m.fog.seen[s] = 1;
 }
-const summaryOf = (c: Campaign): Summary => ({ id: c.id, name: c.name, changed: c.changed, maps: c.maps.length, backedUp: c.backedUp, books: booksOf(c), ...(c.book?.id ? { book: c.book.id } : {}) });
+const summaryOf = (c: Campaign): Summary => ({ id: c.id, name: c.name, changed: c.changed, maps: c.maps.length, backedUp: c.backedUp, ...(c.book?.id ? { book: c.book.id } : {}) });
 
 class App {
   doc = $state.raw<Campaign>(newCampaign('Untitled campaign', newMap('square', 'Level 1')));
@@ -63,6 +73,8 @@ class App {
   demo = $state(false);
   /** The look a tour scene asks for. The reader's own choice is left alone. */
   demoLook = $state('');
+  /** The map this person has open, where that is not the one the party is on. */
+  looking = $state('');
   /** What is half written in the journal, kept while other pages are open. */
   writing = $state('');
 
@@ -76,7 +88,6 @@ class App {
   status = $state<'saved' | 'saving' | 'failed'>('saved');
   /** Sees through unexplored ground for a moment. Never saved. */
   peek = $state(false);
-  timersOpen = $state(false);
   /** The throws being played, one after another. Result.svelte acts them out and calls land(). */
   throws = $state.raw<Throw[]>([]);
   /** From the throw until the dice lie still. What they decided is already saved, but nothing on screen gives it away. */
@@ -92,7 +103,7 @@ class App {
   size = $state.raw({ w: 800, h: 600 });
 
   set = $state(saved('solo-vtt:settings', {
-    look: dark ? 'parchment' : 'graph', rules: 'dnd', grid: true, plain: false, dice3d: true,
+    side: 'dice' as 'dice' | 'time' | 'timers', look: dark ? 'parchment' : 'graph', rules: 'dnd', grid: true, plain: false, dice3d: true,
     snap: 'cell' as 'cell' | 'half' | 'free',
     sides: 0, width: 1, brush: 2, autoDoors: false, autoKey: false, eraseBrush: false, together: true,
     door: 'door', symbol: 'chest', symbolAngle: 0, terrain: 'forest', site: 'village', lineOf: 0,
@@ -108,12 +119,12 @@ class App {
   characters = $state.raw<Seat[]>([]);
   /** Tokens other people are holding, and where. */
   held = $state.raw<Record<string, Pt>>({});
-  /** The maps of the book that this room's table was set up from, for its referee. */
+  /** The maps of the book this campaign is one with, for its referee. */
   shelf = $state.raw<Shelf | null>(null);
   /** The next campaign started is for a room. */
   online = $state(false);
-  /** The room a link asks for. */
-  asked = '';
+  /** The room a link asks for, and whether the table in it is to come back to this browser. */
+  asked = ''; homing = false;
   /** What this person drew in the room, step by step. Rooms undo only that. */
   #drawn: Change[][] = $state.raw([]);
   #redrawn: Change[][] = $state.raw([]);
@@ -151,17 +162,11 @@ class App {
     if (!this.book) return;
     const was = this.doc, now = fromBook(was, this.book), brought = new Set(was.book!.brought);
     this.characters = (readBook(this.book)?.party ?? []).map((c) => ({ id: c.id, owner: '', player: '', brought: brought.has(c.id), character: c }));
-    if (now === was) return;
-    if (heard) { this.#undo = this.#undo.map((s) => carried(s, was, now)); this.#redo = this.#redo.map((s) => carried(s, was, now)); }
-    this.doc = { ...now, changed: Date.now() }; this.#later();
-  }
-  /** What the open campaign and a book do not say the same of. */
-  differs(book: string) { return differs(this.doc, book); }
-  /** Makes the open campaign one with a book from now on, by what the book says or by what this table says. No book leaves them apart. */
-  join(book: string, by: 'book' | 'table' = 'table') {
-    if (by === 'table' && book) toBook(this.doc, this.doc, book, true);
-    this.doc = { ...this.doc, book: { id: book, brought: [] }, changed: Date.now() };
-    this.#undo = []; this.#redo = []; this.#open(); this.#later();
+    if (now !== was) {
+      if (heard) { this.#undo = this.#undo.map((s) => carried(s, was, now)); this.#redo = this.#redo.map((s) => carried(s, was, now)); }
+      this.doc = { ...now, changed: Date.now() }; this.#later();
+    }
+    void this.#follow();
   }
   /** Remembers that the table has had tokens of these characters, so that one taken off it stays off. */
   brought(ids: string[]) {
@@ -173,10 +178,32 @@ class App {
   /** Saves in a moment. */
   #later() { this.status = 'saving'; clearTimeout(this.#timer); this.#timer = window.setTimeout(() => this.save(), 500); }
 
-  get map(): GameMap { return this.doc.maps.find((m) => m.id === this.doc.mapId) ?? this.doc.maps[0]!; }
+  /** The map this person has open. */
+  get map(): GameMap { return this.doc.maps.find((m) => m.id === this.looking) ?? this.#home; }
+  /** The party's map as this person sees that place: the referee's own, where the players draw it. */
+  get #home(): GameMap { const t = this.table; return (this.referee && ownOf(this.doc, t)) || t; }
+  /** Whether the open map is another place than the party's. */
+  get away(): boolean { const m = this.map, t = this.table; return m.id !== t.id && m.drawn !== t.id; }
+  /** The map that stands for the open place in play: the players' own, where they draw it. */
+  get stage(): GameMap { const m = this.map; return (m.drawn !== undefined && this.doc.maps.find((x) => x.id === m.drawn)) || m; }
+  /** The book this campaign is one with, here or in a room. */
+  get bookId() { return this.room ? (this.room.info.table && this.room.info.book) || '' : this.doc.book?.id ?? ''; }
+  /** A page of the book, for the tab beside this one: on its own site, and only where the book has said where its maps are. */
+  bookPage(page: string): string { const at = this.#listed; if (!at || !this.bookId) return ''; const url = new URL(`../${page}`, new URL(at, location.href)); return url.origin === location.origin ? url.href : ''; }
+  /** The book's page about the open map, or a player's own sheet. */
+  get bookSide(): string { const m = this.map, region = m.source && m.region?.split('/').pop(); return !this.referee ? this.bookPage(`player.html?room=${this.room!.id}`) : this.bookPage(region ? `region/${encodeURIComponent(region)}/index.html` : 'referee.html'); }
+  /** The sheet of a character, which is in the book. */
+  sheetPage(sheet: string) { return this.referee ? this.bookPage(`party.html#c=${sheet}`) : this.#mine(sheet) ? this.bookPage(`player.html?room=${this.room!.id}#c=${sheet}`) : ''; }
+  #mine(sheet: string) { const s = this.characters.find((c) => c.id === sheet); return !!s?.owner && s.owner === this.room?.me; }
+  /** A player at a book's table: the sheets, the maps and the time are kept by others there. */
+  get guest() { return !this.referee && !!this.bookId; }
+  /** Who plays somebody, where the book or the room says. */
+  playerOf(a: Actor) { return this.characters.find((c) => c.id === a.sheet)?.player ?? ''; }
+  /** Whether this person may change somebody's numbers. Another player's character is theirs. */
+  may(a: Actor) { const s = this.characters.find((c) => c.id === a.sheet); return this.referee || (a.side === 'foe' ? !this.guest : !s?.owner || s.owner === this.room?.me); }
   get look(): Look { return LOOKS.find((l) => l.id === ((this.demo && this.demoLook) || this.set.look)) ?? LOOKS[0]!; }
-  /** The map the party is on in the open place: the players' own, where they draw it themselves. */
-  get table(): GameMap { const id = tableOf(this.doc); return this.doc.maps.find((m) => m.id === id) ?? this.map; }
+  /** The map the party is on: the players' own, where they draw the place themselves. Dice, time and fights go by it. */
+  get table(): GameMap { const id = tableOf(this.doc); return this.doc.maps.find((m) => m.id === id) ?? this.doc.maps[0]!; }
   /** Everybody on the table's map. */
   get here(): Actor[] { const id = this.table.id; return this.doc.actors.filter((a) => a.mapId === id); }
   /** Everybody on the open map, and the party's marker on a map of the referee's own. */
@@ -184,7 +211,11 @@ class App {
   /** The maps this person may open. */
   get maps(): GameMap[] { return this.referee ? this.doc.maps : this.doc.maps.filter((m) => m.drawn === undefined && this.named(m)); }
   /** Whether this person may know that a map is there: a player hears of one when the party goes to it. */
-  named(m: GameMap) { return this.referee || m.id === this.doc.mapId || visited(this.doc, m); }
+  named(m: GameMap) { return this.referee || m.id === this.table.id || visited(this.doc, m); }
+  /** What a map is called, for this person. */
+  titleOf(m: GameMap) { return titleOf(m, this.referee); }
+  /** Words as this person may read them. */
+  words(text: string) { return this.referee ? text : unnumbered(this.doc, text); }
   /** What lies on the open map, as far as this person may know. */
   get shown(): Item[] { return this.blind ? forPlayers(this.map).items : this.map.items; }
   /** The map a key leads to, as this person sees that place. */
@@ -192,7 +223,7 @@ class App {
   /** The other map of the open place: the players' own, or the referee's. */
   get twin(): GameMap | undefined { const m = this.map; return this.doc.maps.find((x) => (m.drawn !== undefined ? x.id === m.drawn : x.drawn === m.id)); }
   /** Unexplored ground shows through: for a moment, or because nobody else sees this map. */
-  get through() { return this.peek || this.map.drawn !== undefined; }
+  get through() { return this.peek || this.map.drawn !== undefined || (this.referee && this.away && !this.map.players); }
   /** Whether what the referee has hidden on the open map is kept from this person. */
   get blind() { return !this.referee && !this.map.players; }
   /** Everybody a fight here can reach: foes set waiting out of sight stay out of it until the party finds them. */
@@ -201,18 +232,22 @@ class App {
   get canRedo() { return (this.room ? this.#redrawn : this.#redo).length > 0; }
   /** Whether this person may see what the party has not found. Alone, you are the referee. */
   get referee() { return !this.room || this.room.referee; }
+  /** Whether this person has the list of keys. On a book's map it would tell a player how many places there are. */
+  get keyed() { return !this.blind || !this.locked; }
   get entering() { return this.#going > 0; }
   /** Whether the open map is the book's: it is annotated, not edited. */
   get locked() { return isLocked(this.map); }
   get tools() { return toolsFor(this.map.kind).map((g) => g.filter((t) => (t.id === 'fog' ? this.referee : !this.locked || ['select', 'measure', ...NOTES].includes(t.id)))).filter((g) => g.length); }
-  /** The regions of the book with maps that are not on this table yet. */
-  get waiting() {
-    const { book, regions } = this.shelf ?? { book: '', regions: [] }, here = new Set(this.doc.maps.map((m) => m.source));
-    return regions.map((r) => ({ ...r, maps: r.maps.filter((m) => !here.has(`${book}/${m.id}`)) })).filter((r) => r.maps.length);
+  /** The book's maps by region, each with what this table has of it. A map that nobody has opened yet is fetched when it is. */
+  get atlas(): { code: string; name: string; maps: { id: string; name: string; map?: GameMap }[] }[] {
+    const own = this.maps.filter((m) => m.source), place = (code: string) => this.doc.places?.find((p) => p.id.split('/').pop() === code)?.name ?? '';
+    if (this.shelf) { const { book, regions } = this.shelf; return regions.map((r) => ({ ...r, maps: r.maps.map((m) => ({ ...m, map: own.find((x) => x.source === `${book}/${m.id}`) })) })); }
+    const codes = [...new Set(own.map((m) => m.region?.split('/').pop() ?? ''))];
+    return codes.map((code) => ({ code, name: place(code), maps: own.filter((m) => (m.region?.split('/').pop() ?? '') === code).map((m) => ({ id: codeOf(m), name: titleOf(m, false), map: m })) }));
   }
   /** Whether this person knows somebody is there: a player does not see foes the party has not found. */
   known(a: Actor) { return this.referee || a.side === 'party' || (a.mapId === this.map.id && isSeen(this.map, a.x, a.y)); }
-  get items(): Item[] { return this.map.items.filter((i) => this.selected.includes(i.id)); }
+  get items(): Item[] { return this.shown.filter((i) => this.selected.includes(i.id)); }
 
   keepSettings() { const now = JSON.stringify(this.set); if (this.demo) return; try { localStorage.setItem('solo-vtt:settings', now); } catch { /* storage is off; settings last for this visit */ } }
 
@@ -272,20 +307,20 @@ class App {
     const now = stepOf(this.doc);
     if (which === '#undo') { this.#undo = from.slice(0, -1); this.#redo = [...this.#redo, now]; } else { this.#redo = from.slice(0, -1); this.#undo = [...this.#undo, now]; }
     this.#group = ''; this.#stale();
-    const was = this.doc.mapId;
+    const was = this.doc.maps, open = this.map.id, at = this.table.id;
     this.#put({ ...this.doc, ...step });
-    if (this.doc.mapId !== was) { this.tool = 'select'; this.peek = false; this.fit(); }
+    // What was undone is on the screen, whichever map that is on.
+    if (this.table.id !== at) this.looking = '';
+    else { const on = this.doc.maps.filter((m) => !was.includes(m)).map((m) => m.id); if (on.length && !on.includes(open)) this.looking = on[0]!; }
+    if (this.map.id !== open) { this.tool = 'select'; this.peek = false; this.fit(); }
     this.selected = this.selected.filter((id) => this.map.items.some((i) => i.id === id));
   }
-  /** Takes a new state of the campaign and keeps it. In a room that means telling the others; `quiet` keeps to yourself which map is open. */
-  #put(doc: Campaign, quiet = false): Change[] {
+  /** Takes a new state of the campaign and keeps it. In a room that means telling the others. */
+  #put(doc: Campaign): Change[] {
     if (this.room) {
       const before = this.doc, next = ordered(doc), changes = changesIn(before, next);
       this.doc = { ...next, changed: Date.now() };
-      // A map of the referee's own is open for them alone. The others are on the players' map of that place.
-      const was = before.maps.some((m) => m.id === before.mapId) ? tableOf(before) : '', now = tableOf(next), stay = quiet || was === now || next.maps.find((m) => m.id === now)?.drawn !== undefined;
-      this.room.send(changes.flatMap((c) => (c.kind !== 'state' || c.at[0] !== 'open' ? [c] : stay ? [] : [{ ...c, was: { mapId: was }, now: { mapId: now } }])));
-      return changes;
+      this.room.send(changes); return changes;
     }
     const was = this.doc; this.doc = { ...doc, changed: Date.now() };
     if (!this.open || this.demo || this.#going) return [];
@@ -354,7 +389,9 @@ class App {
       this.say('This browser would not save the campaign. Download a backup so you do not lose it.');
     }
   }
-  async library(): Promise<Summary[]> {
+  /** The campaigns kept here. One whose book is kept in the cloud is played there, and is not among them. */
+  async library(): Promise<Summary[]> { return (await this.#stored()).filter((s) => !(s.book && inCloud(s.book))); }
+  async #stored(): Promise<Summary[]> {
     try {
       const metas = (await keys<string>(db)).filter((k) => k.startsWith('meta:'));
       return ((await getMany(metas, db)) as Summary[]).filter(Boolean).sort((a, b) => b.changed - a.changed);
@@ -369,17 +406,17 @@ class App {
       const note = () => localStorage.setItem('solo-vtt:broke', '1');
       addEventListener('error', note); setTimeout(() => removeEventListener('error', note), 3000);
       const c = last ? await get<Campaign>(last, db) : undefined;
-      if (c) this.load(c); else this.dialog = 'start';
+      if (c && !(c.book?.id && inCloud(c.book.id))) this.load(c); else this.dialog = 'start';
     } catch { this.dialog = 'start'; }
     this.ready = true;
   }
   load(c: Campaign) {
     if (this.open && this.status !== 'saved') void this.save();
-    this.#going = 0; this.#leave();
+    this.#going = 0; this.#leave(); this.looking = ''; this.#left = undefined; this.#held.clear();
     clearTimeout(this.#timer); this.status = 'saved'; this.#base = 0; this.toast = null;
     this.doc = c; this.open = true; this.#undo = []; this.#redo = []; this.#group = '';
     this.selected = []; this.actorId = ''; this.tool = 'select'; this.dialog = ''; this.throws = []; this.land(); this.peek = false;
-    this.characters = []; this.#open(); this.fit();
+    this.characters = []; this.#open(); this.fit(); void this.#shelve();
   }
   /** Leaves the tour for good: from here on everything is the reader's own, after a reload too. */
   #own() { if (this.demo) { this.demo = false; history.replaceState(null, '', location.pathname); } }
@@ -390,6 +427,11 @@ class App {
     if (this.online) { this.online = false; void this.goOnline(false); return; }
     this.status = 'saving'; void this.save();
     void navigator.storage?.persist?.();
+  }
+  /** A backup of a book's campaign takes the place of the one here, which goes on without the book. */
+  async unbook(book: string) {
+    if (inCloud(book)) throw new Error('That campaign is kept in the cloud now. Keep it in this browser first, from the book.');
+    for (const s of await this.#stored()) if (s.book === book) { const c = await get<Campaign>(s.id, db); if (!c) continue; const { book: _, ...own } = c, now = { ...own, name: `${c.name} (before the backup)` }; await setMany([[c.id, now], [`meta:${c.id}`, summaryOf(now)]], db); }
   }
   async openSaved(id: string) {
     const c = await get<Campaign>(id, db);
@@ -405,75 +447,56 @@ class App {
   // ---- rooms ----
   /** The rooms this browser has been in, the latest first. */
   roomsSeen(): RoomSeen[] { return roomsSeen(); }
-  /** The room this person referees that last held a book's maps, unless a campaign on this device has had them in hand since. */
-  async roomWith(book: string): Promise<RoomSeen | undefined> {
-    const seen = this.roomsSeen().find((r) => r.referee && r.books?.includes(book));
-    return seen && !(await this.library()).some((s) => s.books?.includes(book) && s.changed > seen.at) ? seen : undefined;
-  }
   #sawRoom() {
     if (!this.room) return;
-    sawRoom({ id: this.room.id, name: this.doc.name, referee: this.room.referee, books: [...new Set([...(this.room.info.book ? [this.room.info.book] : []), ...booksOf(this.doc)])] });
+    sawRoom({ id: this.room.id, name: this.doc.name, referee: this.room.referee });
   }
   forgetRoom(id: string) { forgetRoom(id); }
   /** What the others call this person. */
   get myName() { return myName(); }
   set myName(name: string) { setMyName(name); }
   /** Where the others join. */
-  get roomLink() { return this.room ? `${location.origin}${location.pathname}?room=${this.room.id}` : ''; }
+  get roomLink() { return this.room ? (this.bookId && this.bookPage(`player.html?room=${this.room.id}`)) || `${location.origin}${location.pathname}?room=${this.room.id}` : ''; }
 
   /** What a room tells this page. Nothing it says counts once the page has moved on to something else. */
   #table(go: number): RoomTable {
     const now = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (this.#goes === go) f(...a); };
     return {
       changed: now((changes: Change[]) => {
-        const next = this.#seated(withChanges(this.doc, changes)), map = this.doc.mapId, pictured = !!this.map.image;
+        const next = withChanges(this.doc, changes), map = this.map.id, at = this.table.id, pictured = !!this.map.image;
         if (next === this.doc) return;
         const known = new Set(this.doc.log.map((e) => e.id)), thrown = next.log === this.doc.log ? [] : next.log.filter((e) => e.dice?.length && !known.has(e.id) && this.reads(e));
         this.#hear(thrown); this.doc = next;
-        if (next.mapId !== map) { this.selected = []; this.tool = 'select'; this.fit(); }
+        // Everybody goes where the party goes.
+        if (this.table.id !== at) this.looking = '';
+        if (this.map.id !== map) { this.selected = []; this.tool = 'select'; this.peek = false; this.fit(); }
         // A picture comes by itself, and may be larger than all that is drawn on it.
         else if (!pictured && this.map.image) this.fit();
-        this.#tidy();
+        this.#tidy(); void this.#follow();
       }),
-      people: now((all: Person[]) => { this.people = all; }),
+      people: now((all: Person[]) => { this.people = all; void this.#follow(); }),
       characters: now((all: Seat[]) => { this.characters = all; }),
       closed: now(() => { this.#leave(); this.open = false; this.doc = newCampaign('Untitled campaign', newMap('square', 'Level 1')); this.dialog = 'start'; this.say('The referee has deleted that room.'); }),
       dragged: now((held: Record<string, Pt>) => { this.held = held; }),
       status: now((to: 'saved' | 'saving' | 'failed', why?: string) => { this.status = to; if (why) this.say(why); }),
     };
   }
-  /** The map of the referee's own that a player was last sent to. */
-  #barred = '';
-  /** What came in, open where this person belongs: the referee stays on maps of their own while the players are on theirs, and nobody else is ever on one. */
-  #seated(next: Campaign): Campaign {
-    const open = next.maps.find((m) => m.id === next.mapId), at = (m?: GameMap) => (m && m.id !== next.mapId ? { ...next, mapId: m.id } : next);
-    if (this.referee) return this.map.drawn !== undefined ? at(next.maps.find((m) => m.drawn === next.mapId)) : next;
-    if (open?.drawn === undefined) {
-      // Word that a map is open to everybody again may come after word to go there.
-      const back = next.mapId === this.doc.mapId ? next.maps.find((m) => m.id === this.#barred && m.drawn === undefined) : undefined;
-      if (back || next.mapId !== this.doc.mapId) this.#barred = '';
-      return at(back);
-    }
-    this.#barred = open.id;
-    // The players' map may still be on its way.
-    return at(next.maps.find((m) => m.id === open.drawn) ?? (this.doc.mapId === open.id ? undefined : next.maps.find((m) => m.drawn === undefined)));
-  }
   #enter({ room, doc }: { room: Room; doc: Campaign }) {
-    this.room = room; this.doc = doc; this.doc = this.#seated(doc); this.open = true; this.#going = 0; this.status = 'saved'; this.dialog = '';
+    this.room = room; this.doc = doc; this.looking = ''; this.#left = undefined; this.#held.clear(); this.open = true; this.#going = 0; this.status = 'saved'; this.dialog = '';
     this.#undo = []; this.#redo = []; this.#drawn = []; this.#redrawn = []; this.#group = ''; this.peek = false; this.#base = 0;
     if (!room.referee && this.tool === 'fog') this.tool = 'select';
-    this.#sawRoom(); void this.#shelve();
+    this.#sawRoom(); void this.#shelve(); void this.#follow();
     history.replaceState(null, '', `${location.pathname}?room=${room.id}`);
   }
-  /** Finds the maps of the book, where the referee has set the table up from it. */
+  /** The book says where it lists its maps now. */
+  listedAt(maps: string) { if (!this.doc.book || !maps || this.doc.book.maps === maps) return; this.doc = { ...this.doc, book: { ...this.doc.book, maps }, changed: Date.now() }; this.#later(); void this.#shelve(); }
+  /** Where the book of this campaign lists its maps. */
+  get #listed() { return this.room ? this.room.info.table : this.doc.book?.maps; }
+  /** Finds the maps of the book, for its referee. */
   async #shelve() {
-    const room = this.room; this.shelf = null;
-    if (!room?.referee || !room.info.table) return;
-    try {
-      const got = await readShelf(room.info.table);
-      if (this.room !== room) return;
-      this.shelf = got; if (!booksOf(this.doc).length) this.say('Every map of the book is in the Maps menu, at the top.');
-    } catch { if (this.room === room) this.say("The book's maps could not be reached. Reload the page to try again."); }
+    const at = this.#listed, id = this.doc.id; this.shelf = null;
+    if (!at || !this.referee) return;
+    try { const got = await readShelf(at); if (this.doc.id === id && this.#listed === at) this.shelf = got; } catch { if (this.doc.id === id) this.say("The book's maps could not be reached. Reload the page to try again."); }
   }
   #leave() {
     this.#goes++; this.shelf = null;
@@ -508,7 +531,7 @@ class App {
     if (this.open && this.status !== 'saved') await this.save();
     this.#leave(); const go = this.#going = this.#goes;
     try {
-      const { Room } = await import('./room'), got = await Room.join(id, name, this.#table(go), (book) => this.#ownTable(book));
+      const { Room } = await import('./room'), got = await Room.join(id, name, this.#table(go), (info, at) => this.#ownTable(info, at));
       if (this.#goes !== go) { got.room.leave(); return; }
       this.myName = name;
       this.selected = []; this.actorId = ''; this.tool = 'select'; this.throws = []; this.land(); this.toast = null;
@@ -519,16 +542,32 @@ class App {
       throw e instanceof Error && !('code' in e) ? e : new Error('The room could not be reached. Check the connection and try again.');
     }
   }
-  /** The campaign on this device that is one with a book, for a room its referee has just made there. */
-  async #ownTable(book: string): Promise<Campaign | undefined> {
-    const at = (await this.library()).find((s) => s.book === book), c = at && (await get<Campaign>(at.id, db));
-    return c && ordered(await fitForRoom({ ...c, log: c.log.slice(-200) }));
+  /** The table that a book's campaign had on this device, or a new one, for a room its referee has just set a table up in. */
+  async #ownTable(info: RoomInfo, at?: Passing): Promise<Campaign | undefined> {
+    if (!info.book) return undefined;
+    if (!info.table) throw new Error("The table is not set up yet. Set it up in the book's Campaign Log.");
+    const kept = (await this.#stored()).find((s) => s.book === info.book), c = (kept && (await get<Campaign>(kept.id, db))) ?? (await bookCampaign(info.table, info.name, at));
+    return ordered(await fitForRoom({ ...c, log: c.log.slice(-200) }));
+  }
+  #copy(): Campaign {
+    const { id, info } = this.room!;
+    return { ...this.doc, id, changed: Date.now(), ...(info.book ? { book: { id: info.book, brought: this.characters.map((x) => x.id), ...(info.table ? { maps: info.table } : {}) } } : {}) };
   }
   /** Puts the room's campaign in this browser as well. Doing it again brings that copy up to date. */
   async keepCopy() {
     if (!this.room) return;
-    const { id, info } = this.room, c: Campaign = { ...this.doc, id, changed: Date.now(), ...(info.book ? { book: { id: info.book, brought: this.characters.map((x) => x.id) } } : {}) };
-    try { await setMany([[id, c], [`meta:${id}`, summaryOf(c)]], db); this.say('A copy is in this browser, as the room is now.'); } catch { this.say('This browser would not save a copy. Download a backup instead.'); }
+    const c = this.#copy();
+    try { await setMany([[c.id, c], [`meta:${c.id}`, summaryOf(c)]], db); this.say('A copy is in this browser, as the room is now.'); } catch { this.say('This browser would not save a copy. Download a backup instead.'); }
+  }
+  /** Brings the table of a book's campaign home from the room it is open in, in place of any this browser had. The book that asked for it then closes the room. */
+  async comeHome() {
+    if (!this.room?.referee || !this.room.info.book) return;
+    await this.room.flush(); const c = this.#copy(), old = (await this.#stored()).filter((s) => s.book === c.book!.id && s.id !== c.id);
+    try { await setMany([[c.id, c], [`meta:${c.id}`, summaryOf(c)]], db); } catch { this.say('This browser would not save the table, so it stays in the room.'); return; }
+    for (const s of old) { await del(s.id, db); await del(`meta:${s.id}`, db); }
+    forgetRoom(c.id); this.load(c); this.#base = c.changed; localStorage.setItem('solo-vtt:last', c.id);
+    localStorage.setItem('solo-vtt:home', JSON.stringify({ room: c.id, at: Date.now() }));
+    this.say('The table is kept in this browser again.');
   }
   /** Rooms do not undo play. Instead the referee can clear the table: no fight, nobody's initiative, and the party back at the way in. */
   resetPlay() {
@@ -544,72 +583,155 @@ class App {
   pick(tool: ToolId) { this.tool = tool; if (tool !== 'select') { this.selected = []; } if (tool === 'fog' && !this.map.fog.on) this.say('Exploring is off, so the whole map shows.', { label: 'Hide unexplored', run: () => this.editMap((m) => { m.fog.on = true; }) }); }
   show(tab: Tab) { this.tab = tab; this.panel = true; }
   pickSymbol(id: string) { if (id !== this.set.symbol) this.set.symbolAngle = 0; this.set.symbol = id; }
-  /** Follows a key to another map. The party comes too if it is here, and arrives at the key that leads back. */
+  /** Whether going through a key takes the party along. */
+  get leading() { return this.referee && !this.away && this.here.some((a) => a.side === 'party'); }
+  /** Follows a key to another map. The party comes too when it is here, and only the referee takes it. */
   travel(mapId: string) {
-    const from = [this.map.id, this.twin?.id], to = this.doc.maps.find((m) => m.id === mapId), going = this.here.filter((a) => a.side === 'party');
-    if (!to || from.includes(mapId)) return;
-    if (!going.length) { this.goTo(mapId); return; }
-    this.edit((d) => { d.mapId = mapId; }, 'arrive');
-    this.#comeIn(going.map((a) => a.id), (m) => { const k = m.items.find((i) => i.t === 'key' && !!i.link && from.includes(i.link)) as { x: number; y: number } | undefined; return k && [k.x, k.y]; }, (m) => (m.kind === 'hex' ? [0, 0] : entranceOf(m)));
-    this.selected = []; this.actorId = going[0]!.id; this.tool = 'select'; this.peek = false; this.endGroup(); this.fit();
-    this.say(`The party goes to ${to.name}.`, { label: 'Undo', run: () => { this.undo(); this.fit(); } });
+    if (this.leading) this.moveParty(mapId); else this.goTo(mapId);
   }
-  /** Stands people round a place on the table's map, as part of the change before it. */
-  arrive(ids: string[], at: Pt) {
-    const map = this.table, spots = standing(map, nearestFloor(map, at), ids.length, this.here.filter((a) => !ids.includes(a.id)).map((a) => [a.x, a.y] as Pt));
-    ids.forEach((id, i) => this.place(id, spots[i] ?? at, undefined, 'arrive', true));
+  /** Stands people round a place on a map, as part of the change before it. */
+  arrive(ids: string[], at: Pt, map = this.table) {
+    const spots = standing(map, nearestFloor(map, at), ids.length, this.doc.actors.filter((a) => a.mapId === map.id && !ids.includes(a.id)).map((a) => [a.x, a.y] as Pt));
+    ids.forEach((id, i) => this.place(id, spots[i] ?? at, undefined, 'arrive', true, map.id));
   }
-  /** Brings people into the open place, at the spot `find` knows or else the usual one. Where the players draw, the referee's marker comes in on the
+  /** Brings people onto the party's map, at the spot `find` knows or else the way in. Where the players draw, the referee's marker comes in on the
    * referee's map, and the party at the same spot of a map that is still blank. */
-  #comeIn(ids: string[], find: (m: GameMap) => Pt | undefined, usual: (m: GameMap) => Pt) {
-    const map = this.table, own = this.doc.maps.find((m) => m.drawn === map.id), mark = own && (find(own) ?? usual(own));
+  #comeIn(ids: string[], find: (m: GameMap) => Pt | undefined = () => undefined) {
+    const map = this.table, own = ownOf(this.doc, map), mark = own && (find(own) ?? wayIn(own));
     if (own) this.mark(mark!, own.id, 'arrive');
-    this.arrive(ids, find(map) ?? (own?.kind === map.kind && !map.items.length && !Object.keys(map.hexes).length ? mark! : usual(map)));
+    this.arrive(ids, find(map) ?? (own?.kind === map.kind && !map.items.length && !Object.keys(map.hexes).length ? mark! : wayIn(map)));
   }
+  /** Whether there is no party to be anywhere yet. Then a map that is opened is the one in play. */
+  get #adrift() { return !this.room && !this.bookId && !this.doc.actors.some((a) => a.side === 'party' && a.mapId); }
+  /** Opens a map for this person alone. */
   goTo(mapId: string) {
-    if (mapId === this.doc.mapId) return;
-    this.#group = ''; this.#barred = '';
-    // The referee takes everybody along. A player only looks for themselves.
-    this.#put({ ...this.doc, mapId }, !this.referee);
-    this.selected = []; this.tool = 'select'; this.peek = false; this.fit();
+    if (mapId === this.map.id || !this.doc.maps.some((m) => m.id === mapId)) return;
+    this.#group = '';
+    if (this.#adrift) { this.looking = ''; this.#put({ ...this.doc, mapId }); } else this.looking = mapId === this.#home.id ? '' : mapId;
+    this.selected = []; this.actorId = ''; this.tool = 'select'; this.peek = false; this.fit();
   }
-  /** Stands the whole party at the way into the open map, or one token for them all. */
+  /** Stands the whole party at the way into the map it is on, or one token for them all. */
   bring() {
     this.edit((d) => { if (!d.actors.some((a) => a.side === 'party')) d.actors.push(partyToken(this.doc)); }, 'arrive');
     const ids = this.doc.actors.filter((a) => a.side === 'party').map((a) => a.id);
-    this.#comeIn(ids, () => undefined, wayIn); this.endGroup();
-    this.actorId = ids[0]!; this.tool = 'select'; this.fit();
+    this.#comeIn(ids); this.endGroup();
+    this.looking = ''; this.actorId = ids[0]!; this.tool = 'select'; this.fit();
   }
-  /** Opens a region in this campaign, on its first map or the one asked for, bringing in the maps it does not have yet. A party that stands somewhere stays there until asked. */
-  openRegion(r: Region, source = '') {
+
+  // ---- where the party is ----
+  #left: Left | undefined;
+  /** Moves the party to a map, the open one unless told another, with its region's trackers and everybody's screen. */
+  moveParty(mapId = this.map.id) {
+    if (!this.referee) return;
+    const place = this.doc.maps.find((m) => m.id === mapId); if (!place) return;
+    const was = this.#send(place);
+    this.say(`The party is on ${this.titleOf(place)}.`, { label: 'Move them back', run: () => { const back = this.doc.maps.find((m) => m.id === was.mapId); if (back) this.#send(back, was); } });
+  }
+  /** Takes the party to a map: to where `back` says they stood, or else in by the key that leads back to where they were, or by the way in. */
+  #send(place: GameMap, back?: Left): Left {
+    const to = this.doc.maps.find((m) => m.id === place.drawn) ?? place, old = this.table, from = [old.id, ownOf(this.doc, old)?.id];
+    const party = this.doc.actors.filter((a) => a.side === 'party'), left: Left = { mapId: old.id, at: Object.fromEntries(party.map((a) => [a.id, { mapId: a.mapId, x: a.x, y: a.y }])), passing: this.doc.passing };
+    this.endGroup();
+    this.edit((d) => {
+      if (!party.length && !this.bookId) d.actors.push(partyToken(this.doc));
+      d.mapId = to.id; if (back?.passing && back.passing.region !== d.passing?.region) d.passing = { ...back.passing, weather: d.passing?.weather ?? back.passing.weather } as Draft<Passing>;
+      arriveAt(d as Campaign, d.maps.find((m) => m.id === to.id)! as GameMap);
+    }, 'arrive');
+    this.looking = '';
+    const all = this.doc.actors.filter((a) => a.side === 'party'), out = all.some((a) => a.mapId) ? all.filter((a) => a.mapId) : all, going = out.filter((a) => a.mapId !== to.id).map((a) => a.id), known = going.filter((id) => back?.at[id]?.mapId === to.id), rest = going.filter((id) => !known.includes(id));
+    for (const id of known) this.place(id, [back!.at[id]!.x, back!.at[id]!.y], undefined, 'arrive', true, to.id);
+    if (rest.length || (!all.length && place.drawn !== undefined)) this.#comeIn(rest, (m) => { const k = m.items.find((i) => i.t === 'key' && !!i.link && from.includes(i.link)) as { x: number; y: number } | undefined; return k && [k.x, k.y]; });
+    this.endGroup(); this.#left = left; this.selected = []; this.actorId = going[0] ?? ''; this.tool = 'select'; this.peek = false; this.fit();
+    return left;
+  }
+  #following = '';
+  /** Whether it falls to this table to take the party where the book has sent it: to the referee's, or with no referee here to the first player's. */
+  get #leads() { return this.referee || (this.people.length > 0 && !this.people.some((p) => p.referee) && [...this.people].sort((a, b) => (a.id < b.id ? -1 : 1))[0]!.id === this.room!.me); }
+  /** The map the book has sent the party to, by its name as a source, where the party is not on it yet. */
+  get #sent(): { source: string; region: string } | undefined {
+    const t = this.doc.passing, book = this.bookId, at = ownOf(this.doc, this.table) ?? this.table;
+    if (!book || !this.open || this.demo || !t?.region.startsWith(`${book}/`) || t.map === '') return undefined;
+    if (t.map !== undefined) return at.source === `${book}/${t.map}` ? undefined : { source: `${book}/${t.map}`, region: t.region };
+    // From before the book said which map. One where the party stands comes first.
+    if (at.region === t.region) return undefined;
+    const some = this.doc.maps.filter((m) => m.region === t.region && m.source), stands = some.find((m) => this.doc.actors.some((a) => a.side === 'party' && a.mapId && (a.mapId === m.id || a.mapId === m.drawn)));
+    return { source: (stands ?? some[0])?.source ?? '', region: t.region };
+  }
+  /** Takes the party where the book has sent it. */
+  async #follow() {
+    // A new table starts on the book's first map, and the book hears of it.
+    if (this.open && !this.demo && !this.doc.passing && this.bookId && this.referee && this.table.region) { this.#put(produce(this.doc, (d) => { arriveAt(d as Campaign, d.maps.find((m) => m.id === this.table.id)! as GameMap); })); return; }
+    const to = this.#sent, key = to && `${this.doc.id} ${to.region} ${to.source}`;
+    if (!to || this.#following === key || !this.#leads) return;
+    this.#following = key!;
+    try {
+      // The referee's table may be on its way back, and it goes first.
+      if (!this.referee) { await new Promise((ok) => setTimeout(ok, 2500)); if (!this.#leads) return; }
+      const find = () => this.doc.maps.find((m) => (to.source ? m.source === to.source : m.region === to.region && m.source));
+      if (!find()) await this.#fetch(to.region.slice(to.region.indexOf('/') + 1));
+      const now = this.#sent, place = find();
+      if (!place || now?.region !== to.region || now.source !== to.source) return;
+      const back = this.#left && (this.#left.mapId === place.id || this.#left.mapId === place.drawn) ? this.#left : undefined;
+      this.#send(place, back); this.say(`The party is on ${this.titleOf(place)}.`);
+    } catch (e) { this.say(e instanceof Error ? e.message : 'That map could not be opened.'); } finally { if (this.#following === key) this.#following = ''; }
+  }
+
+  // ---- the book's maps ----
+  /** The regions whose maps the book has handed over since this campaign was opened. */
+  #held = new Map<string, Promise<void>>();
+  /** Fetches a region of the book, and brings in the maps this table does not have yet. */
+  #fetch(code: string): Promise<void> {
+    let got = this.#held.get(code); if (got) return got;
+    const id = this.doc.id, at = this.#listed;
+    got = (async () => {
+      const shelf = this.shelf ?? (at ? await readShelf(at).catch(() => null) : null), r = shelf?.regions.find((x) => x.code === code);
+      if (!r) throw new Error(at ? "The book's maps could not be reached. Check the connection and try again." : "Open the table from the book's Campaign Log once, to reach all of its maps.");
+      const region = await fetchRegion(r); if (this.doc.id === id) this.hold(region);
+    })();
+    this.#held.set(code, got); got.catch(() => this.#held.delete(code));
+    return got;
+  }
+  /** Puts a region's maps on the table, where nobody is taken to them. That is no step to undo. */
+  hold(r: Region) {
     let got: ReturnType<typeof joinRegion> = { first: '', added: 0, regridded: [], stale: [] };
-    const joined = produce(this.doc, (d) => { const { first, added, regridded, stale } = joinRegion(d as Campaign, r); got = { first: d.maps.find((m) => m.source === source)?.id ?? first, added, regridded: regridded.map((m) => current(m as Draft<GameMap>) as GameMap), stale: stale.map((m) => current(m as Draft<GameMap>) as GameMap) }; });
-    if (got.added) this.edit((d) => { d.maps = joined.maps as Draft<GameMap>[]; d.actors = joined.actors as Draft<Actor>[]; d.mapId = got.first; }, 'arrive');
+    const was = new Set(this.doc.maps.map((m) => m.id)), joined = produce(this.doc, (d) => { const { first, added, regridded, stale } = joinRegion(d as Campaign, r); got = { first, added, regridded: regridded.map((m) => current(m as Draft<GameMap>) as GameMap), stale: stale.map((m) => current(m as Draft<GameMap>) as GameMap) }; });
     this.#put({ ...this.doc, maps: joined.maps, actors: joined.actors, creatures: joined.creatures, places: joined.places, scales: joined.scales });
-    this.goTo(got.first); this.selected = []; this.tool = 'select'; this.show('keys'); this.fit(); this.#sawRoom();
-    const party = this.doc.actors.filter((a) => a.side === 'party'), away = party.some((a) => a.mapId) && !party.some((a) => a.mapId && r.maps.some((m) => m.source === this.doc.maps.find((x) => x.drawn === a.mapId || (x.id === a.mapId && x.source))?.source));
-    if (!party.some((a) => a.mapId)) this.bring(); else this.endGroup();
-    this.say(`${r.name} ${got.added ? 'is in' : 'was already here, as you left it'}.${this.map.fog.on ? ' Its rooms show as the party explores.' : ''}${got.regridded[0] ? ` Its squares are now ${got.regridded[0].scale.per} ${got.regridded[0].scale.unit}, as in the setting.` : ''}${got.stale[0] ? ` ${got.stale[0].image ? `${got.stale[0].name} is still a picture here, and the setting now has it as a drawing` : `The setting now draws ${got.stale[0].name} at another scale`}: delete it here and open it again to match.` : ''}`, away ? { label: 'Bring the party in', run: () => this.bring() } : undefined);
+    if (got.regridded.length) { this.#undo = []; this.#redo = []; } else {
+      const fresh = this.doc.maps.filter((m) => !was.has(m.id)), kept = (s: Step) => ({ ...s, maps: [...s.maps, ...fresh.filter((m) => !s.maps.some((x) => x.id === m.id))] });
+      this.#undo = this.#undo.map(kept); this.#redo = this.#redo.map(kept);
+    }
+    if (got.stale[0]) this.say(`The book now draws ${this.titleOf(got.stale[0])} another way. “Start this map again” in the Maps menu matches it.`);
   }
-  /** What a square or hex of the open map measures. A map from a setting goes on squares of that size and keeps every distance;
-   * on any other the same squares are called that size, and new maps start from it. */
+  /** Opens one of the book's maps for this person, and brings in what the book has added to its region since. */
+  async openFrom(region: string, map: string) {
+    const find = () => this.doc.maps.find((m) => codeOf(m) === map && (!this.shelf || m.source === `${this.shelf.book}/${map}`)), here = find();
+    if (here) { this.goTo(here.id); if (this.shelf) void this.#fetch(region).catch(() => {}); return; }
+    try { await this.#fetch(region); const m = find(); if (m) this.goTo(m.id); } catch (e) { this.say(e instanceof Error ? e.message : 'That map could not be opened.'); }
+  }
+  /** Deletes the open map. One from the book comes back from there as if nobody had been on it. */
+  removeMap() {
+    const m = this.map, party = !this.away, next = (this.twin?.drawn === undefined && this.twin) || this.doc.maps.find((x) => x.id !== m.id && x.drawn === undefined);
+    if (!next) return;
+    const region = m.region?.split('/').pop();
+    this.edit((d) => { d.maps = d.maps.filter((x) => x.id !== m.id); if (party) d.mapId = next.id; for (const a of d.actors) if (a.mapId === m.id) delete a.mapId; });
+    this.looking = ''; this.selected = []; this.fit();
+    if (m.source && region) this.#held.delete(region);
+    return m;
+  }
+  /** What a square or hex of the open map measures, and of new maps after it. The maps of a book measure what the book says. */
   setScale(scale: Scale) {
-    const map = this.map, f = ratio(map.scale, scale);
-    if (map.source) {
-      if (map.kind === 'hex' || !this.referee || !(f > 0)) return;
-      const most = Math.max(map.image?.w ?? 0, map.image?.h ?? 0, ...map.items.flatMap((i) => itemBox(i).map(Math.abs))) * f;
-      if (most > 1000) { this.say('That would make the map more than 1,000 squares across.'); return; }
-      this.edit((d) => { regrid(d.maps.find((m) => m.id === d.mapId)! as GameMap, scale, d.actors as Actor[]); }); this.selected = []; this.fit();
-    } else this.edit((d) => {
-      const m = d.maps.find((x) => x.id === d.mapId)!; m.scale = scale;
+    const map = this.map, f = ratio(map.scale, scale); if (map.source) return;
+    this.edit((d) => {
+      const m = d.maps.find((x) => x.id === map.id)!; m.scale = scale;
       if (m.kind === 'square' && f > 0) m.fog.radius = Math.min(30, Math.max(m.fog.radius ? 1 : 0, Math.round(m.fog.radius * f)));
       if (!m.image) d.scales = { ...d.scales, [m.kind]: scale };
     });
   }
-  /** Adds a map and opens it. What a player adds is the players' own. */
+  /** Adds a map and opens it for whoever did. What a player adds is the players' own. */
   addMap(m: GameMap) {
-    this.edit((d) => { d.maps.push((this.referee ? m : { ...m, players: true }) as Draft<GameMap>); d.mapId = m.id; });
-    this.selected = []; this.tool = 'select'; this.fit();
+    const adrift = this.#adrift;
+    this.edit((d) => { d.maps.push((this.referee ? m : { ...m, players: true }) as Draft<GameMap>); if (adrift) d.mapId = m.id; });
+    this.looking = adrift ? '' : m.id; this.selected = []; this.tool = 'select'; this.fit();
   }
 
   // ---- who draws a map ----
@@ -620,23 +742,25 @@ class App {
     if (!this.referee || m.players || (m.drawn !== undefined && this.twin)) return;
     if (m.drawn === undefined && !m.items.length && !Object.keys(m.hexes).length && !m.image && !m.land) { this.editMap((x) => { x.players = true; x.fog.on = false; }); this.say(`The players draw ${m.name}.`); return; }
     const kind = m.kind === 'hex' || (m.land && !m.land.town) ? 'hex' : 'square', on = this.doc.actors.filter((a) => a.mapId === m.id), lead = on.find((a) => a.side === 'party');
-    const theirs: GameMap = { ...measured(newMap(kind, m.name), kind === m.kind ? m.scale : this.doc.scales?.[kind]), players: true, ...(m.region ? { region: m.region } : {}) };
+    const theirs: GameMap = { ...measured(newMap(kind, titleOf(m, false)), kind === m.kind ? m.scale : this.doc.scales?.[kind]), players: true, ...(m.region ? { region: m.region } : {}) };
     const at: Pt = lead ? [lead.x, lead.y] : (m.party ?? wayIn(m)), going = on.filter((a) => a.side === 'party' || (!a.waiting && isSeen(m, a.x, a.y))).map((a) => a.id);
     this.edit((d) => {
       const i = d.maps.findIndex((x) => x.id === m.id); d.maps.splice(i + 1, 0, theirs as Draft<GameMap>);
       Object.assign(d.maps[i]!, { drawn: theirs.id, party: at, laid: [0, 0] });
+      if (d.mapId === m.id) d.mapId = theirs.id;
       for (const a of d.actors) if (going.includes(a.id)) a.mapId = theirs.id;
     }, 'arrive');
-    if (kind !== m.kind) this.arrive(going, [0, 0]);
+    if (kind !== m.kind) this.arrive(going, [0, 0], theirs);
     this.endGroup(); this.selected = []; this.actorId = ''; this.tool = 'select'; this.fit();
-    this.say(`The players draw ${m.name} on a blank map. Only you see this one.`);
+    this.say(`The players draw ${titleOf(m, false)} on a blank map. Only you see this one.`);
   }
   /** The players see the referee's map of the open place again, and everybody on theirs goes to where the marker stands. What they drew stays in the list. */
   refereeDraws() {
-    const m = this.map, own = m.drawn !== undefined ? m : this.twin, on = own ? this.doc.actors.filter((a) => a.mapId === own.drawn).map((a) => a.id) : [];
+    const m = this.map, own = m.drawn !== undefined ? m : this.twin, theirs = own?.drawn, on = own ? this.doc.actors.filter((a) => a.mapId === own.drawn).map((a) => a.id) : [];
     if (!this.referee) return;
-    this.edit((d) => { const x = d.maps.find((y) => y.id === (own ?? m).id)!; if (own) { d.mapId = own.id; delete x.drawn; delete x.party; delete x.laid; } else delete x.players; }, 'arrive');
-    if (own && on.length) this.arrive(on, own.party ?? wayIn(own));
+    this.edit((d) => { const x = d.maps.find((y) => y.id === (own ?? m).id)!; if (own) { if (d.mapId === theirs) d.mapId = own.id; delete x.drawn; delete x.party; delete x.laid; } else delete x.players; }, 'arrive');
+    if (own && on.length) this.arrive(on, own.party ?? wayIn(own), own);
+    if (own && this.looking === theirs) this.looking = own.id;
     this.endGroup(); this.selected = []; this.actorId = ''; this.tool = 'select'; this.fit();
     this.say(own ? `Everybody sees your map of ${own.name}.` : `You draw ${m.name}.`);
   }
@@ -645,6 +769,8 @@ class App {
     const map = this.doc.maps.find((m) => m.id === on)!;
     this.edit((d) => { const m = d.maps.find((x) => x.id === on)!; explore(m as GameMap, map, at, map.party); m.party = at; }, group);
   }
+  /** Shows the players what a thing on the open map is, or hides it from them. */
+  showPlayers(i: Item, shown: boolean) { this.editMap((m) => { const x = m.items.find((y) => y.id === i.id); if (x?.t === 'key' || x?.t === 'door' || x?.t === 'symbol') x.hid = !shown; }); }
   /** What of these things the players may have on their map: no keys, and nothing they have yet to find. */
   copied(items: Item[]): Item[] { return this.map.drawn !== undefined && this.twin?.kind === this.map.kind ? items.filter((i) => i.t !== 'key' && !unfound(i)) : []; }
   /** Copies things from the referee's own map to the players', lying from the party there as they lie from the marker here. Tokens stand a square or two
@@ -652,7 +778,7 @@ class App {
   copyAcross(items: Item[]) {
     const own = this.map, to = this.twin, some = this.copied(items);
     if (!to || !some.length) return;
-    const f = ratio(own.scale, to.scale) || 1, lead = this.here.find((a) => a.side === 'party'), last = own.laid ?? [0, 0];
+    const f = ratio(own.scale, to.scale) || 1, lead = this.doc.actors.find((a) => a.mapId === to.id && a.side === 'party'), last = own.laid ?? [0, 0];
     const off = ([0, 1] as const).map((i) => (lead && own.party ? Math.round([lead.x, lead.y][i]! - own.party[i] * f) : last[i])) as Pt, by: Pt = off.every((n, i) => Math.abs(n - last[i]!) <= 2) ? last : off;
     const copies = some.map((i) => { const c = structuredClone(resized(i, f)); c.id = uid(); delete c.o; delete c.of; delete c.over; if (c.t === 'symbol') delete c.to; moveItem(c, by[0], by[1]); return c; });
     this.edit((d) => { d.maps.find((m) => m.id === to.id)!.items.push(...(copies as Draft<Item>[])); d.maps.find((m) => m.id === own.id)!.laid = by; });
@@ -748,11 +874,11 @@ class App {
       this.say(said.join(' '), table && { label: `Roll ${table.name}`, run: () => { void this.rollOn(table!.id); this.show('journal'); } });
     });
   }
-  clockText(at = this.doc.clock) { return clockText(at, isWide(this.map), this.action ? unitOf(this.doc) : undefined); }
+  clockText(at = this.doc.clock) { return clockText(at, isWide(this.table), this.action ? unitOf(this.doc) : undefined); }
 
-  /** The region the open map lies in, when its die and tables are in play. */
+  /** The region the party is in, when its die and tables are in play. */
   get spot(): Place | undefined { return placeOf(this.doc); }
-  /** Changes how things stand in the open map's region as time passes, and says and writes down what came of it. */
+  /** Changes how things stand in the party's region as time passes, and says and writes down what came of it. */
   #tell(minutes: number, change: (t: Passing) => void, quiet = false, dice: Throw[] = []) {
     const t: Passing = structuredClone(passingIn(this.doc, this.spot!)); change(t);
     if (this.hides) t.last = { ...t.last, secret: true };
@@ -760,34 +886,40 @@ class App {
     this.log('time', title, text, dice);
     this.pass(minutes, { change: (d) => { d.passing = t; }, said: quiet ? '' : said });
   }
-  /** One turn, watch or day goes by, whichever the open map is played in. */
+  /** One turn, watch or day goes by, whichever the party's map is played in. */
   passOne() {
-    const p = this.spot;
-    if (p) this.pass(stepOn(this.doc.clock, unitOf(this.doc))); else this.pass(isWide(this.map) ? WATCH : TURN);
+    const p = this.spot; if (!this.referee) return;
+    if (p) this.pass(stepOn(this.doc.clock, unitOf(this.doc))); else this.pass(isWide(this.table) ? WATCH : TURN);
   }
-  /** Throws one die for the region and gives what it shows once it lies still, unless another campaign or map was opened meanwhile. */
+  /** Throws one die for the region and gives what it shows once it lies still, unless another campaign was opened or the party moved meanwhile. */
   async #forRegion(who: string, sides: number, over: Partial<Pool> = {}): Promise<{ n: number; dice: Throw[] } | null> {
     if (this.busy) return null;
-    const id = this.doc.id, map = this.doc.mapId, r = roll({ dice: [sides], bonus: 0, mode: 'each', edge: '', ...over }), dice: Throw[] = [{ parts: [{ ...r, text: `${who}: ${r.text}` }], say: '' }];
+    const id = this.doc.id, map = this.table.id, r = roll({ dice: [sides], bonus: 0, mode: 'each', edge: '', ...over }), dice: Throw[] = [{ parts: [{ ...r, text: `${who}: ${r.text}` }], say: '' }];
     await this.throwDice(...dice);
-    return this.doc.id === id && this.doc.mapId === map ? { n: r.total, dice } : null;
+    return this.doc.id === id && this.table.id === map ? { n: r.total, dice } : null;
   }
   /** The party acts as a group: the region's Difficulty die is rolled and, outside a SAFE region, time passes. */
   async move() {
     const p = this.spot; if (!p) return;
     const got = await this.#forRegion('Difficulty', p.die, { banded: true }); if (!got) return;
-    this.#tell(p.rating === 'SAFE' ? 0 : stepOn(this.doc.clock, unitOf(this.doc)), (t) => moved(t, p, got.n), false, got.dice);
+    this.#tell(p.rating === 'SAFE' ? 0 : stepOn(this.doc.clock, unitOf(this.doc)), (t) => moved(t, p, got.n, !this.referee), false, got.dice);
   }
   async rollDue(name: Due) {
     const p = this.spot; if (!p) return;
     const got = await this.#forRegion(name, 6, { edge: harder(passingIn(this.doc, p), name) ? 'dis' : '' }); if (!got) return;
     this.#tell(0, (t) => rolled(t, p, name, got.n, this.doc.clock), false, got.dice);
   }
-  setDanger(n: number) { const p = this.spot; if (p) this.#tell(0, (t) => { t.danger = n; t.last = { title: `Danger ${n}`, text: p.rows[n] ?? '' }; }, true); }
+  setDanger(n: number) { const p = this.spot; if (p) this.#tell(0, (t) => { t.danger = n; delete t.waits; t.last = { title: `Danger ${n}`, text: p.rows[n] ?? '' }; }, true); }
+  /** The Danger die stays as it is after a player's failed Move. */
+  leaveDanger() { this.edit((d) => { if (d.passing) delete d.passing.waits; }); }
+  /** Puts the clock at a time. Nothing burns down and nothing is rolled: it puts right what the clock says. */
+  setClock(at: number) { const clock = Math.max(0, Math.min(1e8, Math.round(at))); this.edit((d) => { d.clock = clock; }, 'clock'); }
   get due(): Due | undefined { const p = this.spot; return p && dueIn(this.doc, p); }
 
-  /** Puts an actor somewhere on the table's map, or on another, and explores what it can see. `from` is where the move began. */
-  place(id: string, at: Pt, from?: Pt, group = '', quiet = false, on = this.table.id) {
+  /** Where somebody of a side who comes in stands. */
+  floorFor(side?: Actor['side']) { return side === 'foe' ? this.stage : this.table; }
+  /** Puts an actor somewhere and explores what it can see: one of the party on the party's map, a foe on the open one, unless told another. `from` is where the move began. */
+  place(id: string, at: Pt, from?: Pt, group = '', quiet = false, on = this.floorFor(this.doc.actors.find((a) => a.id === id)?.side).id) {
     if (!quiet) this.actorId = id;
     const map = this.doc.maps.find((m) => m.id === on)!;
     this.edit((d) => {
@@ -795,8 +927,7 @@ class App {
       if (!a) return;
       [a.x, a.y] = at; a.mapId = m.id; delete a.waiting;
       if (a.side !== 'party') return;
-      m.been = true;
-      if (m.region && d.passing?.region !== m.region && d.places?.some((p) => p.id === m.region)) d.passing = entering(m.region, d.passing as Passing);
+      if (d.mapId === m.id) arriveAt(d as Campaign, m as GameMap);
       explore(m as GameMap, map, at, from);
     }, group);
   }

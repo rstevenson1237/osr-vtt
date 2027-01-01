@@ -9,7 +9,7 @@ import {
 import { actor, creatures, entry, item, map as readMap, passing, place, readFields, readFight, readTables, readTimers, scales } from './backup';
 import { fromSheet, shown, SHOWN } from './characters';
 import { charactersOf, db, EMULATED, enterRoom, firebase, makeRoom, markBrought, patchCharacter, readSeat, safe, type RoomInfo, type Seat } from './cloud';
-import { newCampaign, newMap, type Actor, type Campaign, type GameMap, type Item, type Place, type Pt } from './model';
+import { newCampaign, newMap, type Actor, type Campaign, type GameMap, type Item, type Passing, type Place, type Pt } from './model';
 import { changesIn, emptyCampaign, keyOf, ordered, same, STATES, withChanges, type Change, type MapHead, type State, type StateName } from './parts';
 export { signedIn, signIn } from './cloud';
 
@@ -150,6 +150,8 @@ export class Room {
   #whole!: () => void;
   #broke!: (e: Error) => void;
 
+  /** This person's id in the room. */
+  get me() { return this.uid; }
   private constructor(readonly id: string, private uid: string, readonly info: RoomInfo, private table: Table) { this.referee = uid === info.gm; }
 
   /** Opens a room for a campaign and puts the campaign in it. */
@@ -165,8 +167,8 @@ export class Room {
     await write(rest); await write(ready);
   }
 
-  /** `bring` finds the campaign that a book's referee has at a table of their own, for a room that has none yet. */
-  static async join(id: string, name: string, table: Table, bring?: (book: string) => Promise<Campaign | undefined>): Promise<{ room: Room; doc: Campaign }> {
+  /** `bring` finds the table for a room made from a book, which has none yet. */
+  static async join(id: string, name: string, table: Table, bring?: (info: RoomInfo, at?: Passing) => Promise<Campaign | undefined>): Promise<{ room: Room; doc: Campaign }> {
     const { uid, info } = await enterRoom(id, name);
     const room = new Room(id, uid, info, table);
     try {
@@ -174,9 +176,9 @@ export class Room {
       const c = withChanges(emptyCampaign(id), early);
       if (!c.maps.length) {
         if (!room.referee) throw new NotOpen(id);
-        // A room made from a book has characters and a clock, and no table. Without one to bring, it starts with a blank map, by the book's rules.
+        // A room made from a book has characters and a clock, and no table.
         room.leave();
-        const own = (info.book && (await bring?.(info.book))) || { ...newCampaign(info.name, newMap('square', 'Level 1'), 'action'), clock: 0 };
+        const own = (await bring?.(info, c.passing)) ?? { ...newCampaign(info.name, newMap('square', 'Level 1'), 'action'), clock: 0 };
         await Room.#lay(id, ordered({ ...own, id, ...(early.some((x) => x.kind === 'state' && x.at[0] === 'time') ? { clock: c.clock, timers: c.timers, passing: c.passing } : {}) }));
         return await Room.join(id, name, table);
       }

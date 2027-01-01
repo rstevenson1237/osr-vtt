@@ -12,7 +12,8 @@ app "osr-vtt" {
 layout "desktop" min-width=1000 {
     region "top" edge="top" height=48 {
         item "campaign-menu" holds="rename, new or open, backup, open backup, look, dice, help"
-        item "map-menu"      holds="every map, add square or hex, bring in a setting's region, a map file or a Universal VTT map, picture under the map, rename, delete"
+        item "map-menu"      holds="every map, a book's by region; add a map: square, hex, trace over a picture, a map file or a Universal VTT map; for this map: move the party here, drawn by, scale, rename, delete"
+        item "beside"        when="a book's campaign" shows="Book | Sheet" does="goes to the other tab"
         item "status"        shows="Saved in this browser | Saving | Not saved"
         item "undo"; item "redo"; item "find" key="Ctrl K"; item "save or print" holds="PNG | PDF to scale, with a sketch of where the sheets are cut | map file"; item "notebook" key="N"
     }
@@ -24,14 +25,22 @@ layout "desktop" min-width=1000 {
         hint "one line under the bar, from the tool"
     }
     region "play" edge="bottom-center" {
-        item "dice" sides="4 6 8 10 12 20 100" click="add to the pool" double-click="roll at once"
-        item "roll"
-        item "pool" when="dice are gathered" holds="bonus, Sum or Ind; DL and DH for a sum, ADV and DIS for dice read alone; clear"
-        item "result" when="the dice have landed" for="7s" over="the notebook too, where that covers the map"
-        item "timers" show=2
-        item "clock" holds="turn, hour, watch, day, timers"
-        item "region" when="Action Dice, on a map from a setting" holds="Difficulty die, Danger die or the region's tables; the one that is due stands beside it" clock="days in SAFE, watches in WILD, turns in DANGEROUS"
-        item "pass" square="1 turn, 10 minutes" hex="1 watch, 4 hours" key="."
+        item "side" shows="Dice | Time | Timers" player="Dice | Time" dot="on Time, when a table is due"
+        side "dice" {
+            item "dice" sides="4 6 8 10 12 20 100" click="add to the pool" double-click="roll at once"
+            item "roll"; item "secret" when="the referee, with players"
+            item "pool" when="dice are gathered" holds="bonus, Sum or Ind; DL and DH for a sum, ADV and DIS for dice read alone; clear"
+            item "result" when="the dice have landed" for="7s" over="the notebook too, where that covers the map"
+        }
+        side "time" {
+            item "clock" holds="turn, hour, watch, day" clock="days in SAFE, watches in WILD, turns in DANGEROUS"
+            item "danger" when="the referee, in a DANGEROUS region"
+            item "due" holds="the region's table that is due"
+            item "lower" when="a player's Move failed" holds="Lower to the next, Leave it" for="the referee"
+            item "move" when="Action Dice, in a region" does="rolls the Difficulty die and passes the time" for="everybody"
+        }
+        side "timers" for="the referee" { item "timers" show=3; item "pass" square="1 turn, 10 minutes" hex="1 watch, 4 hours" key="."; item "set" does="sets the clock and the timers" }
+        item "away" when="the referee looks at a map the party is not on" shows="where the party is, and Move the party here"
     }
     region "view" edge="bottom-left" holds="zoom out, whole map, zoom in"
     region "notebook" edge="right" width=344 closable=#true {
@@ -65,12 +74,13 @@ rooms {
     item "people" region="top" holds="who is here, the link"
     undo "what you drew yourself, and people you removed" never="moves, turns, sheets, time"
     reset "the referee's, on the Party page" does="ends the fight, puts the party at the way in"
-    referee-only "Reveal, Peek, hiding the unexplored, notes on keys, foes not yet found, places not yet shown, renumbering keys, downloading a backup"
+    referee-only "Reveal, Peek, hiding the unexplored, notes on keys, foes not yet found, location numbers, what is not yet shown, renumbering keys, downloading a backup"
     rolls "fall on every screen, under the name of who rolled" unless="Secret is on, by the referee's Roll button" never-secret="initiative"
-    maps-menu "a player's names the maps the party has been to; the referee's starts with every map of the book, where the table was set up from it"
+    maps-menu "a player's names the maps the party has been to; the referee's has every map of the book"
     book-map "annotated on top, by anybody" never="edited"
     early "a player waits for the referee to open the table, and comes in by themselves"
-    maps "the referee takes everybody along; a player only looks for themselves"
+    maps "the referee looks anywhere alone, and Move the party here takes everybody along; a player only looks for themselves"
+    hidden "room names, secret ways and what is special about a door, until shown" mark="a red ring, for the referee" switch="for each thing picked"
     drawn-by "the referee, or the players on a map of their own" chosen-by="the referee" where="the map menu"
     players-map holds="tokens, fights and all the players draw and write" hides="nothing"
     own-map seen-by="the referee alone" holds="the drawing, foes not yet met, one marker for the party" switch="Your map, Players' map" copies="what is picked, but for keys, traps and secret doors"
@@ -91,7 +101,7 @@ rules "content/rules.kdl" {
         lost-dice "yours to take off; a roll that is not a SUCCESS offers to"
         down "a creature with no dice; a character with more Wounds than Level"
         creatures from="the open region's setting: a list by the foes, and a button on each key where some are met"
-        characters from="a file from the Party page, or its records in this browser" writes-back=#false
+        characters from="the book, which the party is at the table from" writes-back=#true extras="at the table only"
     }
 }
 rolls {

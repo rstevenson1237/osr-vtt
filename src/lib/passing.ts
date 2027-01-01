@@ -1,7 +1,7 @@
 // What the passing of time rolls in a setting's region: its Difficulty die, the Danger die, and the Events, Weather, Encounter
 // and Distance tables. The rules are setting_builder's Regional Modes of Play and Tracking Time, as its own time tracker plays
 // them (tools/site_assets/time.js); a change to either is a change to both.
-import { DAY, TURN, WATCH, isWide, type Campaign, type GameMap, type Passing, type Place } from './model';
+import { DAY, TURN, WATCH, isWide, tableOf, type Campaign, type GameMap, type Passing, type Place } from './model';
 import { usesActionDice } from './rules';
 
 export type Unit = 'day' | 'watch' | 'turn';
@@ -9,16 +9,17 @@ export type Due = 'Events' | 'Weather' | 'Encounter' | 'Distance';
 const WEEK = 7;
 const dayOf = (clock: number) => Math.floor(clock / DAY) + 1;
 
-export const mapOf = (c: Campaign): GameMap => c.maps.find((m) => m.id === c.mapId) ?? c.maps[0]!;
-/** The region the open map lies in, when the campaign plays by the rules that roll for it. */
-export const placeOf = (c: Campaign): Place | undefined => { const id = usesActionDice(c) ? mapOf(c).region : undefined; return id ? c.places?.find((p) => p.id === id) : undefined; };
+/** The map the party is on. */
+export const mapOf = (c: Campaign): GameMap => { const id = tableOf(c); return c.maps.find((m) => m.id === id) ?? c.maps[0]!; };
+/** The region the party is in, when the campaign plays by the rules that roll for it. A map that is no book's lies in the region the party came from. */
+export const placeOf = (c: Campaign): Place | undefined => { const m = mapOf(c), id = usesActionDice(c) ? m.region ?? (m.source ? undefined : c.passing?.region) : undefined; return id ? c.places?.find((p) => p.id === id) : undefined; };
 /** Days in SAFE regions, watches in WILD ones, turns in DANGEROUS ones. Without a region, the map's scale says. */
 export const unitOf = (c: Campaign): Unit => { const p = placeOf(c); return p ? (p.rating === 'SAFE' ? 'day' : p.rating === 'WILD' ? 'watch' : 'turn') : isWide(mapOf(c)) ? 'watch' : 'turn'; };
 /** Minutes until the next one begins. */
 export const stepOf = (clock: number, unit: Unit) => (unit === 'turn' ? TURN : (unit === 'day' ? DAY : WATCH) - (clock % (unit === 'day' ? DAY : WATCH)));
 
 /** A party that has just come in: Danger starts from 6 again. The weather is the same everywhere. */
-export const entering = (region: string, was?: Passing): Passing => ({ region, danger: 6, events: 0, met: '', weather: was?.weather ?? { n: 0, until: 0 }, last: { title: '', text: '' } });
+export const entering = (region: string, was?: Passing): Passing => ({ region, danger: 6, events: 0, met: '', weather: was?.weather ?? { n: 0, until: 0 }, last: { title: '', text: '' }, ...(was?.map === undefined ? {} : { map: was.map }), ...(was?.stood ? { stood: was.stood } : {}) });
 export const passingIn = (c: Campaign, p: Place): Passing => (c.passing?.region === p.id ? c.passing : entering(p.id, c.passing));
 
 /** The table waiting to be rolled, if any. */
@@ -31,11 +32,14 @@ export function dueIn(c: Campaign, p: Place): Due | undefined {
 /** Severe weather puts the next Weather roll at Disadvantage. */
 export const harder = (t: Passing, name: Due) => name === 'Weather' && t.weather.n === 1;
 
-/** What a Difficulty roll brings. */
-export function moved(t: Passing, p: Place, n: number) {
+/** Danger comes one step nearer, and after 1 it starts again. */
+export const lower = (danger: number) => (danger > 1 ? danger - 1 : 6);
+/** What a Difficulty roll brings. The Danger die is the referee's alone: a player's failure only asks for it. */
+export function moved(t: Passing, p: Place, n: number, player = false) {
   const outcome = n >= 4 ? 'SUCCESS' : n >= 2 ? 'COMPLICATION' : 'FAILURE'; let text = '';
   if (outcome === 'COMPLICATION') text = p.rating === 'DANGEROUS' ? 'Signs of danger: spend time avoiding it, or risk facing it.' : 'It costs time or another roll.';
-  else if (outcome === 'FAILURE' && p.rating === 'DANGEROUS') { t.danger = t.danger > 1 ? t.danger - 1 : 6; text = `Danger ${t.danger}: ${p.rows[t.danger] ?? ''}`; }
+  else if (outcome === 'FAILURE' && p.rating === 'DANGEROUS' && player) { t.waits = true; text = 'Danger waits for the referee.'; }
+  else if (outcome === 'FAILURE' && p.rating === 'DANGEROUS') { t.danger = lower(t.danger); text = `Danger ${t.danger}: ${p.rows[t.danger] ?? ''}`; }
   else if (outcome === 'FAILURE') { if (p.rating === 'WILD') t.met = 'Encounter'; text = p.rating === 'WILD' ? 'An Encounter may come in the next watch.' : 'A random outcome, never an Events roll.'; }
   t.last = { title: `Difficulty ${n}, ${outcome}`, text };
 }

@@ -12,15 +12,15 @@ export const initiative = (a: { fields: Record<string, string> }) => parsePool(a
 
 /** Where newcomers turn up: heroes by the party, foes a few steps off, always on floor that has been found. */
 export function spots(side: 'party' | 'foe', n: number): Pt[] {
-  const v = app.view, map = app.table, lead = app.here.find((a) => a.side === 'party'), mid: Pt = map === app.map ? [(app.size.w / 2 - v.x) / v.k, (app.size.h / 2 - v.y) / v.k] : entranceOf(map);
+  const v = app.view, map = app.floorFor(side), on = app.doc.actors.filter((a) => a.mapId === map.id), lead = on.find((a) => a.side === 'party'), mid: Pt = map === app.map ? [(app.size.w / 2 - v.x) / v.k, (app.size.h / 2 - v.y) / v.k] : entranceOf(map);
   const from = nearestFloor(map, lead ? [lead.x, lead.y] : mid);
-  if (map.kind === 'hex') { const next = lead && side === 'foe' ? [from[0] + 1.5, from[1] + Math.sqrt(3) / 2] as Pt : from, near = app.here.filter((a) => dist([a.x, a.y], next) < 1).length; return standing(map, next, near + n, []).slice(-n); }
-  return standing(map, from, n, app.here.map((a) => [a.x, a.y] as Pt), { far: side === 'foe' && lead ? 3 : 0, seenOnly: true });
+  if (map.kind === 'hex') { const next = lead && side === 'foe' ? [from[0] + 1.5, from[1] + Math.sqrt(3) / 2] as Pt : from, near = on.filter((a) => dist([a.x, a.y], next) < 1).length; return standing(map, next, near + n, []).slice(-n); }
+  return standing(map.id === app.map.id && app.away ? { ...map, fog: { ...map.fog, on: false } } : map, from, n, on.map((a) => [a.x, a.y] as Pt), { far: side === 'foe' && lead ? 3 : 0, seenOnly: true });
 }
 /** Free floor round a place. Somewhere not found yet is only reached by peeking, and there they wait unseen. */
 function round(at: Pt, n: number) {
   const m = app.map, map = isSeen(m, at[0], at[1]) ? m : { ...m, fog: { ...m.fog, on: false } };
-  return standing(map, nearestFloor(map, at), n, app.here.map((a) => [a.x, a.y] as Pt), { seenOnly: true });
+  return standing(map, nearestFloor(map, at), n, app.tokens.map((a) => [a.x, a.y] as Pt), { seenOnly: true });
 }
 
 /** Adds somebody, or several of a kind. `each` is what each has of the field shown on its line: a number, dice to roll for it, or Action Dice. */
@@ -58,7 +58,7 @@ export function howMany(count: string): number {
 export function meet(name: string, count: string, at: Pt) {
   const c = creatureCalled(name); if (!c) return;
   const undo = { label: 'Undo', run: () => app.undo() }, old = c.named && app.doc.actors.find((a) => a.side === 'foe' && a.name === c.name);
-  if (app.table !== app.map) {
+  if (app.stage !== app.map) {
     const names = old ? (app.place(old.id, spots('foe', 1)[0]!, undefined, '', true), [old.name]) : muster('foe', c.name, howMany(count), { creature: c }).made.map((a) => a.name);
     app.say(`${names.length > 1 ? `${names[0]} to ${names.at(-1)!.slice(c.name.length + 1)} are` : `${names[0]} is`} on the players' map.`, undo); return;
   }

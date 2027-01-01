@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from '../lib/store.svelte';
   import { isSeen } from '../lib/draw';
+  import { isHid } from '../lib/veil';
   import type { Key } from '../lib/model';
   import { creatureCalled, meet } from '../lib/muster';
   import Icon from './Icon.svelte';
@@ -27,16 +28,16 @@
   {#each shown.filter((k) => !hidden(k)) as k (k.id)}
     <li class:open={open === k.id}>
       {#if open !== k.id}<button class="head" aria-expanded="false" onclick={() => toggle(k)}><span class="n num">{k.n}</span>
-        <span class="words"><span class="cut name" class:dim={!k.name}>{k.name || 'Unnamed'}{#if app.room && k.hid && !app.blind}<span class="small dim veil">Players can't see this</span>{/if}</span>{#if k.note && !app.blind}<span class="cut dim small peek">{k.note.replace(/[*#]/g, '')}</span>{/if}</span></button>
+        <span class="words"><span class="cut name" class:dim={!k.name}>{k.name || 'Unnamed'}{#if app.room && !app.blind && !app.map.players && !isHid(app.map, k)}<span class="small dim veil">Players see the name</span>{/if}</span>{#if k.note && !app.blind}<span class="cut dim small peek">{k.note.replace(/[*#]/g, '')}</span>{/if}</span></button>
       {:else}<div class="head"><button class="n num" aria-expanded="true" aria-label="Close key {k.n}" title="Close" onclick={() => toggle(k)}>{k.n}</button><input class="name" id="name-{k.id}" aria-label="Name" placeholder="Name this place" readonly={app.locked} value={k.name} oninput={(e) => { const v = e.currentTarget.value; set(k.id, (x) => { x.name = v; }, `name-${k.id}`); }} /></div>{/if}
       {#if open === k.id}
         <div class="in">
             {#if !app.blind}<Notes value={k.note} label="Notes for {k.name || `key ${k.n}`}" placeholder="What is here? **bold**, *italic*, - list" save={(v) => set(k.id, (x) => { x.note = v; }, `note-${k.id}`)} />
             {#if app.referee && app.action && k.who?.some((w) => creatureCalled(w.name))}<div class="row wrap"><span class="small dim">Put on the map</span>{#each k.who.filter((w) => creatureCalled(w.name)) as w}<button class="btn small" title="{w.count} {w.name}, with the dice the Bestiary gives" onclick={() => meet(w.name, w.count, [k.x, k.y])}>{w.count === '1' ? '' : `${w.count} × `}{w.name}</button>{/each}</div>{/if}
             {#if app.doc.tables.length}<select class="stock" aria-label="Roll a table into these notes" value="" onchange={async (e) => { const id = e.currentTarget.value; e.currentTarget.value = ''; const got = await app.rollOn(id, true); if (got && keys.some((x) => x.id === k.id)) set(k.id, (x) => { x.note = x.note.trim() ? `${x.note.trimEnd()}\n\n${got}` : got; }); }}><option value="">Roll something in…</option>{#each app.doc.tables as t}<option value={t.id}>{t.name}</option>{/each}</select>{/if}{/if}
-            {#if app.room && app.referee && !app.map.players && (k.hid || !app.map.fog.on)}<label class="check"><input type="checkbox" checked={!k.hid} onchange={(e) => { const hid = !e.currentTarget.checked; set(k.id, (x) => { x.hid = hid; }); }} />Players can see this place</label>{/if}
-            <div class="row">{#if !app.locked}<label class="row small"><span class="dim">No.</span><input class="num-in" value={k.n} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) set(k.id, (x) => { x.n = v; }); }} /></label>{/if}{#if !app.locked || app.referee}<label class="row small grow"><span class="dim" style="white-space:nowrap">Leads to</span><select value={app.mapFor(k.link)?.id ?? ''} onchange={(e) => { const v = e.currentTarget.value; set(k.id, (x) => { if (v) x.link = v; else delete x.link; }); }}><option value="">nowhere else</option>{#each [app.mapFor(k.link)] as to}{#if to && !app.named(to)}<option value={to.id}>somewhere new</option>{/if}{/each}{#each app.maps.filter((m) => m.id !== app.map.id && m.id !== app.twin?.id) as m}<option value={m.id}>{m.name}</option>{/each}</select></label>{/if}
-              {#each [app.mapFor(k.link)] as to}{#if to}<button class="btn" onclick={() => app.travel(to.id)}>Go</button>{/if}{/each}
+            {#if app.room && app.referee && !app.map.players}<label class="check"><input type="checkbox" checked={!isHid(app.map, k)} onchange={(e) => app.showPlayers(k, e.currentTarget.checked)} />Players see this place by name</label>{/if}
+            <div class="row">{#if !app.locked}<label class="row small"><span class="dim">No.</span><input class="num-in" value={k.n} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) set(k.id, (x) => { x.n = v; }); }} /></label>{/if}{#if !app.locked || app.referee}<label class="row small grow"><span class="dim" style="white-space:nowrap">Leads to</span><select value={app.mapFor(k.link)?.id ?? ''} onchange={(e) => { const v = e.currentTarget.value; set(k.id, (x) => { if (v) x.link = v; else delete x.link; }); }}><option value="">nowhere else</option>{#each [app.mapFor(k.link)] as to}{#if to && !app.named(to)}<option value={to.id}>somewhere new</option>{/if}{/each}{#each app.maps.filter((m) => m.id !== app.map.id && m.id !== app.twin?.id) as m}<option value={m.id}>{app.titleOf(m)}</option>{/each}</select></label>{/if}
+              {#each [app.mapFor(k.link)] as to}{#if to}<button class="btn" onclick={() => app.travel(to.id)}>{app.leading ? 'Take the party' : 'Go'}</button>{/if}{/each}
               {#if !app.locked}<button class="icon" aria-label="Delete key {k.n}" title="Delete" onclick={() => { app.selected = []; app.editMap((m) => { m.items = m.items.filter((i) => i.id !== k.id); }); app.say(`Deleted key ${k.n}.`, { label: 'Undo', run: () => app.undo() }); }}><Icon name="trash" size={17} /></button>{/if}</div>
         </div>
       {/if}

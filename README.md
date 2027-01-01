@@ -14,10 +14,11 @@ This is a working prototype of the interface. Expect it to change, and keep back
 - Room keys with notes, which can lead from one map to another
 - Unexplored ground that opens up as the party walks, with walls and shut doors blocking the view and the way
 - Party, foes and initiative by side or one by one, with sheet fields you choose
-- Two sets of rules: D&D, or the Action Dice rules of setting_builder, with characters brought in from its Party page
+- Two sets of rules: D&D, or the Action Dice rules of setting_builder
 - Maps from Dungeondraft, Dungeon Alchemist and others (`.dd2vtt`, `.df2vtt`, `.uvtt`), with their walls and doors
-- A setting's regions, opened from its setting_builder site with every location keyed and its write-up in the notes; keys lead on to the regions next door
+- A setting's whole set of maps, from its setting_builder site, with every location keyed and its write-up in the notes; keys lead on to the regions next door
 - The region's own time, under Action Dice: its Difficulty die, the Danger die, and its Events, Weather and Encounter tables, in days, watches or turns
+- One control for dice, time and timers, the same as the book's
 - The setting's Bestiary and Named Creatures, picked from a list or stood on the map from the key that speaks of them
 - Pictures on tokens
 - 3D dice for everything the app rolls, thrown together when several people roll at once; random tables, a clock, torches and repeating checks, and a journal that collects all of it
@@ -46,24 +47,30 @@ npm run build:emulators && npm run e2e:room
 
 ## One campaign with the book
 
-A campaign opened from a [setting_builder](https://github.com/rstevenson1237/setting_builder) site shares its clock and its party with the book in the same browser, with no account. What either changes, the other shows. A campaign from before that is asked once which of the two is right. Once the book's campaign is in the cloud, the room is what they share, and the copy here stays as it was. "Keep a copy in this browser", in the room's campaign menu, brings the maps back.
+A campaign belongs to a book or to the table alone. The table of a [setting_builder](https://github.com/rstevenson1237/setting_builder) site is opened by the Table button at the top of every page there, and the Book button here goes back to the page of the region on the screen. Everybody has two tabs: the referee has the book and the table, a player has a sheet and the table.
+
+- **One place.** A book has one campaign, in this browser or in a room, and the whole of it moves: setting up the table with players takes what is on the referee's table into the room, and "Keep in this browser instead" on the book's Party page brings it back and deletes the room.
+- **Maps.** Every map of the book is in the map menu, by region. Nothing from a book is opened as a file, and a campaign that is not a book's holds no book maps.
+- **Characters** live in the book, and the party is at the table by itself. A token shows and changes its sheet's main numbers; "Open the sheet" and "New character" go to the book. Extras added here are at the table only.
+- **Where the party is** is one fact. "Move the party here", in the map menu here or on a region's page in the book, takes the players' view, the tokens, and the region's time and tables along. Looking at another map or page moves nobody.
+- **The clock** is one too. With players, dice and time are at the table alone, and the book shows the day.
 
 ## Rooms
 
 - **What is kept apart.** Tokens, map items, hexes and explored cells are stored separately, so two people can change different things at once. When two people change the same thing, the last one holds.
 - **Rolls** are shown to everybody, with the name of whoever rolled: the dice fall on every screen, and the Journal keeps the result. "Secret", beside the referee's Roll button, keeps the referee's own rolls, table results and region rolls to the referee until it is pressed again. Initiative always shows.
 - **Undo** takes back what you drew yourself, and people you removed. It never moves a token or changes a turn, a sheet or the time. What somebody else has changed since is left as it is.
+- **Time** is the referee's: the Danger die, the clock and the timers. Players may roll the Difficulty die with Move, which passes the turn or the watch. Where theirs is a FAILURE in a DANGEROUS region, the referee is asked whether Danger falls.
 - **Reset the table**, on the referee's Party page, stands in for undo in play: it ends any fight and puts the party back at the way in.
-- **Characters** are shared with [setting_builder](https://github.com/rstevenson1237/setting_builder), whose Party page can keep its campaign in a room. Each player has their whole sheet there; a token here shows and changes its main numbers. They are the same character, not copies. So is the clock. A room made there gets its table when the referee first opens it here: the campaign this browser has for that book, or a blank map.
+- **Players have one link.** In a book's campaign it opens their sheets, and the button there goes to the table. A table of its own has a link of its own.
 - **The referee's records** in the book, such as notes and treasure, are in the room for the referee alone.
 - **Who draws a map** is the referee's to choose, in the map menu. On the referee's map, which is how every map starts, the players see what they have explored. On the players' map they draw what the referee describes, on blank squares, or on hexes for open country. The referee keeps the map it is drawn from for themselves and follows on it with one marker for the party; tokens and fights are on the players' map. "Copy to the players' map" puts a picked room across, without its keys, traps and secret doors, lying from the party as it lies from the marker. Given back to the referee, a map is shown to everybody and the party comes to the marker. A map that a player adds is the players' own.
 - **The referee** alone sees their own maps, unexplored ground, key notes and foes not yet found. They are only left off the players' screens, so somebody who digs through the page's data could find them.
-- **What players hear of.** Their Maps menu names a map once the party has been to it. On a setting's towns and open country, lairs, ruins, and hidden and secret places stay off the players' maps until the referee ticks "Players can see this place" in Keys.
+- **What players see of a map.** Location numbers on a book's map are the referee's alone. The names of a dungeon's rooms stay hidden until the referee shows them. In towns and open country the known places show by name, and lairs, ruins, and hidden and secret places do not. A locked, trapped or one-way door looks plain, and secret ways do not show. The referee has a red ring round what is hidden, and a switch for each thing picked. The players' map menu names a map once the party has been to it.
 - **A setting's maps** are annotated, not edited: anybody can draw, write and put symbols on top, and nobody can change what is under them. They go to everybody as drawings, about 25 to 250 KB for a region, so nothing in them is lost.
-- **A table set up from the book**, on its Campaign Log page, lists every map of the book at the top of the referee's Maps menu. Such a room takes no region files.
-- **Joining early.** A player who comes before the referee has opened the table waits, and comes in when it opens. "Open on the table" in the book goes back into the room, for its referee, when that is where the setting was last played.
+- **Joining early.** A player who comes before the referee has opened the table waits, and comes in when it opens.
 - **Map pictures** are packed to about 900 KB each, because Firestore holds 1 MiB in one document.
-- **Where it is served.** Saved campaigns, the Party page's characters and setting_builder's region links all belong to `rstevenson1237.github.io`. Served from another address, the app would not find them.
+- **Where it is served.** Saved campaigns and the book's characters, clock and maps all belong to `rstevenson1237.github.io`. Served from another address, the app would not find them.
 
 ## Where things are
 
@@ -76,8 +83,9 @@ A campaign opened from a [setting_builder](https://github.com/rstevenson1237/set
 | `src/lib/muster.ts` | Puts newcomers on the map: heroes, foes and a setting's creatures |
 | `src/lib/passing.ts` | What time rolls in a setting's region, by the same rules as setting_builder's `tools/site_assets/time.js` |
 | `src/lib/scale.ts` | What a square or hex measures, and putting a map on squares of another size. A setting's maps keep the scale its `MAPS.md` states. |
-| `src/lib/region.ts` | Opens a region's map file from a setting_builder site. Its format is set by setting_builder's `tools/tabletop.py`. |
-| `src/lib/shelf.ts` | Reads the book's list of maps, `tabletop/index.json`, for a table set up from the book |
+| `src/lib/region.ts` | Reads a region's map file of a setting_builder site. Its format is set by setting_builder's `tools/tabletop.py`. |
+| `src/lib/shelf.ts` | The maps of a book, from its list `tabletop/index.json`, and its campaign |
+| `src/lib/tabs.ts` | Going between the table's tab and the book's. The names of the tabs are set here and in setting_builder's `tools/site_assets/referee.js`. |
 | `src/lib/lock.ts` | What may still change on a map from the book |
 | `src/lib/veil.ts` | What the players may know of a map and of the campaign, besides what fog hides |
 | `src/lib/parts.ts` | Takes a campaign apart into the pieces a room keeps, puts them together, and works out undo in a room |

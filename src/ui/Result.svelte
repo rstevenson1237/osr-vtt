@@ -49,7 +49,7 @@
       </div>
     {:else}
       <div class="grow many">
-        {#if shown.say || shown.by}<p class="say">{shown.by ? `${shown.by} rolled${shown.say ? ": " : ""}` : ''}{shown.say}</p>{/if}
+        {#if shown.say || shown.by}<p class="say">{shown.by ? `${shown.by} rolled${shown.say ? ": " : ""}` : ''}{app.words(shown.say)}</p>{/if}
         <ul class:pair={shown.parts.length === 2}>{#each shown.parts as p}<li><span class="chip" style:background={p.colour ?? 'var(--text)'}></span><span class="cut who">{p.who}</span><b class="num">{p.title}</b>{#if p.dice.length > 1 || p.pool.bonus}<span class="row faces">{@render faces(p)}</span>{/if}</li>{/each}</ul>
       </div>
     {/if}

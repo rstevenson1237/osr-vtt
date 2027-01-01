@@ -13,6 +13,20 @@ const country = (id: string, code: string) => drawn(id, { per: .25, unit: 'miles
 const twoRooms = (per = 5) => { const k = 5 / per, at = (...p: number[][]) => p.map(([x, y]) => [x! * k, y! * k]), room = (of: string, x: number) => ({ t: 'shape', form: 'rect', of, pts: at([x, 2], [x + 6, 2], [x + 6, 8], [x, 8]) });
   return drawn('HA', { per, unit: 'feet' }, { drawing: [room('HA.1', 2), room('HA.2', 8), { t: 'wall', pts: at([8, 2], [8, 8]) }, { t: 'door', kind: 'door', x: 8 * k, y: 5 * k, a: 90, w: k }, ...marks({ 'HA.1': 5, 'HA.2': 11 }, k)] }); };
 
+/** A setting's book at /book/, with these regions, and the party it keeps in this browser. `goto` opens its table. */
+const region = (code: string, name: string, more: object) => ({ format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', region: code, name, rating: 'WILD', die: 'd6', ...more });
+const hero = { id: 'one', class: 'Fighter', name: 'Brannoc', level: 2, wounds: 0, madness: 0, luck: 0, coins: 40, armorType: {}, conditions: [], weapons: [], features: [], dice: Object.fromEntries(['combat', 'skill', 'magic'].map((k) => [k, { size: 'd6', pool: 2, ready: 2 }])) };
+async function bookOf(page: Page, regions: () => any[], party: object[] = [hero]) {
+  await page.context().route((u) => u.pathname.startsWith('/book/'), (r) => {
+    const all = regions(), name = decodeURIComponent(new URL(r.request().url()).pathname.split('/').pop()!).replace('.json', ''), one = all.find((x) => x.region === name);
+    if (name.includes('.html')) return r.fulfill({ contentType: 'text/html', body: `<title>${name}</title>` });
+    return r.fulfill({ json: one ?? { format: 'setting-tabletop-list', setting: 'the-isle', regions: all.map((x) => ({ code: x.region, name: x.name, maps: x.maps.map((m: any) => ({ id: m.id, name: m.name })) })) } });
+  });
+  await page.goto('/tour.html'); await page.evaluate((party) => localStorage.setItem('referee:the-isle', JSON.stringify({ version: 1, day: 1, time: null, notes: {}, party })), party);
+}
+const TABLE = '/?book=the-isle&name=The%20Isle&maps=/book/tabletop/index.json';
+const side = (page: Page, name: 'Dice' | 'Time' | 'Timers') => page.getByRole('button', { name, exact: true }).click();
+
 test('draw a room, dig a hole, undo, reload, and it is all still there', async ({ page }) => {
   await page.goto('/'); await page.getByTestId('start-dungeon').click();
   await drag(page, 260, 200, 580, 480);
@@ -57,7 +71,7 @@ test('walking opens up the map, and time runs the torch down', async ({ page }) 
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
   await expect(page.getByText('The Lamp Shrine')).toBeVisible();
-  await page.getByRole('button', { name: 'Clock and timers' }).click(); await page.getByLabel('Comes up on this or less on a d6').fill('6'); await page.keyboard.press('Tab'); await page.keyboard.press('Escape');
+  await side(page, 'Timers'); await page.getByRole('button', { name: 'Set the time and timers' }).click(); await page.getByLabel('Comes up on this or less on a d6').fill('6'); await page.keyboard.press('Tab'); await page.keyboard.press('Escape');
   await page.getByTestId('pass').click(); await expect(page.getByTestId('toast')).toContainText('Encounter check');
   await page.getByTestId('toast').getByRole('button').click(); await page.getByRole('tab', { name: 'Journal' }).click(); await expect(page.getByRole('log')).toContainText('Wandering monsters');
 });
@@ -79,7 +93,7 @@ test('nothing hangs off the side of a phone', async ({ browser }) => {
 });
 
 test('the whole party goes down the stairs and into a fight', async ({ page }) => {
-  const goes = async (key: RegExp) => { await page.getByRole('tab', { name: 'Keys' }).click(); await page.getByRole('button', { name: key }).click(); if (key.test('The Broken Stair')) await page.getByLabel('Leads to').selectOption({ index: 1 }); await page.getByRole('button', { name: 'Go', exact: true }).click(); await expect(page.getByTestId('toast')).toContainText('The party goes to'); };
+  const goes = async (key: RegExp) => { await page.getByRole('tab', { name: 'Keys' }).click(); await page.getByRole('button', { name: key }).click(); if (key.test('The Broken Stair')) await page.getByLabel('Leads to').selectOption({ index: 1 }); await page.getByRole('button', { name: 'Take the party', exact: true }).click(); await expect(page.getByTestId('toast')).toContainText('The party is on'); };
   // Out by the stair to the country above, and back down it.
   await page.goto('/?scene=play'); await goes(/The Broken Stair/); await goes(/Vault mouth/);
   await page.getByRole('tab', { name: 'Party' }).click(); await expect(page.getByRole('button', { name: 'Place on this map' })).toHaveCount(0);
@@ -175,12 +189,8 @@ test('print to scale makes a PDF of true-size pages', async ({ page }) => {
 const HERO = { id: 'c1', class: 'Fighter', name: 'Maren', level: 2, dice: { combat: { size: 'd8', pool: 2, ready: 2 }, skill: { size: 'd6', pool: 1, ready: 1 }, magic: { size: 'd4', pool: 1, ready: 1 } }, weapons: ['Longsword'], armorType: { L: true }, wounds: 0, madness: 0, luck: 0, features: [], conditions: [] };
 test('Action Dice: a sheet from the Party page fights a round of Encounter Initiative', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/'); await page.evaluate((h) => localStorage.setItem('referee:test', JSON.stringify({ version: 1, party: [h] })), HERO);
-  await page.getByRole('button', { name: 'Action Dice', exact: true }).click(); await page.getByTestId('start-dungeon').click(); await drag(page, 260, 200, 580, 480);
-  await page.getByRole('tab', { name: 'Party' }).click(); await page.getByRole('button', { name: 'Bring in a character' }).click(); await page.getByRole('button', { name: /Maren/ }).click();
-  await expect(page.getByTestId('toast')).toContainText('Maren came in'); await expect(page.locator('li', { hasText: 'Maren' })).toContainText('2/2d8');
-  await page.getByTestId('sheet-file').setInputFiles({ name: 'Maren.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ kind: 'character', character: { ...HERO, wounds: 1 } })) });
-  await expect(page.getByTestId('toast')).toContainText('brought up to date'); await expect(page.locator('li', { hasText: 'Maren' })).toHaveCount(1);
+  await bookOf(page, () => [region('HA', 'The Vault', { maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(), keys: [] }] })], [HERO]);
+  await page.goto(TABLE); await expect(page.locator('li', { hasText: 'Maren' })).toContainText('2/2d8');
   await page.getByLabel('Kind of foe').fill('Tyrant'); await page.getByLabel('Action Dice each, a number or dice').fill('4d6+1'); await page.getByRole('button', { name: 'Add', exact: true }).click();
   await page.getByLabel('Multiple Attack').fill('2'); await page.keyboard.press('Tab');
   await page.getByRole('button', { name: 'Start a fight' }).click(); await page.getByLabel('Die Maren declares').selectOption('skill'); await page.locator('.fight').getByRole('button', { name: 'Roll' }).click();
@@ -218,11 +228,11 @@ test('changing the rules of a campaign can be undone', async ({ page }) => {
 test('a setting\'s creatures stand up from their key, and join from the Bestiary, with their own dice', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const creatures = [{ name: 'Snake Man', ad: '2d6', ma: 2, special: 'Its bite is Lethal Poison.', numbers: '6', note: '*Humanoid*\n\nScaled and patient.' }, { name: 'Kunotewa', ad: '10d6+2', ma: 3, special: '', numbers: '1', note: 'The bone-maker.', named: true }];
-  const jungle = { format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', region: 'E', name: 'The Jungle', creatures, maps: [{ id: 'E', name: 'The Jungle', map: country('E', 'E.1'),
-    keys: [{ code: 'E.1', name: 'The Foot', note: 'A stair.', to: [], creatures: [{ name: 'Snake Man', count: '3' }, { name: 'Kunotewa', count: '1' }] }] }] };
-  await page.route((u) => u.pathname.startsWith('/book/'), (r) => r.fulfill({ json: jungle })); await page.goto('/?open=/book/E.json');
+  await bookOf(page, () => [region('E', 'The Jungle', { creatures, maps: [{ id: 'E', name: 'The Jungle', map: country('E', 'E.1'),
+    keys: [{ code: 'E.1', name: 'The Foot', note: 'A stair.', to: [], creatures: [{ name: 'Snake Man', count: '3' }, { name: 'Kunotewa', count: '1' }] }] }] })], []);
+  await page.goto(TABLE);
   const toast = page.getByTestId('toast'), row = (name: string) => page.locator('li', { has: page.locator('.name', { hasText: new RegExp(`^${name}$`) }) });
-  await page.getByRole('button', { name: /The Foot/ }).click(); await page.getByRole('button', { name: '3 × Snake Man' }).click(); await expect(toast).toContainText('Snake Man 1 to 3 are on the map.');
+  await page.getByRole('tab', { name: 'Keys' }).click(); await page.getByRole('button', { name: /The Foot/ }).click(); await page.getByRole('button', { name: '3 × Snake Man' }).click(); await expect(toast).toContainText('Snake Man 1 to 3 are on the map.');
   // There is one Kunotewa, however often it is met.
   for (const said of ['Kunotewa is on the map.', 'Kunotewa is here.']) { await page.getByRole('button', { name: 'Kunotewa', exact: true }).click(); await expect(toast).toContainText(said); }
   await page.getByRole('tab', { name: 'Party' }).click(); await expect(row('Kunotewa')).toHaveCount(1); await expect(row('Kunotewa')).toContainText('10/10d6+2');
@@ -233,51 +243,67 @@ test('a setting\'s creatures stand up from their key, and join from the Bestiary
 test('a region\'s own dice: a move in a dungeon, the Danger die, and the weather outside', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const six = (w: string) => Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, `${w} ${n}`])), key = (code: string, to: string) => ({ code, name: code, note: 'x', to: [to] });
-  const region = (code: string, name: string, rating: string, die: string, to: string) => ({ format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', region: code, name, rating, die, rows: six(name), weather: six('Sky'), distance: six('Far'), maps: [{ id: code, name, map: code === 'HA' ? twoRooms() : country(code, `${code}.1`), keys: [key(`${code}.1`, to)] }] });
-  await page.route((u) => u.pathname.startsWith('/book/'), (r) => r.fulfill({ json: r.request().url().includes('HA') ? region('HA', 'Vault', 'DANGEROUS', 'd10', 'E.1') : region('E', 'Jungle', 'WILD', 'd8', 'HA.1') }));
-  const toast = page.getByTestId('toast'), clock = page.getByRole('button', { name: 'Clock and timers' }), danger = page.getByRole('button', { name: /^Danger \d$/ });
-  await page.goto('/?open=/book/E.json'); await expect(toast).toContainText('new campaign'); await saved(page); await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('HA Vault is in.'); await toast.getByRole('button', { name: 'Bring the party in' }).click();
-  await expect(clock).toContainText('Day 1, watch 1, turn'); const turn = +/turn (\d+)/.exec((await clock.textContent())!)![1]!;
-  await page.getByRole('button', { name: 'Move d10' }).click(); await expect(toast).toContainText(/Difficulty \d+, (SUCCESS|COMPLICATION|FAILURE)/); await expect(clock).toContainText(`turn ${turn + 1}`);
+  const ruled = (code: string, name: string, rating: string, die: string, to: string) => region(code, name, { rating, die, rows: six(name), weather: six('Sky'), distance: six('Far'), maps: [{ id: code, name, map: code === 'HA' ? twoRooms() : country(code, `${code}.1`), keys: [key(`${code}.1`, to)] }] });
+  await bookOf(page, () => [ruled('HA', 'Vault', 'DANGEROUS', 'd10', 'E.1'), ruled('E', 'Jungle', 'WILD', 'd8', 'HA.1')]);
+  const toast = page.getByTestId('toast'), clock = page.getByTestId('clock'), danger = page.getByRole('button', { name: /^Danger \d$/ }), maps = page.getByRole('button', { name: 'Maps' });
+  await page.goto(TABLE); await expect(maps).toContainText('HA Vault'); await side(page, 'Time'); await expect(clock).toContainText('Day 1, watch 1, turn 1');
+  await page.getByRole('button', { name: 'Move d10' }).click(); await expect(toast).toContainText(/Difficulty \d+, (SUCCESS|COMPLICATION|FAILURE)/); await expect(clock).toContainText('turn 2');
   await danger.click(); await page.getByRole('button', { name: 'Set Danger to 3' }).click(); await expect(page.getByText('Danger 3. Vault 3')).toBeVisible(); await page.keyboard.press('Escape'); await expect(danger).toHaveText('Danger 3');
   await page.getByRole('tab', { name: 'Journal' }).click(); await expect(page.getByLabel('Notebook').getByText('Vault 3')).toBeVisible();
-  // Out into the jungle, where a watch passes at a time, and back in: Danger starts again.
-  await page.getByRole('tab', { name: 'Keys' }).click(); await page.getByRole('button', { name: /^HA\.1/ }).click(); await page.getByRole('button', { name: 'Go', exact: true }).click(); await expect(clock).toHaveText(/Day 1, watch 1$/);
+  // A look at the jungle moves nobody. Going there is a press of its own: a watch passes at a time there, and Danger starts again on the way back.
+  await maps.click(); await page.getByRole('button', { name: 'E Jungle' }).click(); await expect(maps).toContainText('E Jungle'); await expect(page.getByTestId('away')).toContainText('The party is on HA Vault.'); await expect(danger).toHaveText('Danger 3');
+  await page.getByTestId('move-party').click(); await expect(toast).toContainText('The party is on E Jungle.'); await expect(page.getByTestId('away')).toHaveCount(0); await expect(clock).toHaveText('Day 1, watch 1');
+  // The dot on the time side says that a table is due.
+  await side(page, 'Dice'); await expect(page.getByTestId('side-time').locator('.dot')).toBeVisible(); await side(page, 'Time');
   await page.getByRole('button', { name: 'Roll Weather' }).click(); await expect(toast).toContainText(/Weather \d\. Sky \d Lasts/); await expect(page.getByRole('button', { name: 'Roll Weather' })).toHaveCount(0);
-  await page.getByTestId('pass').click(); await expect(clock).toContainText('watch 2'); await page.getByRole('button', { name: /^E\.1/ }).click(); await page.getByRole('button', { name: 'Go', exact: true }).click(); await expect(danger).toHaveText('Danger 6');
+  await side(page, 'Timers'); await page.getByTestId('pass').click(); await side(page, 'Time'); await expect(clock).toContainText('watch 2');
+  await page.getByRole('tab', { name: 'Keys' }).click(); await page.getByRole('button', { name: /^E\.1/ }).click(); await page.getByRole('button', { name: 'Take the party', exact: true }).click(); await expect(danger).toHaveText('Danger 6');
 });
-test('a region opens from its setting\'s page, keyed, and its keys lead to the region next door', async ({ page }) => {
+test('a book\'s table has every map of it, opens on the first, and hears where the book sends the party', async ({ page }) => {
   const key = (code: string, name: string, to: string[]) => ({ code, name, note: `**The smell:** of ${name}.`, to });
-  const book = { format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', die: 'd6' };
-  const vault = { ...book, region: 'HA', name: 'The Vault', creatures: [{ name: 'Snake Man', ad: '2d6', ma: 1, special: '', numbers: '6', note: '' }], maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(), keys: [key('HA.1', 'The Gate Room', ['E.1']), { ...key('HA.2', 'The Back Room', []), creatures: [{ name: 'Snake Man', count: '2' }] }] }] };
-  const jungle = { ...book, region: 'E', name: 'The Jungle', maps: [{ id: 'E', name: 'The Jungle', map: country('E', 'E.1'), keys: [key('E.1', 'The Foot', ['HA.1'])] }] };
-  await page.route((u) => u.pathname.startsWith('/book/'), (r) => r.fulfill({ json: r.request().url().includes('HA') ? vault : jungle }));
-  const maps = page.getByRole('button', { name: 'Maps' }), toast = page.getByTestId('toast');
-  await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('HA The Vault is open in a new campaign'); await expect(maps).toContainText('HA The Vault'); expect(new URL(page.url()).search).toBe('');
-  await expect(page.getByText('The Gate Room', { exact: true })).toBeVisible(); await expect(page.getByText('The Back Room')).toHaveCount(0); await expect(page.getByText('There is more here than you have found')).toBeVisible();
+  const vault = region('HA', 'The Vault', { rating: 'DANGEROUS', creatures: [{ name: 'Snake Man', ad: '2d6', ma: 1, special: '', numbers: '6', note: '' }], maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(), keys: [key('HA.1', 'The Gate Room', ['E.1']), { ...key('HA.2', 'The Back Room', []), creatures: [{ name: 'Snake Man', count: '2' }] }] }] });
+  const jungle = region('E', 'The Jungle', { die: 'd6', maps: [{ id: 'E', name: 'The Jungle', map: country('E', 'E.1'), keys: [key('E.1', 'The Foot', ['HA.1'])] }] });
+  await bookOf(page, () => [vault, jungle]);
+  const maps = page.getByRole('button', { name: 'Maps' }), toast = page.getByTestId('toast'), kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('referee:the-isle')!).time);
+  await page.goto(TABLE); await expect(maps).toContainText('HA The Vault'); expect(new URL(page.url()).search).toBe(''); await expect.poll(kept).toMatchObject({ region: 'HA', map: 'HA' });
+  await expect(page.getByTestId('beside')).toHaveAttribute('href', /\/book\/region\/HA\/index\.html$/);
+  await page.getByRole('tab', { name: 'Keys' }).click(); await expect(page.getByText('The Gate Room', { exact: true })).toBeVisible(); await expect(page.getByText('The Back Room')).toHaveCount(0); await expect(page.getByText('There is more here than you have found')).toBeVisible();
   // Creatures stood in a room not found yet are left out of a fight.
   await page.getByRole('button', { name: 'Peek' }).click(); await page.getByRole('button', { name: /The Back Room/ }).click(); await page.getByRole('button', { name: '2 × Snake Man' }).click(); await expect(toast).toContainText('out of sight until the party finds them');
-  await page.getByRole('tab', { name: 'Party' }).click(); await page.getByRole('button', { name: 'Start a fight' }).click(); await expect(page.getByText('Who is fighting')).toBeVisible(); await expect(page.getByText('Snake Man 1')).toHaveCount(0); await page.getByRole('button', { name: 'End', exact: true }).click();
-  await expect(page.getByText('Snake Man 1')).toBeVisible(); await page.getByRole('button', { name: /Peeking/ }).click();
-  await saved(page); await page.goto('/?open=/book/E.json'); await expect(toast).toContainText('E The Jungle is in.'); await expect(page.getByRole('button', { name: '+1 watch' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Party' }).click(); await expect(page.getByText('Snake Man 1', { exact: true })).toBeVisible(); await expect(page.getByRole('button', { name: 'Start a fight' })).toBeDisabled(); await page.getByRole('button', { name: /Peeking/ }).click();
+  // The jungle is in the list before anybody has opened it, and lies on hexes or smooth as its book draws it.
+  await maps.click(); await expect(page.getByTestId('book-maps').getByRole('button')).toHaveText([/HA The Vault\s*Party/, 'E The Jungle']); await page.getByRole('button', { name: 'E The Jungle' }).click(); await expect(maps).toContainText('E The Jungle');
   await expect.poll(() => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 40) if (d[i + 1]! > d[i]! + 8 && d[i + 1]! > d[i + 2]! + 8) n++; return n; })).toBeGreaterThan(500);
-  await toast.getByRole('button', { name: 'Bring the party in' }).click(); await page.getByRole('button', { name: /E\.1/ }).click(); await expect(page.locator('strong', { hasText: 'The smell:' })).toBeVisible();
-  await page.getByRole('button', { name: 'Go', exact: true }).click(); await expect(toast).toContainText('The party goes to HA The Vault.');
-  await saved(page); await page.goto('/?open=/book/E.json'); await expect(toast).toContainText('was already here, as you left it'); await maps.click(); await expect(page.locator('.list button')).toHaveCount(2); await page.keyboard.press('Escape');
-  await saved(page); await page.goto('/?open=https://example.com/x.json'); await expect(toast).toContainText('leads to another site'); await expect(maps).toContainText('E The Jungle');
+  await page.getByRole('tab', { name: 'Keys' }).click(); await page.getByRole('button', { name: /E\.1/ }).click(); await expect(page.locator('strong', { hasText: 'The smell:' })).toBeVisible();
+  await page.getByTestId('away').getByRole('button', { name: 'Go there' }).click(); await expect(maps).toContainText('HA The Vault');
+  // The book in another tab moves the party: the table, its token and the clock's region go along, and so does one press back.
+  const other = await page.context().newPage(); await other.goto('/tour.html');
+  await other.evaluate(() => { const j = JSON.parse(localStorage.getItem('referee:the-isle')!); j.time = { ...j.time, region: 'E', map: 'E' }; localStorage.setItem('referee:the-isle', JSON.stringify(j)); });
+  await expect(maps).toContainText('E The Jungle'); await expect(toast).toContainText('The party is on E The Jungle.'); await expect(page.getByTestId('away')).toHaveCount(0);
+  await maps.click(); await page.getByRole('button', { name: 'HA The Vault' }).click(); await page.getByTestId('move-party').click(); await expect.poll(kept).toMatchObject({ region: 'HA', map: 'HA', stood: { HA: 'HA', E: 'E' } });
+  await toast.getByRole('button', { name: 'Move them back' }).click(); await expect.poll(kept).toMatchObject({ region: 'E' }); await saved(page);
+  // Opening the table again from the book finds the same one, as it was left.
+  await page.goto(TABLE); await expect(maps).toContainText('E The Jungle'); await maps.click(); await expect(page.getByTestId('book-maps').getByRole('button')).toHaveCount(2);
 });
 
-test('a setting\'s map goes on squares of another size and back, and a new map starts from the setting\'s scale', async ({ page }) => {
-  const vault = (per: number) => ({ format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', region: 'HA', name: 'The Vault', scales: { square: { per, unit: 'feet' } }, maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(per), keys: [{ code: 'HA.1', name: 'The Gate Room', note: 'x', to: ['E.1'] }] }] });
-  let per = 10; await page.route((u) => u.pathname.startsWith('/book/'), (r) => r.fulfill({ json: vault(per) }));
-  const maps = page.getByRole('button', { name: 'Maps' }), one = page.getByLabel('One square is'), toast = page.getByTestId('toast');
-  await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('new campaign'); await maps.click(); await expect(one).toHaveValue('10'); await expect(page.getByLabel('Unit')).toBeDisabled();
-  await one.fill('5'); await one.press('Tab'); await expect(one).toHaveValue('5'); await page.keyboard.press('Escape'); await saved(page);
-  await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('Its squares are now 10 feet, as in the setting.'); await maps.click(); await expect(one).toHaveValue('10'); await page.keyboard.press('Escape');
-  per = 5; await saved(page); await page.goto('/?open=/book/HA.json'); await expect(toast).toContainText('Its squares are now 5 feet');
-  await maps.click(); await page.getByRole('button', { name: 'Dungeon', exact: true }).click(); await maps.click(); await expect(one).toHaveValue('5'); await expect(page.getByLabel('Unit')).toBeEnabled();
+test('a book\'s map takes the scale its book has now, and a new map starts from it', async ({ page }) => {
+  let per = 10; await bookOf(page, () => [region('HA', 'The Vault', { scales: { square: { per, unit: 'feet' } }, maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(per), keys: [{ code: 'HA.1', name: 'The Gate Room', note: 'x', to: [] }] }] })]);
+  const maps = page.getByRole('button', { name: 'Maps' }), one = page.getByLabel('One square is'), says = page.getByText(/One square is \d+ feet/);
+  await page.goto(TABLE); await maps.click(); await expect(says).toContainText('10 feet'); await expect(one).toHaveCount(0); await page.keyboard.press('Escape'); await saved(page);
+  per = 5; await page.reload(); await saved(page); await maps.click(); await page.getByTestId('book-maps').getByRole('button').click(); await maps.click(); await expect(says).toContainText('5 feet');
+  await page.getByText('Add a map…').click(); await page.getByRole('button', { name: 'Dungeon', exact: true }).click(); await maps.click(); await expect(one).toHaveValue('5');
   // One drawn here is only called another size, and the next starts from it.
-  await one.fill('20'); await one.press('Tab'); await page.getByRole('button', { name: 'Dungeon', exact: true }).click(); await maps.click(); await expect(one).toHaveValue('20');
+  await one.fill('20'); await one.press('Tab'); await page.getByText('Add a map…').click(); await page.getByRole('button', { name: 'Dungeon', exact: true }).click(); await maps.click(); await expect(one).toHaveValue('20');
+});
+
+test('open country stays on its hexes in every look, and a picture to trace lies on a map of its own', async ({ page }) => {
+  const hexed = { ...country('E', 'E.1'), look: { hexes: true } };
+  await bookOf(page, () => [region('E', 'The Jungle', { maps: [{ id: 'E', name: 'The Jungle', map: hexed, keys: [] }] })]);
+  const maps = page.getByRole('button', { name: 'Maps' }); await page.goto(TABLE); await maps.click(); await expect(page.getByText(/One hex is/)).toBeVisible();
+  await page.getByLabel('In its own colours').click(); await expect(page.getByText(/One hex is/)).toBeVisible();
+  await page.getByText('Add a map…').click(); const [pick] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Picture on squares…' }).click()]);
+  await pick.setFiles({ name: 'old_keep.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+  await expect(maps).toContainText('old_keep'); await maps.click(); await expect(page.getByLabel('One square is')).toBeVisible(); await expect(page.getByTestId('book-maps').getByRole('button')).toHaveCount(1);
 });
 
 test('playing alone never fetches anything for rooms', async ({ page }) => {
@@ -304,17 +330,21 @@ test('a new campaign is not called saved before it is stored', async ({ page }) 
 });
 
 test('a campaign and its setting\'s book share one clock and one party in this browser', async ({ page }) => {
-  const hero = { id: 'one', class: 'Fighter', name: 'Brannoc', level: 2, wounds: 0, madness: 0, luck: 0, coins: 40, armorType: {}, conditions: [], weapons: [], features: [], dice: Object.fromEntries(['combat', 'skill', 'magic'].map((k) => [k, { size: 'd6', pool: 2, ready: 2 }])) };
-  const book = () => page.evaluate(() => JSON.parse(localStorage.getItem('referee:the-isle')!)), clock = page.getByRole('button', { name: 'Clock and timers' });
-  await page.goto('/tour.html'); await page.evaluate((hero) => localStorage.setItem('referee:the-isle', JSON.stringify({ version: 1, day: 2, time: null, notes: { 'A.1': [{ id: 'n' }] }, party: [hero] })), hero);
-  await page.goto('/?book=the-isle&name=The%20Isle'); await expect(clock).toContainText('Day 2'); await expect(page.locator('aside .who')).toHaveCount(1);
-  await page.locator('aside .who').first().click(); await page.getByRole('button', { name: 'Wounds 1' }).click(); await page.getByTestId('pass').click();
+  await bookOf(page, () => [region('E', 'The Jungle', { maps: [{ id: 'E', name: 'The Jungle', map: country('E', 'E.1'), keys: [] }] })]);
+  const book = () => page.evaluate(() => JSON.parse(localStorage.getItem('referee:the-isle')!)), clock = page.getByTestId('clock');
+  await page.evaluate(() => { const j = JSON.parse(localStorage.getItem('referee:the-isle')!); localStorage.setItem('referee:the-isle', JSON.stringify({ ...j, day: 2, notes: { 'A.1': [{ id: 'n' }] } })); });
+  await page.goto(TABLE); await side(page, 'Time'); await expect(clock).toContainText('Day 2'); await expect(page.locator('aside .who')).toHaveCount(1);
+  await page.locator('aside .who').first().click(); await page.getByRole('button', { name: 'Wounds 1' }).click(); await side(page, 'Timers'); await page.getByRole('button', { name: 'Set the time and timers' }).click(); await page.getByRole('button', { name: '+ Turn' }).click(); await page.keyboard.press('Escape'); await side(page, 'Time');
   await expect.poll(book).toMatchObject({ day: 2, time: { turn: 1 }, notes: { 'A.1': [{ id: 'n' }] }, party: [{ wounds: 1, coins: 40 }] });
   // The book in another tab changes both. Undo here takes back only what was done here.
   const other = await page.context().newPage(); await other.goto('/tour.html');
   await other.evaluate(() => { const j = JSON.parse(localStorage.getItem('referee:the-isle')!); j.day = 5; j.party[0].name = 'Bran'; localStorage.setItem('referee:the-isle', JSON.stringify(j)); });
   await expect(clock).toContainText('Day 5'); await expect(page.locator('aside .who').first()).toContainText('Bran');
-  await page.getByRole('button', { name: 'Remove Bran' }).click(); await expect(page.locator('aside .who')).toHaveCount(0); await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
+  // Off the table, the character is still in the book, and can come back.
+  await page.getByRole('button', { name: 'Take off the table' }).click(); await expect(page.locator('aside .who')).toHaveCount(0); await expect(page.getByText('Not at the table')).toBeVisible(); await page.getByRole('button', { name: 'Undo', exact: true }).first().click();
   await expect(page.locator('aside .who')).toHaveCount(1); await expect(clock).toContainText('Day 5'); expect((await book()).party[0]).toMatchObject({ name: 'Bran', wounds: 1 });
-  await expect(page.getByTestId('status')).toHaveText('Saved in this browser'); await page.goto('/?book=the-isle'); await expect(clock).toContainText('Day 5'); await expect(page.locator('aside .who')).toHaveCount(1);
+  // A mule has no sheet, and says so. A hero's sheet opens in the book's own tab.
+  await page.getByRole('button', { name: 'Extra token' }).click(); await expect(page.getByText('Only at the table')).toBeVisible();
+  await page.locator('aside .who').first().click(); const [sheet] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: 'Open the sheet' }).click()]); await expect(sheet).toHaveURL(/\/book\/party\.html#c=one$/);
+  await expect(page.getByTestId('status')).toHaveText('Saved in this browser'); await page.goto(TABLE); await expect(clock).toContainText('Day 5'); await expect(page.locator('aside .who')).toHaveCount(2);
 });

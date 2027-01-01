@@ -4,7 +4,7 @@ import { SITES, TERRAIN, type Look } from './content';
 import type { Actor, GameMap, Item, Key, Pt } from './model';
 import { groundOf, hexAt, hexCentre, hexCorners, hexKey, hexOf, itemBox } from './geo';
 import { drawGlyphs } from '../map/glyphs';
-import { forPlayers } from './veil';
+import { canHide, forPlayers, isHid } from './veil';
 import { coloursOf, ground, lines, mark, squares, those, trace, writing } from '../map/paint';
 import type { Surface } from '../map/surface';
 
@@ -21,7 +21,7 @@ export interface PaintOptions {
   plain?: boolean;
   /** Drawn for the players: nothing on it that only the referee knows. */
   players?: boolean;
-  /** Fade the places that the players have yet to be shown. */
+  /** Say what the players are not shown: a ring round each such thing, and an eye by each name they have. */
   veils?: boolean; images?: (src: string) => HTMLImageElement | null; onImage?: () => void;
 }
 const TAU = Math.PI * 2;
@@ -64,6 +64,9 @@ export const canvasSurface = (c: Ctx): Surface => ({
   },
 });
 
+/** In a look's own colours. What a map is drawn on is no colour, so open country in hexes stays in them. */
+const plainly = (m: GameMap): GameMap => ({ ...m, look: m.look?.hexes ? { hexes: true } : undefined });
+
 const parted = new WeakMap<GameMap, { map: GameMap; notes: Item[] }>();
 /** A map without what was laid on top of it, and that by itself. */
 function part(map: GameMap) {
@@ -82,7 +85,7 @@ export function paint(c: Ctx, whole: GameMap, o: PaintOptions) {
   if (o.players) whole = forPlayers(whole);
   const { map, notes } = part(whole);
   FONT = o.look.font;
-  const { view: v, w, h } = o, col = coloursOf(o.plain ? { ...map, look: undefined } : map, o.look.map), dpr = c.getTransform().a, k = v.k;
+  const { view: v, w, h } = o, col = coloursOf(o.plain ? plainly(map) : map, o.look.map), dpr = c.getTransform().a, k = v.k;
   const sel = new Set(o.selected);
   const X0 = -v.x / k, Y0 = -v.y / k, X1 = (w - v.x) / k, Y1 = (h - v.y) / k;
   const world = () => c.setTransform(dpr * k, 0, 0, dpr * k, dpr * v.x, dpr * v.y);
@@ -123,8 +126,9 @@ export function paint(c: Ctx, whole: GameMap, o: PaintOptions) {
     if (img) { const [x, y] = hexCentre(q, r); c.fillStyle = '#ffffffd9'; c.beginPath(); c.arc(x, y, .5, 0, TAU); c.fill(); c.drawImage(img, x - .42, y - .42, .84, .84); }
   }
   writing(c, map.items, col.ink, map.kind === 'hex' ? '#ffffffcc' : col.floor, FONT);
-  if (o.keys !== false) for (const i of those(map.items, 'key')) drawKey(o.veils && i.hid ? .5 : 1, c, i, k, sel.has(i.id) ? col.select : col.ink, map.kind === 'hex' ? '#ffffff' : col.floor, map.image?.ground ? 5 : 1.7);
+  if (o.keys !== false) for (const i of those(map.items, 'key')) drawKey(o.veils && isHid(map, i) && map.land ? .5 : 1, c, i, k, sel.has(i.id) ? col.select : col.ink, map.kind === 'hex' ? '#ffffff' : col.floor, map.image?.ground ? 5 : 1.7);
 
+  if (o.veils) drawVeils(c, whole, k);
   if (map.fog.on && (o.fog ?? 1) > 0) cover(c, map, o, dpr);
   world();
   if (notes.length) drawNotes(c, notes, k);
@@ -136,6 +140,19 @@ export function paint(c: Ctx, whole: GameMap, o: PaintOptions) {
   screen();
 }
 
+/** On the referee's map: a red ring round what the players are not shown, and an eye by each name that they see. */
+function drawVeils(c: Ctx, map: GameMap, k: number) {
+  c.lineWidth = 2 / k; c.strokeStyle = NOTE;
+  for (const i of map.items) {
+    if (i.over || !canHide(i) || !('x' in i)) continue;
+    const hid = isHid(map, i);
+    if (i.t !== 'key') { if (hid) { c.beginPath(); c.arc(i.x, i.y, Math.max(.55, 11 / k), 0, TAU); c.stroke(); } continue; }
+    if (hid || !i.name) continue;
+    const s = Math.max(1, 24 / k), x = i.x - .62 * s, y = i.y - .42 * s;
+    c.beginPath(); c.ellipse(x, y, .24 * s, .15 * s, 0, 0, TAU); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = .05 * s; c.strokeStyle = '#16232e'; c.stroke();
+    c.beginPath(); c.arc(x, y, .08 * s, 0, TAU); c.fillStyle = '#16232e'; c.fill(); c.lineWidth = 2 / k; c.strokeStyle = NOTE;
+  }
+}
 export function visibleHexes(x0: number, y0: number, x1: number, y1: number): Pt[] {
   const out: Pt[] = [], R3 = Math.sqrt(3);
   for (let q = Math.floor((x0 - 1) / 1.5); q <= Math.ceil((x1 + 1) / 1.5); q++)
@@ -149,12 +166,16 @@ function drawKey(alpha: number, c: Ctx, i: Key, k: number, ink: string, paper: s
   c.save(); c.globalAlpha = alpha; c.translate(i.x, i.y); c.scale(s, s); c.translate(-i.x, -i.y);
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.font = `600 .5px ${FONT}`;
-  const w = Math.max(.62, c.measureText(i.n).width + .26);
-  c.fillStyle = ink; c.beginPath(); c.roundRect(i.x - w / 2, i.y - .31, w, .62, .16); c.fill();
-  c.fillStyle = paper; c.fillText(i.n, i.x, i.y + .03);
-  if (i.name && k > 19) {
+  // A player has the name of a book's place, and nothing says that it has a number.
+  const y = i.n ? i.y + .56 : i.y;
+  if (i.n) {
+    const w = Math.max(.62, c.measureText(i.n).width + .26);
+    c.fillStyle = ink; c.beginPath(); c.roundRect(i.x - w / 2, i.y - .31, w, .62, .16); c.fill();
+    c.fillStyle = paper; c.fillText(i.n, i.x, i.y + .03);
+  }
+  if (i.name && (!i.n || k > 19)) {
     c.font = `500 .36px ${FONT}`; c.lineJoin = 'round'; c.lineWidth = .14; c.strokeStyle = paper; c.fillStyle = ink;
-    c.strokeText(i.name, i.x, i.y + .56); c.fillText(i.name, i.x, i.y + .56);
+    c.strokeText(i.name, i.x, y); c.fillText(i.name, i.x, y);
   }
   c.restore();
 }
