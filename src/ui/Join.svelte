@@ -9,7 +9,7 @@
   async function join(e?: Event) {
     e?.preventDefault(); if (busy || !name.trim()) return;
     waits?.stop(); waits = null; busy = true; wrong = '';
-    try { await app.joinRoom(id, name.trim().slice(0, 60)); } catch (x) {
+    try { await app.joinRoom(id, name.trim().slice(0, 60)); if (app.homing) { app.homing = false; await app.comeHome(); } } catch (x) {
       wrong = x instanceof Error ? x.message : 'That did not work. Try again.';
       if (x instanceof Error && 'opened' in x) { const w = x as unknown as Wait; waits = w; void w.opened.then(() => { if (waits !== w) return; waits = null; void join(); }); }
     }

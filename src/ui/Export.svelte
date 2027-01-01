@@ -16,7 +16,7 @@
   const paints = $derived({ look: LOOKS.find((l) => l.id === look) ?? app.look, plain: !!look, players: app.blind, grid, keys, tokens: tokens ? app.tokens : [], fog: explored ? 1 : 0 });
   async function go() {
     busy = 'Drawing…';
-    try { download(`${fileName(map.name)}.png`, await toPng(map, box!, k, { ...paints, images: await loadPictures(map, paints.tokens) })); app.dialog = ''; } catch (e) { say(e, 'The picture could not be made.'); }
+    try { download(`${fileName(app.titleOf(map))}.png`, await toPng(map, box!, k, { ...paints, images: await loadPictures(map, paints.tokens) })); app.dialog = ''; } catch (e) { say(e, 'The picture could not be made.'); }
     busy = '';
   }
 
@@ -38,7 +38,7 @@
     try {
       const inches = [25.4, 12.7, 6.35].includes(size), total = sheets.length;
       const pdf = await printPdf(map, layout!, sheets, { ...paints, images: await loadPictures(map, paints.tokens) }, inches, (n) => { busy = `Sheet ${n} of ${total}`; });
-      download(`${fileName(map.name)}.pdf`, pdf); app.dialog = '';
+      download(`${fileName(app.titleOf(map))}.pdf`, pdf); app.dialog = '';
       app.say('Print the PDF at 100%, or “actual size”, then check the ruler at the foot of a sheet.');
     } catch (e) { say(e, 'The sheets could not be made.'); }
     busy = '';

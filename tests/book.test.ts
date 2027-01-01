@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { bookTime, carried, differs, fromBook, readBook, sharedTime, toBook } from '../src/lib/book';
+import { bookTime, carried, fromBook, readBook, sharedTime, toBook } from '../src/lib/book';
 import { newCampaign, newMap, type Actor, type Campaign } from '../src/lib/model';
 
 const shelf = new Map<string, string>();
@@ -34,10 +34,6 @@ describe('one campaign with the book in this browser', () => {
   it('leaves a book that is in the cloud alone', () => {
     keep({ day: 9 }); shelf.set('referee:isle:cloud', '{}'); const c = table(); expect(readBook('isle')).toBeUndefined(); expect(fromBook(c, 'isle')).toBe(c);
     toBook(c, { ...c, clock: 10 }, 'isle'); expect(JSON.parse(shelf.get('referee:isle')!).day).toBe(9);
-  });
-  it('names what the two do not agree on', () => {
-    expect(differs(table(), 'isle')).toEqual([]); keep({}); expect(differs(table(), 'isle')).toEqual([]);
-    keep({ day: 2, party: [hero({ wounds: 1 })] }); expect(differs(table(), 'isle')).toEqual(['the clock', 'Brannoc']);
   });
   it('undo does not take back what the book changed', () => {
     const before = table(), was = { ...before, actors: [token({ x: 5 })] }; keep({ day: 2, party: [hero({ wounds: 1 })] }); const now = fromBook(was, 'isle'), step = carried(before, was, now);

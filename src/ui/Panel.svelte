@@ -5,20 +5,21 @@
   import Party from './Party.svelte';
   import Tables from './Tables.svelte';
   import Journal from './Journal.svelte';
-  const TABS: [Tab, string, string][] = [['keys', 'Keys', 'key'], ['party', 'Party', 'party'], ['tables', 'Tables', 'table'], ['journal', 'Journal', 'journal']];
+  const ALL: [Tab, string, string][] = [['keys', 'Keys', 'key'], ['party', 'Party', 'party'], ['tables', 'Tables', 'table'], ['journal', 'Journal', 'journal']];
+  const TABS = $derived(ALL.filter((t) => (t[0] !== 'keys' || app.keyed) && (t[0] !== 'tables' || !app.guest))), tab = $derived(TABS.some((t) => t[0] === app.tab) ? app.tab : 'party');
   function arrows(e: KeyboardEvent) {
-    const n = TABS.findIndex((t) => t[0] === app.tab), to = e.key === 'ArrowRight' ? n + 1 : e.key === 'ArrowLeft' ? n - 1 : -9;
+    const n = TABS.findIndex((t) => t[0] === tab), to = e.key === 'ArrowRight' ? n + 1 : e.key === 'ArrowLeft' ? n - 1 : -9;
     if (to === -9) return;
-    app.tab = TABS[(to + 4) % 4]![0]; e.stopPropagation(); (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=tab]')[(to + 4) % 4]!.focus();
+    const n2 = (to + TABS.length) % TABS.length; app.tab = TABS[n2]![0]; e.stopPropagation(); (e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[role=tab]')[n2]!.focus();
   }
 </script>
 <aside aria-label="Notebook">
   <div class="tabs" role="tablist" tabindex="-1" onkeydown={arrows}>
-    {#each TABS as [id, label, icon]}<button role="tab" id="tab-{id}" aria-selected={app.tab === id} tabindex={app.tab === id ? 0 : -1} aria-controls="notebook" onclick={() => (app.tab = id)}><Icon name={icon} size={18} />{label}</button>{/each}
+    {#each TABS as [id, label, icon]}<button role="tab" id="tab-{id}" aria-selected={tab === id} tabindex={tab === id ? 0 : -1} aria-controls="notebook" onclick={() => (app.tab = id)}><Icon name={icon} size={18} />{label}</button>{/each}
     <button class="icon close" aria-label="Close notebook" onclick={() => (app.panel = false)}><Icon name="x" /></button>
   </div>
-  <div class="body" id="notebook" role="tabpanel" aria-labelledby="tab-{app.tab}">
-    {#if app.tab === 'keys'}<Keys />{:else if app.tab === 'party'}<Party />{:else if app.tab === 'tables'}<Tables />{:else}<Journal />{/if}
+  <div class="body" id="notebook" role="tabpanel" aria-labelledby="tab-{tab}">
+    {#if tab === 'keys'}<Keys />{:else if tab === 'party'}<Party />{:else if tab === 'tables'}<Tables />{:else}<Journal />{/if}
   </div>
 </aside>
 <style>

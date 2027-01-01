@@ -24,7 +24,7 @@ export function squares(c: Ctx, [x0, y0, x1, y1]: Box, colour: string, width: nu
   c.strokeStyle = colour; c.lineWidth = width; c.stroke();
 }
 /** What only the referee sees until somebody finds it. */
-export const unfound = (i: Item) => (i.t === 'door' && i.kind === 'secret' && !i.open) || (i.t === 'symbol' && !!MARKS.get(i.kind)?.secret);
+export const unfound = (i: Item) => (i.t === 'door' && i.kind === 'secret' && !i.open && i.hid !== false) || (i.t === 'symbol' && (i.hid ?? !!MARKS.get(i.kind)?.secret));
 /** Rivers and roads. */
 export function lines(c: Ctx, items: Item[], times = 1) {
   for (const l of [...those(items, 'river'), ...those(items, 'road')]) {

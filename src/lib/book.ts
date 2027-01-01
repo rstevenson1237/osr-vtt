@@ -8,7 +8,7 @@ import { same } from './parts';
 /** The time as a campaign keeps it, and a room with it. */
 export type Time = Pick<Campaign, 'clock' | 'timers' | 'passing'>;
 /** The time as the book keeps it: days from 1, watches and turns from 0, and the region by its code alone. */
-export interface BookTime { day: number; time: { region: string; watch: number; turn: number; danger: number; weather: { n: number; until: number }; events: number; met: string; last: { title: string; text: string }; timers?: Timer[]; past?: string[] } | null }
+export interface BookTime { day: number; time: { region: string; watch: number; turn: number; danger: number; weather: { n: number; until: number }; events: number; met: string; last: { title: string; text: string }; map?: string; stood?: Record<string, string>; waits?: boolean; timers?: Timer[]; past?: string[] } | null }
 interface Records extends BookTime { party: Character[] }
 
 const START: Passing = { region: '', danger: 6, events: 0, met: '', weather: { n: 0, until: 0 }, last: { title: '', text: '' } };
@@ -22,13 +22,13 @@ export function bookTime(t: Time, book: string): { day: number; time: NonNullabl
 export function sharedTime({ day, time }: BookTime, book: string, was?: Time): Time {
   const clock = (Math.max(1, day) - 1) * DAY + (time?.watch ?? 0) * WATCH + (time?.turn ?? 0) * TURN;
   const out: Time = { clock: was && Math.floor(was.clock / TURN) * TURN === clock ? was.clock : clock, timers: time?.timers ?? was?.timers ?? [] };
-  if (time?.region) out.passing = { region: `${book}/${time.region}`, danger: time.danger, events: time.events, met: time.met as Passing['met'], weather: time.weather, last: time.last };
+  if (time?.region) out.passing = { region: `${book}/${time.region}`, danger: time.danger, events: time.events, met: time.met as Passing['met'], weather: time.weather, last: time.last, ...(time.map === undefined ? {} : { map: time.map }), ...(time.stood ? { stood: time.stood } : {}), ...(time.waits ? { waits: true } : {}) };
   else if (was?.passing && !codeOf(was.passing.region, book)) out.passing = was.passing;
   return out;
 }
 
 const keyOf = (book: string) => `referee:${book}`;
-export const isBookKey = (key: string | null, book: string) => key === keyOf(book);
+export const isBookKey = (key: string | null, book: string) => key === keyOf(book) || key === `${keyOf(book)}:cloud`;
 /** What the book keeps here, or undefined where it keeps nothing, or keeps its campaign in the cloud. */
 export function readBook(book: string): Records | undefined {
   try {
@@ -60,12 +60,6 @@ export function toBook(was: Campaign, now: Campaign, book: string, all = false):
   }
   if (all || was.clock !== now.clock || was.timers !== now.timers || was.passing !== now.passing) { Object.assign(kept, bookTime(timeOf(now), book)); changed = true; }
   if (changed) try { localStorage.setItem(keyOf(book), JSON.stringify(kept)); } catch { /* the campaign itself still holds it */ }
-}
-/** What the book and a campaign do not say the same of, before they become one. */
-export function differs(c: Campaign, book: string): string[] {
-  const kept = readBook(book); if (!kept || (!kept.party.length && kept.day === 1 && !kept.time)) return [];
-  const now = fromBook(c, book, kept);
-  return [...(now.clock !== c.clock ? ['the clock'] : []), ...c.actors.flatMap((a, i) => (now.actors[i] !== a ? [a.name] : []))];
 }
 /** Puts what has changed in the book since into a step that undo goes back to, so that undo takes back only what was done here. */
 export function carried<S extends Pick<Campaign, 'actors' | 'clock' | 'timers' | 'passing'>>(step: S, was: Campaign, now: Campaign): S {

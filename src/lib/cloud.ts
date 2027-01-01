@@ -13,6 +13,7 @@ import {
 import qrcode from 'qrcode-generator';
 import { bookTime, sharedTime, type Time } from './book';
 import { fromToken, patchOf, withPatch, type Character, type Patch } from './characters';
+import { DAY } from './model';
 import { myName, sawRoom, setMyName } from './seen';
 
 /** The shape of what is stored. Rooms of the old OSR VTT have higher numbers and are not opened. */
@@ -114,8 +115,8 @@ function readTime(d: Record<string, any> | undefined): Time | undefined {
 }
 const readRecords = (docs: { id: string; data(): Record<string, any> }[]): Records => Object.fromEntries(docs.map((d) => [d.id, d.data().v ?? {}]));
 
-/** All that the book has in a room. The clock and the records are the referee's, and nobody else hears them. */
-export interface Kept { seats: Seat[]; time?: Time; records?: Records;
+/** All that the book has in a room. The records are the referee's, and so is the clock: a player hears what day it is. */
+export interface Kept { seats: Seat[]; time?: Time; day?: number; records?: Records;
   /** Whether a table is set up here. */
   table?: boolean }
 export interface Sends { characters?: { was?: Character; now?: Character }[]; time?: Time; records?: Patch }
@@ -136,7 +137,7 @@ export class Party {
 
   static async open(id: string, as: string, hears: Hears): Promise<Party> {
     const { uid, info } = await enterRoom(id, as, true), p = new Party(id, uid, info, as, hears); p.#kept.table = !!info.table;
-    setMyName(as); sawRoom({ id, name: info.name, referee: p.referee, ...(info.book ? { books: [info.book] } : {}) });
+    setMyName(as); sawRoom({ id, name: info.name, referee: p.referee });
     const lost = () => p.#fail('The connection to the cloud was lost. Reload the page.');
     const waiting = new Set(p.referee ? ['seats', 'time', 'records'] : ['seats']), out = new Set<string>();
     const heard = <K extends keyof Kept>(part: K, now: Kept[K], { hasPendingWrites, fromCache }: { hasPendingWrites: boolean; fromCache: boolean }) => {
@@ -149,7 +150,7 @@ export class Party {
       ...(p.referee ? [
         onSnapshot(timeIn(id), { includeMetadataChanges: true }, (s) => heard('time', readTime(s.data()), s.metadata), lost),
         onSnapshot(recordsIn(id), { includeMetadataChanges: true }, (s) => heard('records', readRecords(s.docs), s.metadata), lost),
-      ] : []),
+      ] : [onSnapshot(timeIn(id), (s) => { const t = readTime(s.data()); if (t) heard('day', Math.floor(t.clock / DAY) + 1, s.metadata); }, lost)]),
       onSnapshot(doc(db, 'rooms', id), (s) => { if (!s.exists()) { if (!s.metadata.fromCache) { p.leave(); hears.closed(); } return; } const table = typeof s.data().table === 'string'; if (table !== p.#kept.table) { p.#kept = { ...p.#kept, table }; if (!waiting.size) hears.changed(p.#kept, !out.size); } }, lost),
     );
     return p;

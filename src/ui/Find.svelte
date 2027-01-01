@@ -3,7 +3,7 @@
   import { app } from '../lib/store.svelte';
   import { SITES, SYMBOLS, TERRAIN } from '../lib/content';
   import { parsePool, poolText } from '../lib/dice';
-  import { backup, takeFromShelf } from '../lib/files';
+  import { backup } from '../lib/files';
   import { isSeen } from '../lib/draw';
   import Icon from './Icon.svelte';
   interface Hit { icon: string; label: string; what: string; run: () => void; key?: string }
@@ -12,11 +12,11 @@
   const hex = app.map.kind === 'hex', close = () => (app.dialog = '');
   const all: Hit[] = [
     ...app.tools.flat().map((t) => ({ icon: t.id, label: t.label, what: 'Tool', key: t.key, run: () => app.pick(t.id) })),
-    ...app.shown.flatMap((i): Hit[] => (i.t === 'key' && (app.map.drawn !== undefined || isSeen(app.map, i.x, i.y)) ? [{ icon: 'key', label: `${i.n}. ${i.name || 'Unnamed'}`, what: 'Key', run: () => { app.selected = [i.id]; app.show('keys'); app.lookAt(i.x, i.y); } }] : [])),
+    ...app.shown.flatMap((i): Hit[] => (i.t === 'key' && (app.through || isSeen(app.map, i.x, i.y)) ? [{ icon: 'key', label: i.n ? `${i.n}. ${i.name || 'Unnamed'}` : i.name, what: 'Place', run: () => { app.selected = [i.id]; app.tool = 'select'; if (app.keyed) app.show('keys'); app.lookAt(i.x, i.y); } }] : [])),
     ...app.doc.actors.filter((a) => app.known(a)).map((a) => ({ icon: 'party', label: a.name, what: a.side === 'party' ? 'Party' : 'Foe', run: () => { app.show('party'); app.actorId = a.id; if (a.mapId === app.map.id) app.lookAt(a.x, a.y); } })),
-    ...app.doc.tables.map((t) => ({ icon: 'table', label: `Roll ${t.name}`, what: 'Table', run: async () => { app.show('journal'); app.say(await app.rollOn(t.id)); } })),
-    ...app.maps.filter((m) => m.id !== app.map.id).map((m) => ({ icon: 'map', label: m.name, what: m.drawn !== undefined ? 'Only yours' : m.players ? "Players' map" : 'Map', run: () => app.goTo(m.id) })),
-    ...app.waiting.flatMap((r) => r.maps.map((m) => ({ icon: 'map', label: `${m.id} ${m.name}`, what: 'From the book', run: () => void takeFromShelf(r.file, m.id) }))),
+    ...(app.guest ? [] : app.doc.tables).map((t) => ({ icon: 'table', label: `Roll ${t.name}`, what: 'Table', run: async () => { app.show('journal'); app.say(await app.rollOn(t.id)); } })),
+    ...app.maps.filter((m) => m.id !== app.map.id).map((m) => ({ icon: 'map', label: app.titleOf(m), what: m.drawn !== undefined ? 'Only yours' : m.players ? "Players' map" : 'Map', run: () => app.goTo(m.id) })),
+    ...app.atlas.flatMap((r) => r.maps.filter((m) => !m.map).map((m) => ({ icon: 'map', label: `${m.id} ${m.name}`, what: 'From the book', run: () => void app.openFrom(r.code, m.id) }))),
     { icon: 'undo', label: 'Undo', what: 'Do', run: () => app.undo() }, { icon: 'redo', label: 'Redo', what: 'Do', run: () => app.redo() }, { icon: 'image', label: 'Save or print the map', what: 'Do', run: () => (app.dialog = 'export') }, ...(app.referee ? [{ icon: 'export', label: 'Download a backup', what: 'Do', run: backup }] : []),
     { icon: 'fit', label: 'Show the whole map', what: 'Do', run: () => app.fit() }, ...(app.referee && !app.map.players ? [{ icon: 'eye', label: app.map.fog.on ? 'Show everything, explored or not' : 'Hide what is not explored', what: 'Do', run: () => app.editMap((m) => { m.fog.on = !m.fog.on; }) }] : []),
     { icon: 'help', label: 'Shortcuts and help', what: 'Do', run: () => (app.dialog = 'help') }, { icon: 'file', label: 'New or open campaign', what: 'Do', run: () => (app.dialog = 'start') },

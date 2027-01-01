@@ -30,7 +30,7 @@
   {#if app.online && google !== 'yes'}<div class="row wrap"><button class="btn main" disabled={!net} data-testid="google" onclick={signIn}>Sign in with Google</button><span class="small dim grow">Only the one who opens a room signs in.</span></div>{/if}
   {#if app.online && ready}<label class="field"><span>Your name</span><input value={app.myName} placeholder="Referee" maxlength="60" onchange={(e) => (app.myName = e.currentTarget.value.trim())} /></label>{/if}
   {#if wrong}<p class="small" role="alert">{wrong}</p>{/if}
-  {#if app.online && ready && app.open && !app.room && !app.demo}<button class="btn" data-testid="share-open" onclick={() => app.goOnline()}>Open a room for “{app.doc.name}”</button><p class="small dim">The copy in this browser stays as it is.</p>{/if}
+  {#if app.online && ready && app.open && !app.room && !app.demo && !app.bookId}<button class="btn" data-testid="share-open" onclick={() => app.goOnline()}>Open a room for “{app.doc.name}”</button><p class="small dim">The copy in this browser stays as it is.</p>{/if}
   {#if rooms.length}
     <h3>Your rooms</h3>
     <ul class="saved">{#each rooms as r (r.id)}<li><button class="btn plain open" onclick={() => { app.asked = r.id; app.dialog = 'join'; }}><strong class="cut">{r.name}</strong><span class="small dim">{r.referee ? 'You are the referee.' : 'You play here.'} Last opened {ago(r.at)}.</span></button>

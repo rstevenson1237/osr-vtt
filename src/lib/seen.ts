@@ -1,7 +1,5 @@
 // The rooms this browser has been in and the name used there, remembered for both sites: they share an address.
-export interface RoomSeen { id: string; name: string; referee: boolean; at: number;
-  /** The books it plays, or that its maps came from. */
-  books?: string[] }
+export interface RoomSeen { id: string; name: string; referee: boolean; at: number }
 const ROOMS = 'solo-vtt:rooms', NAME = 'solo-vtt:name';
 /** The latest first. */
 export function roomsSeen(): RoomSeen[] { try { const all = JSON.parse(localStorage.getItem(ROOMS) ?? '[]'); return Array.isArray(all) ? all.filter((r) => typeof r?.id === 'string' && typeof r.name === 'string') : []; } catch { return []; } }
