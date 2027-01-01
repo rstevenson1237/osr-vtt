@@ -169,9 +169,15 @@ test('a map is saved as a map file and opens again as it was drawn', async ({ pa
   expect(json).toMatchObject({ format: 'osr-map', places: [{ code: '1', name: 'Guard room' }] });
   json.name = 'Handed over'; json.look = { floor: '#aaccee' };
   await page.getByTestId('map-file').setInputFiles({ name: 'x.map.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(json)) });
-  await expect(page.getByTestId('toast')).toContainText('Handed over is in.');
+  await expect(page.getByTestId('toast')).toContainText('Handed over is in, and locked.');
   const own = () => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 40) if (d[i] === 170 && d[i + 1] === 204 && d[i + 2] === 238) n++; return n; });
   await expect.poll(own).toBeGreaterThan(500);
+  // Its room can be picked, but not dragged, nudged or deleted, and no key can be added, until the referee unlocks it.
+  const shapes = () => page.evaluate(() => new Promise<string>((ok) => { const q = indexedDB.open('solo-vtt'); q.onsuccess = () => { const s = q.result.transaction('campaigns').objectStore('campaigns').getAll(); s.onsuccess = () => ok(JSON.stringify(s.result.find((c) => c.maps?.length === 2)?.maps[1].items)); }; }));
+  const meddle = async () => { await page.keyboard.press('0'); await page.mouse.click(450, 250); await expect(page.getByTestId('options')).toContainText('Room'); await page.keyboard.press('ArrowLeft'); await page.keyboard.press('0'); await drag(page, 450, 250, 500, 290); };
+  await saved(page); const was = await shapes(); expect(was).toContain('Guard room'); await expect(page.getByTestId('tool-room')).toHaveCount(0); await expect(page.getByTestId('tool-key')).toHaveCount(0);
+  await meddle(); await page.keyboard.press('Delete'); await page.getByRole('button', { name: 'Maps' }).click(); await page.waitForTimeout(700); await saved(page); expect(await shapes()).toBe(was);
+  await page.getByLabel('Lock this map').uncheck(); await page.keyboard.press('Escape'); await expect(page.getByTestId('tool-key')).toBeVisible(); await meddle(); await expect.poll(shapes).not.toBe(was);
 });
 test('one goblin\'s picture can go to all of them, and to the next', async ({ page }) => {
   await page.goto('/?scene=play'); await page.getByRole('tab', { name: 'Party' }).click(); await page.getByRole('button', { name: /Goblin 2/ }).first().click();

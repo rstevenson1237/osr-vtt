@@ -66,6 +66,8 @@ export interface GameMap {
   scale: Scale;
   /** The book this map came from and its name there, as setting/id, so that opening it again finds this one. */
   source?: string;
+  /** Stays as it was drawn until the referee unlocks it (lock.ts), as a finished map file does from the start. */
+  locked?: boolean;
   /** The setting's region it lies in, as setting/code. */
   region?: string;
   /** The colours it was made in, over those of the look the app is in. */

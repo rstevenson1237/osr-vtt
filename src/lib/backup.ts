@@ -33,7 +33,7 @@ export function map(m: any, id: string): GameMap {
   const seen = Object.fromEntries(Object.keys(m.fog?.seen && typeof m.fog.seen === 'object' ? m.fog.seen : {}).filter((k) => cell.test(k)).map((k) => [k, 1 as const]));
   const im = m.image, spot = (v: any): Pt | undefined => (Array.isArray(v) && v.length === 2 && v.every(Number.isFinite) ? [num(v[0]), num(v[1])] : undefined), party = spot(m.party), laid = spot(m.laid);
   return {
-    ...base, id, ...(m.source ? { source: str(m.source, '', 200) } : {}), ...(m.region ? { region: str(m.region, '', 200) } : {}), hexes, items: list(m.items).map((i) => item(i, own(i.id))).filter((i): i is Item => !!i),
+    ...base, id, ...(m.source ? { source: str(m.source, '', 200) } : {}), ...(typeof m.locked === 'boolean' ? { locked: m.locked } : {}), ...(m.region ? { region: str(m.region, '', 200) } : {}), hexes, items: list(m.items).map((i) => item(i, own(i.id))).filter((i): i is Item => !!i),
     scale: scale(m.scale, base.scale), ...manner(m), ...(m.players ? { players: true } : {}), ...(m.been ? { been: true } : {}), ...(typeof m.drawn === 'string' ? { drawn: m.drawn.slice(0, 60), ...(party ? { party } : {}), ...(laid ? { laid } : {}) } : {}),
     fog: { on: !!m.fog?.on, radius: num(m.fog?.radius, base.fog.radius, 0, 30), seen },
     // A picture travels inside the file. A link to somewhere else is never followed.

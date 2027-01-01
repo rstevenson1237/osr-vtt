@@ -233,10 +233,12 @@ class App {
   /** Whether this person may see what the party has not found. Alone, you are the referee. */
   get referee() { return !this.room || this.room.referee; }
   /** Whether this person has the list of keys. On a book's map it would tell a player how many places there are. */
-  get keyed() { return !this.blind || !this.locked; }
+  get keyed() { return !this.blind || !this.map.source; }
   get entering() { return this.#going > 0; }
-  /** Whether the open map is the book's: it is annotated, not edited. */
+  /** Whether the open map stays as it was drawn: it is annotated, not edited. */
   get locked() { return isLocked(this.map); }
+  /** Locks the open map as it is drawn, or lets its drawing be changed. */
+  setLocked(on: boolean) { const id = this.map.id; this.edit((d) => { d.maps.find((m) => m.id === id)!.locked = on; }); this.selected = []; this.tool = 'select'; }
   get tools() { return toolsFor(this.map.kind).map((g) => g.filter((t) => (t.id === 'fog' ? this.referee : !this.locked || ['select', 'measure', ...NOTES].includes(t.id)))).filter((g) => g.length); }
   /** The book's maps by region, each with what this table has of it. A map that nobody has opened yet is fetched when it is. */
   get atlas(): { code: string; name: string; maps: { id: string; name: string; map?: GameMap }[] }[] {
@@ -720,7 +722,7 @@ class App {
   }
   /** What a square or hex of the open map measures, and of new maps after it. The maps of a book measure what the book says. */
   setScale(scale: Scale) {
-    const map = this.map, f = ratio(map.scale, scale); if (map.source) return;
+    const map = this.map, f = ratio(map.scale, scale); if (this.locked) return;
     this.edit((d) => {
       const m = d.maps.find((x) => x.id === map.id)!; m.scale = scale;
       if (m.kind === 'square' && f > 0) m.fog.radius = Math.min(30, Math.max(m.fog.radius ? 1 : 0, Math.round(m.fog.radius * f)));
@@ -740,7 +742,7 @@ class App {
   playersDraw() {
     const m = this.map;
     if (!this.referee || m.players || (m.drawn !== undefined && this.twin)) return;
-    if (m.drawn === undefined && !m.items.length && !Object.keys(m.hexes).length && !m.image && !m.land) { this.editMap((x) => { x.players = true; x.fog.on = false; }); this.say(`The players draw ${m.name}.`); return; }
+    if (m.drawn === undefined && !m.items.length && !Object.keys(m.hexes).length && !m.image && !m.land) { this.edit((d) => { const x = d.maps.find((y) => y.id === m.id)!; x.players = true; x.fog.on = false; delete x.locked; }); this.say(`The players draw ${m.name}.`); return; }
     const kind = m.kind === 'hex' || (m.land && !m.land.town) ? 'hex' : 'square', on = this.doc.actors.filter((a) => a.mapId === m.id), lead = on.find((a) => a.side === 'party');
     const theirs: GameMap = { ...measured(newMap(kind, titleOf(m, false)), kind === m.kind ? m.scale : this.doc.scales?.[kind]), players: true, ...(m.region ? { region: m.region } : {}) };
     const at: Pt = lead ? [lead.x, lead.y] : (m.party ?? wayIn(m)), going = on.filter((a) => a.side === 'party' || (!a.waiting && isSeen(m, a.x, a.y))).map((a) => a.id);
