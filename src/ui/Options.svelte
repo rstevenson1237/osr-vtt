@@ -3,6 +3,7 @@
   import { app } from '../lib/store.svelte';
   import { DOORS, doorKind, OFTEN, SITES, SYMBOL_GROUPS, SYMBOLS, TERRAIN, TERRAIN_FAMILIES, TOOLS } from '../lib/content';
   import { boxOf, inRing } from '../lib/geo';
+  import { isSeen } from '../lib/draw';
   import { isFree } from '../lib/lock';
   import { canHide, isHid, keyFor } from '../lib/veil';
   import { MARKER, nextKey, uid, type Item, type Key } from '../lib/model';
@@ -28,7 +29,7 @@
   const plain = (s: string) => (touch ? (s.match(/[^.]+\./g) ?? [s]).filter((x) => !/\b(Alt|Shift|arrow|Enter|Esc)\b/.test(x)).join('').trim() : s);
   const hint = $derived(plain(app.tool !== 'select' ? (hex ? (tool.hintHex ?? tool.hint) : app.tool === 'erase' && app.set.eraseBrush ? 'Paint to fill with rock.' : tool.hint) : actor ? 'Drag to move. Arrow keys walk.' : picked.length ? '' : app.map.items.length || Object.keys(app.map.hexes).length ? '' : hex ? 'A blank region. Pick Terrain to start painting.' : 'A blank level. Pick Room to start drawing.'));
   /** The key already standing in the picked room. */
-  const inside = $derived.by(() => { const r = one; return r?.t === 'shape' && !r.cut && r.form !== 'corridor' ? app.map.items.find((i): i is Key => i.t === 'key' && inRing(r.pts, i.x, i.y)) : undefined; });
+  const inside = $derived.by(() => { const r = one; return r?.t === 'shape' && !r.cut && r.form !== 'corridor' ? app.map.items.find((i): i is Key => i.t === 'key' && inRing(r.pts, i.x, i.y) && (app.referee || isSeen(app.map, i.x, i.y))) : undefined; });
   /** What may be done to the picked things: on a map from the book, only to what was laid on top. */
   const free = $derived(picked.some((i) => isFree(app.map, i)));
   const setDoor = (k: string) => app.editMap((m) => { for (const i of m.items) if (i.t === 'door' && app.selected.includes(i.id)) i.kind = k; });

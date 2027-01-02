@@ -86,8 +86,6 @@ class App {
   dialog = $state<Dialog>('');
   toast = $state<{ text: string; act?: { label: string; run: () => void } } | null>(null);
   status = $state<'saved' | 'saving' | 'failed'>('saved');
-  /** Sees through unexplored ground for a moment. Never saved. */
-  peek = $state(false);
   /** The throws being played, one after another. Result.svelte acts them out and calls land(). */
   throws = $state.raw<Throw[]>([]);
   /** From the throw until the dice lie still. What they decided is already saved, but nothing on screen gives it away. */
@@ -222,15 +220,13 @@ class App {
   mapFor(id = ''): GameMap | undefined { const m = this.doc.maps.find((x) => x.id === id); return this.doc.maps.find((x) => x.id === (this.referee ? m?.id : (m?.drawn ?? m?.id)) && (this.referee || x.drawn === undefined)); }
   /** The other map of the open place: the players' own, or the referee's. */
   get twin(): GameMap | undefined { const m = this.map; return this.doc.maps.find((x) => (m.drawn !== undefined ? x.id === m.drawn : x.drawn === m.id)); }
-  /** Unexplored ground shows through: for a moment, or because nobody else sees this map. */
-  get through() { return this.peek || this.map.drawn !== undefined || (this.referee && this.away && !this.map.players); }
   /** Whether what the referee has hidden on the open map is kept from this person. */
   get blind() { return !this.referee && !this.map.players; }
   /** Everybody a fight here can reach: foes set waiting out of sight stay out of it until the party finds them. */
   get facing(): Actor[] { return this.here.filter((a) => !a.waiting || isSeen(this.table, a.x, a.y)); }
   get canUndo() { return (this.room ? this.#drawn : this.#undo).length > 0; }
   get canRedo() { return (this.room ? this.#redrawn : this.#redo).length > 0; }
-  /** Whether this person may see what the party has not found. Alone, you are the referee. */
+  /** Whether this person may see what the party has not found: for them, unexplored ground shows through. Alone, you are the referee. */
   get referee() { return !this.room || this.room.referee; }
   /** Whether this person has the list of keys. On a book's map it would tell a player how many places there are. */
   get keyed() { return !this.blind || !this.map.source; }
@@ -316,7 +312,7 @@ class App {
     // What was undone is on the screen, whichever map that is on.
     if (this.table.id !== at) this.looking = '';
     else { const on = this.doc.maps.filter((m) => !was.includes(m)).map((m) => m.id); if (on.length && !on.includes(open)) this.looking = on[0]!; }
-    if (this.map.id !== open) { this.tool = 'select'; this.peek = false; this.fit(); }
+    if (this.map.id !== open) { this.tool = 'select'; this.fit(); }
     this.selected = this.selected.filter((id) => this.map.items.some((i) => i.id === id));
   }
   /** Takes a new state of the campaign and keeps it. In a room that means telling the others. */
@@ -419,7 +415,7 @@ class App {
     this.#going = 0; this.#leave(); this.looking = ''; this.#left = undefined; this.#held.clear();
     clearTimeout(this.#timer); this.status = 'saved'; this.#base = 0; this.toast = null;
     this.doc = c; this.open = true; this.#undo = []; this.#redo = []; this.#group = '';
-    this.selected = []; this.actorId = ''; this.tool = 'select'; this.dialog = ''; this.throws = []; this.land(); this.peek = false;
+    this.selected = []; this.actorId = ''; this.tool = 'select'; this.dialog = ''; this.throws = []; this.land();
     this.characters = []; this.#open(); this.fit(); void this.#shelve();
   }
   /** Leaves the tour for good: from here on everything is the reader's own, after a reload too. */
@@ -473,7 +469,7 @@ class App {
         this.#hear(thrown); this.doc = next;
         // Everybody goes where the party goes.
         if (this.table.id !== at) this.looking = '';
-        if (this.map.id !== map) { this.selected = []; this.tool = 'select'; this.peek = false; this.fit(); }
+        if (this.map.id !== map) { this.selected = []; this.tool = 'select'; this.fit(); }
         // A picture comes by itself, and may be larger than all that is drawn on it.
         else if (!pictured && this.map.image) this.fit();
         this.#tidy(); void this.#follow();
@@ -487,7 +483,7 @@ class App {
   }
   #enter({ room, doc }: { room: Room; doc: Campaign }) {
     this.room = room; this.doc = doc; this.looking = ''; this.#left = undefined; this.#held.clear(); this.open = true; this.#going = 0; this.status = 'saved'; this.dialog = '';
-    this.#undo = []; this.#redo = []; this.#drawn = []; this.#redrawn = []; this.#group = ''; this.peek = false; this.#base = 0;
+    this.#undo = []; this.#redo = []; this.#drawn = []; this.#redrawn = []; this.#group = ''; this.#base = 0;
     if (!room.referee && this.tool === 'fog') this.tool = 'select';
     this.#sawRoom(); void this.#shelve(); void this.#follow();
     history.replaceState(null, '', `${location.pathname}?room=${room.id}`);
@@ -612,7 +608,7 @@ class App {
     if (mapId === this.map.id || !this.doc.maps.some((m) => m.id === mapId)) return;
     this.#group = '';
     if (this.#adrift) { this.looking = ''; this.#put({ ...this.doc, mapId }); } else this.looking = mapId === this.#home.id ? '' : mapId;
-    this.selected = []; this.actorId = ''; this.tool = 'select'; this.peek = false; this.fit();
+    this.selected = []; this.actorId = ''; this.tool = 'select'; this.fit();
   }
   /** Stands the whole party at the way into the map it is on, or one token for them all. */
   bring() {
@@ -645,7 +641,7 @@ class App {
     const all = this.doc.actors.filter((a) => a.side === 'party'), out = all.some((a) => a.mapId) ? all.filter((a) => a.mapId) : all, going = out.filter((a) => a.mapId !== to.id).map((a) => a.id), known = going.filter((id) => back?.at[id]?.mapId === to.id), rest = going.filter((id) => !known.includes(id));
     for (const id of known) this.place(id, [back!.at[id]!.x, back!.at[id]!.y], undefined, 'arrive', true, to.id);
     if (rest.length || (!all.length && place.drawn !== undefined)) this.#comeIn(rest, (m) => { const k = m.items.find((i) => i.t === 'key' && !!i.link && from.includes(i.link)) as { x: number; y: number } | undefined; return k && [k.x, k.y]; });
-    this.endGroup(); this.#left = left; this.selected = []; this.actorId = going[0] ?? ''; this.tool = 'select'; this.peek = false; this.fit();
+    this.endGroup(); this.#left = left; this.selected = []; this.actorId = going[0] ?? ''; this.tool = 'select'; this.fit();
     return left;
   }
   #following = '';

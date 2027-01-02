@@ -9,7 +9,7 @@
   let query = $state(''), open = $state('');
   const sort = (a: Key, b: Key) => a.n.localeCompare(b.n, undefined, { numeric: true });
   const keys = $derived(app.shown.filter((i): i is Key => i.t === 'key').sort(sort));
-  const hidden = (k: Key) => !app.through && !isSeen(app.map, k.x, k.y);
+  const hidden = (k: Key) => !app.referee && !isSeen(app.map, k.x, k.y);
   const shown = $derived(keys.filter((k) => !query || (!hidden(k) && `${k.n} ${k.name} ${app.blind ? '' : k.note}`.toLowerCase().includes(query.toLowerCase()))));
   const unseen = $derived(keys.filter(hidden).length);
   const set = (id: string, f: (k: Key) => void, group = '') => app.editMap((m) => f(m.items.find((i) => i.id === id) as Key), group);
@@ -28,7 +28,7 @@
   {#each shown.filter((k) => !hidden(k)) as k (k.id)}
     <li class:open={open === k.id}>
       {#if open !== k.id}<button class="head" aria-expanded="false" onclick={() => toggle(k)}><span class="n num">{k.n}</span>
-        <span class="words"><span class="cut name" class:dim={!k.name}>{k.name || 'Unnamed'}{#if app.room && !app.blind && !app.map.players && !isHid(app.map, k)}<span class="small dim veil">Players see the name</span>{/if}</span>{#if k.note && !app.blind}<span class="cut dim small peek">{k.note.replace(/[*#]/g, '')}</span>{/if}</span></button>
+        <span class="words"><span class="cut name" class:dim={!k.name}>{k.name || 'Unnamed'}{#if app.referee && !isSeen(app.map, k.x, k.y)}<span class="small dim veil">Not explored</span>{:else if app.room && !app.blind && !app.map.players && !isHid(app.map, k)}<span class="small dim veil">Players see the name</span>{/if}</span>{#if k.note && !app.blind}<span class="cut dim small peek">{k.note.replace(/[*#]/g, '')}</span>{/if}</span></button>
       {:else}<div class="head"><button class="n num" aria-expanded="true" aria-label="Close key {k.n}" title="Close" onclick={() => toggle(k)}>{k.n}</button><input class="name" id="name-{k.id}" aria-label="Name" placeholder="Name this place" readonly={app.locked} value={k.name} oninput={(e) => { const v = e.currentTarget.value; set(k.id, (x) => { x.name = v; }, `name-${k.id}`); }} /></div>{/if}
       {#if open === k.id}
         <div class="in">
@@ -45,8 +45,7 @@
   {:else}<p class="empty">{unseen ? 'Nothing numbered that you have found yet.' : query ? 'No key matches that.' : 'No keys yet. Pick the Key tool and click a room to number it and write what is there.'}</p>{/each}
 </ul>
 {#if unseen && !query}<p class="small dim">There is more here than you have found. Its keys appear as you explore.</p>{/if}
-<div class="row wrap foot">{#if !app.locked}<button class="btn" onclick={() => { app.pick('key'); if (innerWidth < 1000) app.panel = false; }}><Icon name="plus" size={16} />Add a key</button>{#if keys.length > 1 && !app.blind}<button class="btn plain" onclick={renumber}>Renumber</button>{/if}{/if}
-  {#if app.map.fog.on && app.referee && app.map.drawn === undefined}<button class="btn plain" aria-pressed={app.peek} onclick={() => (app.peek = !app.peek)} title="See the whole map and every note, for now"><Icon name="eye" size={16} />Peek</button>{/if}</div>
+<div class="row wrap foot">{#if !app.locked}<button class="btn" onclick={() => { app.pick('key'); if (innerWidth < 1000) app.panel = false; }}><Icon name="plus" size={16} />Add a key</button>{#if keys.length > 1 && !app.blind}<button class="btn plain" onclick={renumber}>Renumber</button>{/if}{/if}</div>
 
 <style>.veil { margin-left: 8px; font-weight: 400; } 
   ul { list-style: none; display: grid; } li { border-bottom: 1px solid var(--line); } li.open { background: var(--inset); margin: 0 -12px; padding: 0 12px; }

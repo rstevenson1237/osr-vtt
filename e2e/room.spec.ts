@@ -70,7 +70,7 @@ test('two changes to one character at the same moment both hold', async ({ brows
 
 test('the referee starts and resets a fight, and only the referee sees what is hidden', async ({ browser }) => {
   const { referee, guest } = await table(browser, 'start-sample');
-  await expect(referee.getByTestId('tool-fog')).toBeVisible(); await expect(guest.getByTestId('tool-fog')).toHaveCount(0); await expect(guest.getByRole('button', { name: 'Peek' })).toHaveCount(0);
+  await expect(referee.getByTestId('tool-fog')).toBeVisible(); await expect(guest.getByTestId('tool-fog')).toHaveCount(0);
   for (const page of [referee, guest]) await page.getByRole('tab', { name: 'Party' }).click();
   await expect(guest.getByRole('button', { name: 'Reset the table…' })).toHaveCount(0);
   await referee.getByRole('button', { name: 'Start a fight' }).click(); await referee.getByRole('button', { name: 'One by one' }).click();
@@ -336,4 +336,31 @@ test('a book\'s campaign comes back to the browser whole, and says so to the boo
   await expect.poll(() => referee.evaluate(() => JSON.parse(localStorage.getItem('solo-vtt:home') ?? '{}').room)).toBe(id);
   await expect(referee.getByTestId('status')).toHaveText('Saved in this browser'); expect(new URL(referee.url()).search).toBe('');
   await referee.reload(); await referee.getByRole('tab', { name: 'Party' }).click(); await expect(referee.getByText('Snag', { exact: true }).first()).toBeVisible();
+});
+
+test('the referee sees under stripes what the players have not explored', async ({ browser }) => {
+  const { referee, guest } = await table(browser, 'start-sample');
+  for (const page of [referee, guest]) await page.getByRole('tab', { name: 'Keys' }).click();
+  const keys = (page: Page) => page.locator('aside li'), hidden = keys(referee).filter({ hasText: 'Not explored' });
+  await expect(hidden.first()).toBeVisible(); const all = await keys(referee).count(), n = await hidden.count(); await expect(keys(guest)).toHaveCount(all - n);
+  // Most of the screen is one blank colour for the players, and a drawn map for the referee.
+  for (const page of [referee, guest]) await page.getByRole('button', { name: 'Show the whole map' }).click();
+  const shades = (page: Page) => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, got: Record<string, number> = {}; for (let i = 0; i < d.length; i += 4) { const k = `${d[i]},${d[i + 1]},${d[i + 2]}`; got[k] = (got[k] ?? 0) + 1; } return Math.max(...Object.values(got)) / (d.length / 4); });
+  await expect.poll(() => shades(guest)).toBeGreaterThan(.3); const blank = await shades(guest); await expect.poll(() => shades(referee)).toBeLessThan(blank - .1);
+  await hidden.first().locator('button.head').click(); await expect(referee.getByLabel('Players see this place by name')).toBeVisible();
+});
+
+test('a player picks nothing that gives away unexplored ground', async ({ browser }) => {
+  const { referee, guest } = await table(browser, 'start-sample'), options = guest.getByTestId('options');
+  await guest.getByRole('button', { name: 'Show the whole map' }).click();
+  // The corridor south of the hall, explored part way, and blank ground past it. The line round the corridor ends where the exploring does.
+  const RED = '200,57,31', red = () => guest.evaluate((red) => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let far = 0; for (let i = 0; i < d.length; i += 4) if (`${d[i]},${d[i + 1]},${d[i + 2]}` === red) far = Math.max(far, Math.floor(i / 4 / c.width)); const r = c.getBoundingClientRect(); return r.top + far * r.height / c.height; }, RED);
+  await guest.mouse.click(900, 600); await expect(options).toHaveCount(0);
+  await guest.mouse.click(668, 620); await expect(options).toContainText('Corridor'); await expect.poll(red).toBeGreaterThan(640); expect(await red()).toBeLessThan(662);
+  // Locked, the drawing is not theirs to pick, and the referee's still is.
+  await guest.keyboard.press('Escape'); await referee.getByRole('button', { name: 'Maps', exact: true }).click(); await referee.getByLabel('Lock this map').check(); await referee.keyboard.press('Escape'); await saved(referee);
+  await expect(guest.getByTestId('tool-room')).toHaveCount(0);
+  for (const [x, y] of [[668, 620], [530, 470]]) { await guest.mouse.click(x!, y!); await expect(options).toHaveCount(0); }
+  await guest.mouse.click(629, 208); await expect(options).toContainText(/Open it|Shut it/);
+  await referee.getByRole('button', { name: 'Show the whole map' }).click(); await referee.mouse.click(440, 470); await expect(referee.getByTestId('options')).toContainText('Room');
 });
