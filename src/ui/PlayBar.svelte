@@ -24,7 +24,7 @@
   const timer = (id: string, f: (t: any) => void) => app.edit((d) => f(d.timers.find((t) => t.id === id)), `timer-${id}`);
 </script>
 
-<div class="play float" role="toolbar" aria-label="Dice and time">
+<div class="play float" role="toolbar" aria-label="Dice and time" style:--accent={side === 'dice' ? null : `var(--${side})`}>
   {#if pool.dice.length}
     <div class="pool float pop">
       {#each groups as g}<button class="btn die" title="Take one away" aria-label="{g.n} d{g.s}, take one away" onclick={() => drop(g.s)}>{g.n}d{g.s === 100 ? '%' : g.s}<Icon name="x" size={13} /></button>{/each}
@@ -35,7 +35,7 @@
     </div>
   {/if}
 
-  <div class="sides" role="group" aria-label="Dice, time and timers">{#each sides as [id, label, icon]}<button class="side" aria-pressed={side === id} aria-label={label} title={id === 'time' && waiting ? `${label}: ${waiting}` : label} data-testid="side-{id}" onclick={() => (app.set.side = id)}><Icon name={icon} size={19} />{#if id === 'time' && waiting && side !== 'time'}<i class="dot"></i>{/if}</button>{/each}</div>
+  <div class="sides" role="group" aria-label="Dice, time and timers">{#each sides as [id, label, icon]}<button class="side" style:--hue="var(--{id})" aria-pressed={side === id} aria-label={label} title={id === 'time' && waiting ? `${label}: ${waiting}` : label} data-testid="side-{id}" onclick={() => (app.set.side = id)}><Icon name={icon} size={19} />{#if id === 'time' && waiting && side !== 'time'}<i class="dot"></i>{/if}</button>{/each}</div>
   {#if side === 'dice'}
     <div class="dice">
       {#each SIDES as s}<button class="d" title="Add a d{s === 100 ? '%' : s}. Double-click to roll it at once." aria-label="Add d{s}" data-testid="d{s}" onclick={() => add(s)} ondblclick={() => { drop(s); rollNow(); }}><svg viewBox="0 0 24 24" width="33" height="33" aria-hidden="true"><polygon points={SHAPE[s]} /><text x="12" y={s === 4 ? 17.500 : 15.500}>{s === 100 ? '%' : s}</text></svg></button>{/each}
@@ -104,10 +104,10 @@
   .d text { font: 600 8.500px var(--font); text-anchor: middle; fill: var(--text); }
   .roll { margin-left: 6px; }
   .sides { display: flex; gap: 2px; padding: 2px; border-radius: 22px; background: var(--inset); flex: none; }
-  .side { position: relative; width: 40px; height: 34px; border: 0; border-radius: 17px; background: none; color: var(--dim); display: grid; place-items: center; } .side:hover { color: var(--text); } .side[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); }
-  .dot { position: absolute; right: 5px; top: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
-  .clock { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; padding: 0 6px; white-space: nowrap; } .play :global(.danger) { background: var(--accent); color: var(--accent-text); }
-  .timer { font-weight: 400; padding: 0 7px; max-width: 9.5rem; min-width: 0; } .timer b { font-weight: 700; } .timer.low { color: var(--accent); }
+  .side { position: relative; width: 40px; height: 34px; border: 0; border-radius: 17px; background: none; color: var(--hue); display: grid; place-items: center; } .side:hover { background: var(--panel); } .side[aria-pressed='true'] { background: var(--hue); color: var(--accent-text); }
+  .dot { position: absolute; right: 5px; top: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
+  .clock { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; padding: 0 6px; white-space: nowrap; } .play :global(.danger) { background: var(--danger); color: var(--accent-text); }
+  .timer { font-weight: 400; padding: 0 7px; max-width: 9.5rem; min-width: 0; } .timer b { font-weight: 700; } .timer.low { color: var(--danger); }
   .pool { position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; }
   .pool { display: flex; gap: 6px; padding: 6px; align-items: center; width: max-content; max-width: calc(100vw - 16px); }
   .die { padding: 0 8px; gap: 3px; }

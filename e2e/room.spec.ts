@@ -233,6 +233,19 @@ test('a character is the same one on its sheet and at the table', async ({ brows
   await book.screenshot({ path: 'test-results/shared-party.png' });
 });
 
+test('a player\'s dice have the colour of their own character, for everybody', async ({ browser }) => {
+  const { referee, guest, id } = await bookTable(browser, [hero('one', 'Brannoc'), hero('two', 'Sel')]), ada = await guest.context().newPage(), chip = (page: Page) => page.getByTestId('result').locator('.chip');
+  const paint = async (name: string, n: number) => { await referee.locator('aside .who', { hasText: name }).click(); await referee.getByRole('button', { name: `Colour ${n}`, exact: true }).click(); await referee.locator('aside .who', { hasText: name }).click(); };
+  await referee.getByRole('tab', { name: 'Party' }).click(); await paint('Brannoc', 5); await paint('Sel', 3); await saved(referee);
+  // Nobody's character yet: the dice are in the look's accent, and the card names no colour.
+  await guest.getByTestId('d20').dblclick(); await expect(referee.getByTestId('result')).toContainText('Ada rolled'); await expect(chip(guest)).toHaveCount(0);
+  await ada.goto('/tour.html'); await ada.evaluate(async (id) => { const file = '/osr-cloud.mjs', cloud = await import(/* @vite-ignore */ file), party = await cloud.Party.open(id, 'Ada', { changed() {}, status() {}, closed() {} }); await party.claim('two'); }, id);
+  await guest.getByRole('tab', { name: 'Party' }).click(); await expect(guest.locator('aside .who', { hasText: 'Sel' })).toContainText('Ada');
+  await guest.getByTestId('d8').dblclick(); for (const page of [guest, referee]) { await expect(page.getByTestId('result')).toContainText('d8'); await expect(chip(page)).toHaveCSS('background-color', 'rgb(47, 125, 74)'); }
+  await guest.getByRole('button', { name: 'Time', exact: true }).click(); await guest.getByRole('button', { name: 'Move d6' }).click(); await expect(referee.getByTestId('result')).toContainText('Difficulty'); await expect(chip(referee)).toHaveCSS('background-color', 'rgb(47, 125, 74)');
+  await referee.getByTestId('d4').dblclick(); await expect(guest.getByTestId('result')).toContainText('d4'); await expect(chip(guest)).toHaveCount(0);
+});
+
 test('a player takes only a free character, and the referee frees it and deletes the room', async ({ browser }) => {
   const { referee, guest, link } = await table(browser, 'start-sample'), id = new URL(link).searchParams.get('room')!;
   const book = await sheets(browser), ada = await sheets(browser), bo = await sheets(browser);

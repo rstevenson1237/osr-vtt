@@ -43,7 +43,7 @@
   <div class="result float pop" role="status" data-testid="result">
     {#if lone}
       <strong class="num total">{lone.title}</strong>
-      <div class="grow"><span class="small dim">{shown.by ? `${shown.by} rolled ` : ''}{lone.text}</span>
+      <div class="grow"><span class="small dim">{#if lone.colour}<span class="chip own" style:background={lone.colour}></span>{/if}{shown.by ? `${shown.by} rolled ` : ''}{lone.text}</span>
         <div class="row faces">{@render faces(lone)}</div>
         {#if lone.bands.some(Boolean)}<div class="row wrap">{#each lone.bands.filter(Boolean) as b}<span class="band {b}">{names[b]}</span>{/each}</div>{/if}
       </div>
@@ -63,5 +63,5 @@
   .face { border: 1px solid var(--line); background: var(--inset); border-radius: 4px; padding: 0 6px; font-weight: 600; } .face small { font-weight: 400; color: var(--dim); margin-left: 3px; } .dropped { opacity: .5; text-decoration: line-through; }
   .band { font-size: .85rem; font-weight: 600; margin-top: 4px; padding: 0 7px; border-radius: 4px; } .success { background: #bfe8cc; color: #174f2b; } .complication { background: #f0dfa8; color: #574205; } .failure { background: #f2b9bd; color: #6f1d25; }
   .many { display: grid; gap: 6px; } .say { font-weight: 600; max-height: 6rem; overflow: auto; }
-  ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; max-height: 30vh; overflow: auto; } li { display: flex; align-items: center; gap: 6px; min-width: 0; } .chip { width: 11px; height: 11px; border-radius: 3px; flex: none; } .who { max-width: 11rem; } b { font-size: 1.15rem; } .pair b { font-size: 1.9rem; line-height: 1.1; } li .faces { margin: 0; }
+  ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; max-height: 30vh; overflow: auto; } li { display: flex; align-items: center; gap: 6px; min-width: 0; } .chip { width: 11px; height: 11px; border-radius: 3px; flex: none; } .own { display: inline-block; margin-right: 6px; } .who { max-width: 11rem; } b { font-size: 1.15rem; } .pair b { font-size: 1.9rem; line-height: 1.1; } li .faces { margin: 0; }
 </style>
