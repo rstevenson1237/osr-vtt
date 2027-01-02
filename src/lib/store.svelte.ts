@@ -239,7 +239,7 @@ class App {
   display(what: 'gridless' | 'plain', on: boolean) { this.#group = ''; this.#put(produce(this.doc, (d) => { if (on) d[what] = true; else delete d[what]; })); }
   get tools() { return toolsFor(this.map.kind).map((g) => g.filter((t) => (t.id === 'fog' ? this.referee : !this.locked || ['select', 'measure', ...NOTES].includes(t.id)))).filter((g) => g.length); }
   /** The book's maps by region, each with what this table has of it. A map that nobody has opened yet is fetched when it is. */
-  get atlas(): { code: string; name: string; maps: { id: string; name: string; map?: GameMap }[] }[] {
+  get atlas(): { code: string; name: string; maps: { id: string; name: string; hexes?: boolean; map?: GameMap }[] }[] {
     const own = this.maps.filter((m) => m.source), place = (code: string) => this.doc.places?.find((p) => p.id.split('/').pop() === code)?.name ?? '';
     if (this.shelf) { const { book, regions } = this.shelf; return regions.map((r) => ({ ...r, maps: r.maps.map((m) => ({ ...m, map: own.find((x) => x.source === `${book}/${m.id}`) })) })); }
     const codes = [...new Set(own.map((m) => m.region?.split('/').pop() ?? ''))];

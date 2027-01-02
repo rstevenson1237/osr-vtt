@@ -1,13 +1,13 @@
 // The maps of a setting's book, for the campaign that is one with it. setting_builder writes the list in tools/build_site.py, as
-// tabletop/index.json beside the regions' own files; a change to the format is a change to both.
+// tabletop/index.json beside the regions' own files; a change to the format is a change to both. A map drawn in hexes is marked `hexes` there, so that its icon is right before it is fetched.
 import { list, str } from '../map/items';
 import { newCampaign, newMap, type Campaign, type Passing } from './model';
 import { joinRegion, readRegion, slug, type Region } from './region';
 
-export interface Shelf { book: string; regions: { code: string; name: string; file: string; maps: { id: string; name: string }[] }[] }
+export interface Shelf { book: string; regions: { code: string; name: string; file: string; maps: { id: string; name: string; hexes?: boolean }[] }[] }
 export function shelfFrom(j: any, at: string): Shelf {
   if (j?.format !== 'setting-tabletop-list') throw new Error('That is not a list of maps.');
-  return { book: slug(j.setting), regions: list(j.regions, 500).map((r) => ({ code: str(r.code, '', 90), name: str(r.name, '', 200), file: new URL(encodeURIComponent(str(r.code, '', 90)) + '.json', at).href, maps: list(r.maps, 50).map((m) => ({ id: slug(m.id), name: str(m.name, '', 200) })) })) };
+  return { book: slug(j.setting), regions: list(j.regions, 500).map((r) => ({ code: str(r.code, '', 90), name: str(r.name, '', 200), file: new URL(encodeURIComponent(str(r.code, '', 90)) + '.json', at).href, maps: list(r.maps, 50).map((m) => ({ id: slug(m.id), name: str(m.name, '', 200), ...(m.hexes === true ? { hexes: true } : {}) })) })) };
 }
 type Listed = Shelf['regions'][number];
 export async function fetchRegion(r: Listed): Promise<Region> {
