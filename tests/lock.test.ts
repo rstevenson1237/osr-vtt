@@ -51,6 +51,6 @@ describe('open country in hexes', () => {
 });
 
 test('the book\'s list of maps names each region\'s file beside it', () => {
-  const s = shelfFrom({ format: 'setting-tabletop-list', setting: 'the-isle', regions: [{ code: 'HA', name: 'The Vault', maps: [{ id: 'HA', name: 'The Vault' }] }] }, 'https://x.test/book/tabletop/index.json');
-  expect(s).toEqual({ book: 'the-isle', regions: [{ code: 'HA', name: 'The Vault', file: 'https://x.test/book/tabletop/HA.json', maps: [{ id: 'HA', name: 'The Vault' }] }] }); expect(() => shelfFrom({}, 'https://x.test/')).toThrow();
+  const s = shelfFrom({ format: 'setting-tabletop-list', setting: 'the-isle', regions: [{ code: 'HA', name: 'The Vault', maps: [{ id: 'HA', name: 'The Vault' }, { id: 'HB', name: 'The Vale', hexes: true }] }] }, 'https://x.test/book/tabletop/index.json');
+  expect(s).toEqual({ book: 'the-isle', regions: [{ code: 'HA', name: 'The Vault', file: 'https://x.test/book/tabletop/HA.json', maps: [{ id: 'HA', name: 'The Vault' }, { id: 'HB', name: 'The Vale', hexes: true }] }] }); expect(() => shelfFrom({}, 'https://x.test/')).toThrow();
 });

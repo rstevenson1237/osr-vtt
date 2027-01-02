@@ -5,6 +5,7 @@
   import { parsePool, poolText } from '../lib/dice';
   import { backup } from '../lib/files';
   import { isSeen } from '../lib/draw';
+  import { onHexes } from '../lib/geo';
   import Icon from './Icon.svelte';
   interface Hit { icon: string; label: string; what: string; run: () => void; key?: string }
   let q = $state(''), at = $state(0), el: HTMLDialogElement, list = $state<HTMLElement>();
@@ -15,8 +16,8 @@
     ...app.shown.flatMap((i): Hit[] => (i.t === 'key' && (app.referee || isSeen(app.map, i.x, i.y)) ? [{ icon: 'key', label: i.n ? `${i.n}. ${i.name || 'Unnamed'}` : i.name, what: 'Place', run: () => { app.selected = [i.id]; app.tool = 'select'; if (app.keyed) app.show('keys'); app.lookAt(i.x, i.y); } }] : [])),
     ...app.doc.actors.filter((a) => app.known(a)).map((a) => ({ icon: 'party', label: a.name, what: a.side === 'party' ? 'Party' : 'Foe', run: () => { app.show('party'); app.actorId = a.id; if (a.mapId === app.map.id) app.lookAt(a.x, a.y); } })),
     ...(app.guest ? [] : app.doc.tables).map((t) => ({ icon: 'table', label: `Roll ${t.name}`, what: 'Table', run: async () => { app.show('journal'); app.say(await app.rollOn(t.id)); } })),
-    ...app.maps.filter((m) => m.id !== app.map.id).map((m) => ({ icon: 'map', label: app.titleOf(m), what: m.drawn !== undefined ? 'Only yours' : m.players ? "Players' map" : 'Map', run: () => app.goTo(m.id) })),
-    ...app.atlas.flatMap((r) => r.maps.filter((m) => !m.map).map((m) => ({ icon: 'map', label: `${m.id} ${m.name}`, what: 'From the book', run: () => void app.openFrom(r.code, m.id) }))),
+    ...app.maps.filter((m) => m.id !== app.map.id).map((m) => ({ icon: onHexes(m) ? 'hexagon' : 'map', label: app.titleOf(m), what: m.drawn !== undefined ? 'Only yours' : m.players ? "Players' map" : 'Map', run: () => app.goTo(m.id) })),
+    ...app.atlas.flatMap((r) => r.maps.filter((m) => !m.map).map((m) => ({ icon: m.hexes ? 'hexagon' : 'map', label: `${m.id} ${m.name}`, what: 'From the book', run: () => void app.openFrom(r.code, m.id) }))),
     { icon: 'undo', label: 'Undo', what: 'Do', run: () => app.undo() }, { icon: 'redo', label: 'Redo', what: 'Do', run: () => app.redo() }, { icon: 'image', label: 'Save or print the map', what: 'Do', run: () => (app.dialog = 'export') }, ...(app.referee ? [{ icon: 'export', label: 'Download a backup', what: 'Do', run: backup }] : []),
     { icon: 'fit', label: 'Show the whole map', what: 'Do', run: () => app.fit() }, ...(app.referee && !app.map.players ? [{ icon: 'eye', label: app.map.fog.on ? 'Show everything, explored or not' : 'Hide what is not explored', what: 'Do', run: () => app.editMap((m) => { m.fog.on = !m.fog.on; }) }] : []),
     { icon: 'help', label: 'Shortcuts and help', what: 'Do', run: () => (app.dialog = 'help') }, { icon: 'file', label: 'New or open campaign', what: 'Do', run: () => (app.dialog = 'start') },
