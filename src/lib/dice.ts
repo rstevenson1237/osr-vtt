@@ -11,7 +11,7 @@ export interface Pool { dice: number[]; bonus: number; mode: 'sum' | 'each';
   banded?: boolean }
 export interface Die { sides: number; value: number; dropped: boolean }
 export interface Result { pool: Pool; dice: Die[]; total: number; title: string; text: string; bands: string[] }
-/** One roller's share of a throw. `tag` is the letter beside the dice, so telling them apart never needs the colour. */
+/** One roller's share of a throw. `tag` is the letter beside the dice, so telling them apart never needs the colour. `colour` is their token's; dice without one have the look's accent. */
 export interface Part extends Result { who?: string; tag?: string; colour?: string }
 /** Dice thrown together, by one hand or by everybody at once. `say` is what came of it. */
 export interface Throw { parts: Part[]; say: string;

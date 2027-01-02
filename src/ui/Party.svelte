@@ -136,7 +136,7 @@
   function end() { const r = fight!.round; app.edit((d) => { delete d.fight; for (const a of d.actors) { delete a.init; delete a.rolls; } }); app.log('fight', 'The fight ends', `After ${r} ${r === 1 ? 'round' : 'rounds'}.`); }
   function bump(a: Actor, id: string, by: number) { const f = app.doc.fields.find((x) => x.id === id)!; set(a.id, (x) => { x.fields[id] = bumped(f, x.fields[id] ?? '', by); fell(x, id); }, `bump-${a.id}-${id}`); }
   const fell = (x: Actor, id: string) => settle(app.doc, x, id);
-  function rollField(a: Actor, label: string, text: string) { const p = parsePool(text); if (p) app.rollPool(p, `${a.name}, ${label}`); else app.say(`“${text}” is not dice. Try d20+1.`); }
+  function rollField(a: Actor, label: string, text: string) { const p = parsePool(text); if (p) app.rollPool(p, `${a.name}, ${label}`, a); else app.say(`“${text}” is not dice. Try d20+1.`); }
   function remove(a: Actor) { app.edit((d) => { if (d.fight?.who === a.id) { if (!action) advance(d); else pass(d, turnAfter(app.doc, a.id)); } d.actors = d.actors.filter((x) => x.id !== a.id); }); if (app.actorId === a.id) app.actorId = ''; app.say(booked && kept(a) && a.side === 'party' ? `${a.name} is off the table. The sheet is still in the book.` : `${a.name} removed.`, { label: 'Undo', run: () => app.undo() }); }
 </script>
 
