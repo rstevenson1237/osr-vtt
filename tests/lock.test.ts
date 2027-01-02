@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { map as clean } from '../src/lib/backup';
 import { countryHex, countryMid, inHexes, rect } from '../src/lib/geo';
 import { isFree, kept } from '../src/lib/lock';
 import { newMap, type GameMap, type Item } from '../src/lib/model';
@@ -19,6 +20,10 @@ describe('a map from the book', () => {
       expect(change((m) => { m.items = m.items.filter((i) => i.over); m.name = 'x'; m.hexes = { '0,0': { t: 'forest' } }; }, referee)).toEqual(book);
       const m = change((x) => { at(x, 'k').n = '1'; at(x, 'k').name = 'x'; at(x, 'r').pts = rect([0, 0], [9, 9]); at(x, 'd').kind = 'secret'; }, referee); expect(m).toEqual(book);
     }
+  });
+  test('any other map is kept the same way while it is locked, and a backup remembers it', () => {
+    const mine: GameMap = { ...book, source: undefined, locked: true }, m = structuredClone(mine); at(m, 'r').pts = rect([0, 0], [9, 9]); m.items.push({ id: 'n', t: 'key', n: '2', name: '', note: '', x: 1, y: 1 });
+    expect(kept(mine, m, true)).toEqual(mine); expect(isFree(mine, items[0]!)).toBe(false); expect(isFree({ ...mine, locked: false }, items[0]!)).toBe(true); expect(clean(mine, 'x').locked).toBe(true);
   });
   test('doors open, ground is explored, and the referee alone writes at a key', () => {
     const f = (m: GameMap) => { at(m, 'd').open = true; m.fog.seen['1,1'] = 1; at(m, 'k').note = 'Loud.'; at(m, 'k').link = 'E'; };

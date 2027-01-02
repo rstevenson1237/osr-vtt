@@ -82,7 +82,7 @@
       </details>{/if}
       <hr />
       <span class="small dim">This map</span>
-      {#if map.source}<p class="small">{app.titleOf(map)}. One {unit} is {map.scale.per} {map.scale.unit}.</p>
+      {#if app.locked}<p class="small">{app.titleOf(map)}. One {unit} is {map.scale.per} {map.scale.unit}.</p>
       {:else}<label class="field"><span>Name</span><input value={map.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.editMap((m) => { m.name = v; }); }} /></label>
         <div class="row" title="New maps start at this scale too"><label class="field grow"><span>One {unit} is</span><input type="number" min="0" step="any" value={map.scale.per} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) app.setScale({ ...map.scale, per: v }); e.currentTarget.value = String(app.map.scale.per); }} /></label>
           <label class="field grow"><span>Unit</span><input value={map.scale.unit} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.setScale({ ...map.scale, unit: v }); }} /></label></div>{/if}
@@ -90,7 +90,8 @@
       {#if map.look}<label class="check"><input type="checkbox" checked={!app.set.plain} onchange={(e) => (app.set.plain = !e.currentTarget.checked)} />In its own colours</label>{/if}
       {#if app.referee && (app.room || map.players || map.drawn !== undefined)}<div class="field by"><span>Drawn by</span><div class="seg" role="group" aria-label="Drawn by"><button aria-pressed={!map.players && map.drawn === undefined} title="The players see this map, and it opens up as they explore" onclick={() => { if (map.players || map.drawn !== undefined) { app.refereeDraws(); close(); } }}>The referee</button><button aria-pressed={!!map.players || (map.drawn !== undefined && !!app.twin)} title="The players draw what you describe on a map of their own. Yours is kept for you alone" onclick={() => { if (!map.players && !(map.drawn !== undefined && app.twin)) { app.playersDraw(); close(); } }}>The players</button></div></div>{/if}
       {#if app.referee && !map.players && map.drawn === undefined}<label class="check"><input type="checkbox" checked={map.fog.on} onchange={(e) => { const on = e.currentTarget.checked; app.editMap((m) => { m.fog.on = on; }); }} />Hide what is not explored</label>{/if}
-      {#if app.locked}<p class="small dim">The book's map. It can't be changed here. Draw or write on top with Symbols, Text and Pen.</p>
+      {#if app.referee && !map.source && !map.players}<label class="check" title="Nothing drawn on it can be moved, added or deleted until you unlock it"><input type="checkbox" checked={!!map.locked} onchange={(e) => app.setLocked(e.currentTarget.checked)} />Lock this map</label>{/if}
+      {#if app.locked}<p class="small dim">{map.source ? "The book's map. It can't be changed here." : 'Nothing drawn on it can be moved, added or deleted.'} Draw or write on top with Symbols, Text and Pen.</p>
       {:else if map.image}
         <label class="field"><span>Picture strength</span><input type="range" min=".1" max="1" step=".05" value={map.image.opacity} oninput={(e) => { const v = +e.currentTarget.value; app.editMap((m) => { m.image!.opacity = v; }, 'opacity'); }} /></label>
         <label class="field"><span>Picture width in {map.kind === 'hex' ? 'hexes' : 'squares'}</span><input type="number" min="1" value={Math.round(map.image.w * 10) / 10} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) app.editMap((m) => { m.image!.h *= v / m.image!.w; m.image!.w = v; }); }} /></label>

@@ -51,9 +51,9 @@ export async function takeFile(input: HTMLInputElement, add = false) {
     let j: unknown; try { j = JSON.parse(text); } catch { throw new Error(add ? 'That file is not a map.' : 'That file is not an OSR VTT backup or a map.'); }
     if (isRegion(j)) throw new Error("That map belongs to a setting's book. Open the table from the book's Campaign Log, and every map of it is in the Maps menu.");
     if (isMapFile(j)) {
-      const m = { ...openMap(j), id: uid() };
+      const m = { ...openMap(j), id: uid(), locked: true };
       if (add) app.addMap(m); else app.begin(newCampaign(m.name, m, app.set.rules));
-      app.say(`${m.name} is in.`, { label: 'Hide unexplored', run: () => app.editMap((x) => { x.fog.on = true; }) }); return;
+      app.say(`${m.name} is in, and locked.`, { label: 'Hide unexplored', run: () => app.editMap((x) => { x.fog.on = true; }) }); return;
     }
     if (isUvtt(j)) {
       const got = readUvtt(j, f.name.replace(/\.\w+$/, '').replace(/_/g, ' '));
