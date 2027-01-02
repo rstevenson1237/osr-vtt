@@ -17,7 +17,7 @@ export function spots(side: 'party' | 'foe', n: number): Pt[] {
   if (map.kind === 'hex') { const next = lead && side === 'foe' ? [from[0] + 1.5, from[1] + Math.sqrt(3) / 2] as Pt : from, near = on.filter((a) => dist([a.x, a.y], next) < 1).length; return standing(map, next, near + n, []).slice(-n); }
   return standing(map.id === app.map.id && app.away ? { ...map, fog: { ...map.fog, on: false } } : map, from, n, on.map((a) => [a.x, a.y] as Pt), { far: side === 'foe' && lead ? 3 : 0, seenOnly: true });
 }
-/** Free floor round a place. Somewhere not found yet is only reached by peeking, and there they wait unseen. */
+/** Free floor round a place. Somewhere not found yet is for the referee alone to fill, and there they wait unseen. */
 function round(at: Pt, n: number) {
   const m = app.map, map = isSeen(m, at[0], at[1]) ? m : { ...m, fog: { ...m.fog, on: false } };
   return standing(map, nearestFloor(map, at), n, app.tokens.map((a) => [a.x, a.y] as Pt), { seenOnly: true });

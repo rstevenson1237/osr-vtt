@@ -67,10 +67,10 @@ test('the thrown dice land on what was rolled', async ({ page }) => {
 
 test('walking opens up the map, and time runs the torch down', async ({ page }) => {
   await page.goto('/?scene=explore');
-  await page.getByRole('tab', { name: 'Keys' }).click(); await expect(page.getByText('Hall of Four Kings')).toBeVisible(); await expect(page.getByText('The Lamp Shrine')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Keys' }).click(); await expect(page.getByText('Hall of Four Kings')).toBeVisible(); const shrine = page.getByRole('button', { name: /The Lamp Shrine/ }); await expect(shrine).toContainText('Not explored');
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
-  await expect(page.getByText('The Lamp Shrine')).toBeVisible();
+  await expect(shrine).not.toContainText('Not explored');
   await side(page, 'Timers'); await page.getByRole('button', { name: 'Set the time and timers' }).click(); await page.getByLabel('Comes up on this or less on a d6').fill('6'); await page.keyboard.press('Tab'); await page.keyboard.press('Escape');
   await page.getByTestId('pass').click(); await expect(page.getByTestId('toast')).toContainText('Encounter check');
   await page.getByTestId('toast').getByRole('button').click(); await page.getByRole('tab', { name: 'Journal' }).click(); await expect(page.getByRole('log')).toContainText('Wandering monsters');
@@ -120,10 +120,6 @@ test('leaving the tour for a campaign of your own keeps it, and your look', asyn
 test('an offer to undo ends with the next change', async ({ page }) => {
   await page.goto('/?scene=draw'); await page.keyboard.press('e'); await page.mouse.click(630, 215); await expect(page.getByTestId('toast')).toContainText('removed');
   await page.keyboard.press('r'); await drag(page, 150, 560, 300, 640); await expect(page.getByTestId('toast')).toHaveCount(0);
-});
-test('unfound rooms cannot be picked through the paper', async ({ page }) => {
-  await page.goto('/?scene=explore'); await page.keyboard.press('Escape');
-  for (const [x, y] of [[250, 650], [700, 700], [900, 600], [880, 200], [300, 200]]) { await page.mouse.click(x!, y!); await expect(page.getByTestId('options')).toHaveCount(0); }
 });
 test('one double-click rolls one die', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/?scene=blank'); await page.getByTestId('d20').dblclick(); await expect(page.getByTestId('result')).toContainText('d20'); await expect(page.locator('[data-testid=result] .face')).toHaveCount(1);
@@ -273,10 +269,10 @@ test('a book\'s table has every map of it, opens on the first, and hears where t
   const maps = page.getByRole('button', { name: 'Maps' }), toast = page.getByTestId('toast'), kept = () => page.evaluate(() => JSON.parse(localStorage.getItem('referee:the-isle')!).time);
   await page.goto(TABLE); await expect(maps).toContainText('HA The Vault'); expect(new URL(page.url()).search).toBe(''); await expect.poll(kept).toMatchObject({ region: 'HA', map: 'HA' });
   await expect(page.getByTestId('beside')).toHaveAttribute('href', /\/book\/region\/HA\/index\.html$/);
-  await page.getByRole('tab', { name: 'Keys' }).click(); await expect(page.getByText('The Gate Room', { exact: true })).toBeVisible(); await expect(page.getByText('The Back Room')).toHaveCount(0); await expect(page.getByText('There is more here than you have found')).toBeVisible();
+  await page.getByRole('tab', { name: 'Keys' }).click(); await expect(page.getByText('The Gate Room', { exact: true })).toBeVisible(); await expect(page.getByRole('button', { name: /The Back Room/ })).toContainText('Not explored');
   // Creatures stood in a room not found yet are left out of a fight.
-  await page.getByRole('button', { name: 'Peek' }).click(); await page.getByRole('button', { name: /The Back Room/ }).click(); await page.getByRole('button', { name: '2 × Snake Man' }).click(); await expect(toast).toContainText('out of sight until the party finds them');
-  await page.getByRole('tab', { name: 'Party' }).click(); await expect(page.getByText('Snake Man 1', { exact: true })).toBeVisible(); await expect(page.getByRole('button', { name: 'Start a fight' })).toBeDisabled(); await page.getByRole('button', { name: /Peeking/ }).click();
+  await page.getByRole('button', { name: /The Back Room/ }).click(); await page.getByRole('button', { name: '2 × Snake Man' }).click(); await expect(toast).toContainText('out of sight until the party finds them');
+  await page.getByRole('tab', { name: 'Party' }).click(); await expect(page.getByText('Snake Man 1', { exact: true })).toBeVisible(); await expect(page.getByRole('button', { name: 'Start a fight' })).toBeDisabled();
   // The jungle is in the list before anybody has opened it, and lies on hexes or smooth as its book draws it.
   await maps.click(); await expect(page.getByTestId('book-maps').getByRole('button')).toHaveText([/HA The Vault\s*Party/, 'E The Jungle']); await page.getByRole('button', { name: 'E The Jungle' }).click(); await expect(maps).toContainText('E The Jungle');
   await expect.poll(() => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 40) if (d[i + 1]! > d[i]! + 8 && d[i + 1]! > d[i + 2]! + 8) n++; return n; })).toBeGreaterThan(500);
