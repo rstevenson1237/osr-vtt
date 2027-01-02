@@ -3,7 +3,7 @@ import { current, produce, type Draft } from 'immer';
 import { createStore, del, get, keys, getMany, setMany } from 'idb-keyval';
 import { LOOKS, TERRAIN, toolsFor, type Look, type Table, type ToolId } from './content';
 import {
-  clockText, codeOf, COLOURS, isWide, MARKER, markerOf, newCampaign, newMap, tableOf, titleOf, uid, type Actor, type Campaign, type Entry, type GameMap, type Item, type Passing, type Place, type Pt, type Scale, TURN, WATCH,
+  clockText, codeOf, COLOURS, isWide, MARKER, markerOf, newCampaign, newMap, tableOf, titleOf, uid, type Actor, type Campaign, type Entry, type GameMap, type Item, type Key, type Passing, type Place, type Pt, type Scale, TURN, WATCH,
 } from './model';
 import { cellsBetween, hexAt, hexesWithin, hexKey, inRing, itemBox, moveItem, seenFrom } from './geo';
 import { isSeen } from './draw';
@@ -12,6 +12,7 @@ import { measured, ratio, resized } from './scale';
 import { forPlayers, unnumbered, visited } from './veil';
 import { unfound } from '../map/paint';
 import { isLocked, kept, NOTES } from './lock';
+import { citesFrom, type Cites } from './cites';
 import { bookCampaign, fetchRegion, readShelf, type Shelf } from './shelf';
 import { bumped, diceText, readDice, startFields, usesActionDice } from './rules';
 import { dueIn, entering, harder, moved, passingIn, placeOf, rolled, stepOf as stepOn, unitOf, type Due } from './passing';
@@ -22,7 +23,7 @@ import type { RoomInfo, Seat } from './cloud';
 import { carried, fromBook, inCloud, isBookKey, readBook, toBook } from './book';
 import type { Person, Room, Table as RoomTable } from './room';
 import { forgetRoom, myName, roomsSeen, sawRoom, setMyName, type RoomSeen } from './seen';
-import { D6, emptyPool, roll, rollTable, type Part, type Pool, type Result, type Throw } from './dice';
+import { D6, emptyPool, parsePool, roll, rollTable, type Part, type Pool, type Result, type Throw } from './dice';
 
 // Everything kept under the name solo-vtt keeps it, and so do backup files: campaigns made before the app was renamed open by it.
 const db = createStore('solo-vtt', 'campaigns');
@@ -119,6 +120,8 @@ class App {
   held = $state.raw<Record<string, Pt>>({});
   /** The maps of the book this campaign is one with, for its referee. */
   shelf = $state.raw<Shelf | null>(null);
+  /** What the names in the book's notes open, for its referee. */
+  cites = $state.raw<Cites | null>(null);
   /** The next campaign started is for a room. */
   online = $state(false);
   /** The room a link asks for, and whether the table in it is to come back to this browser. */
@@ -503,12 +506,14 @@ class App {
   get #listed() { return this.room ? this.room.info.table : this.doc.book?.maps; }
   /** Finds the maps of the book, for its referee. */
   async #shelve() {
-    const at = this.#listed, id = this.doc.id; this.shelf = null;
+    const at = this.#listed, id = this.doc.id; this.shelf = null; this.cites = null;
     if (!at || !this.referee) return;
     try { const got = await readShelf(at); if (this.doc.id === id && this.#listed === at) this.shelf = got; } catch { if (this.doc.id === id) this.say("The book's maps could not be reached. Reload the page to try again."); }
+    // Without it, as from an older book, the notes are only read.
+    const got = await fetch(this.bookPage('cites.json')).then((r) => (r.ok ? r.json() : null)).catch(() => null); if (got && this.doc.id === id && this.#listed === at) this.cites = citesFrom(got);
   }
   #leave() {
-    this.#goes++; this.shelf = null;
+    this.#goes++; this.shelf = null; this.cites = null;
     if (!this.room) return;
     this.room.leave(); this.room = null; this.secret = false; this.people = []; this.characters = []; this.held = {}; this.#drawn = []; this.#redrawn = [];
     history.replaceState(null, '', location.pathname);
@@ -717,6 +722,21 @@ class App {
     if (here) { this.goTo(here.id); if (this.shelf) void this.#fetch(region).catch(() => {}); return; }
     try { await this.#fetch(region); const m = find(); if (m) this.goTo(m.id); } catch (e) { this.say(e instanceof Error ? e.message : 'That map could not be opened.'); }
   }
+  #keyed(code: string): { map: GameMap; key: Key } | undefined {
+    for (const map of [this.map, ...this.doc.maps]) { const key = map.source && map.items.find((i): i is Key => i.t === 'key' && i.n === code); if (key) return { map, key }; }
+  }
+  /** Whether a location's or a region's code is one the book has a map for. */
+  placed(code: string) { return this.atlas.some((r) => r.code === code.split('.')[0]); }
+  /** Goes to a location for the referee alone, and opens its notes. A region's own code opens its first map. */
+  async goPlace(code: string) {
+    const was = this.map.id, page = this.map.items.find((i) => i.t === 'key' && this.selected.includes(i.id))?.id ?? '', region = this.atlas.find((r) => r.code === code.split('.')[0]); if (!region) return;
+    const back = { label: 'Go back', run: () => { this.goTo(was); this.show('keys'); this.focusKey = page; } };
+    if (!code.includes('.')) { await this.openFrom(region.code, region.maps[0]!.id); if (this.map.id !== was) this.say(`${region.code} ${region.name}`, back); return; }
+    try { if (!this.#keyed(code)) await this.#fetch(region.code); } catch (e) { this.say(e instanceof Error ? e.message : 'That map could not be opened.'); return; }
+    const at = this.#keyed(code); if (!at) { this.say(`${code} is not on any of the book's maps.`); return; }
+    this.goTo(at.map.id); this.show('keys'); this.focusKey = at.key.id; this.selected = [at.key.id]; this.lookAt(at.key.x, at.key.y);
+    this.say(`${code} ${at.key.name}`, back);
+  }
   /** Deletes the open map. One from the book comes back from there as if nobody had been on it. */
   removeMap() {
     const m = this.map, party = !this.away, next = (this.twin?.drawn === undefined && this.twin) || this.doc.maps.find((x) => x.id !== m.id && x.drawn === undefined);
@@ -855,6 +875,12 @@ class App {
     const landed = this.toss(['table', t.name, text], [{ parts, say: text }]); this.secret = was;
     await landed;
     return text;
+  }
+  /** Rolls a die such as d20 on one of the book's tables, for the referee to read, and writes the row in the Journal. */
+  async rollRow<T extends { text: string }>(table: string, die: string, row: (n: number) => T): Promise<T & { n: number }> {
+    const r = roll(parsePool(die) ?? D6), got = row(r.total), was = this.secret; this.secret = true;
+    const landed = this.toss(['table', table, got.text], [{ parts: [r], say: got.text }]); this.secret = was;
+    await landed; return { ...got, n: r.total };
   }
   /** Time passes: timers run down, and each that ends says so once. Checks with a chance are all rolled together. */
   pass(minutes: number, { change, said: first = '' }: { change?: (d: Draft<Campaign>) => void; said?: string } = {}) {
