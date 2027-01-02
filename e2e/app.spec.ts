@@ -16,9 +16,10 @@ const twoRooms = (per = 5) => { const k = 5 / per, at = (...p: number[][]) => p.
 /** A setting's book at /book/, with these regions, and the party it keeps in this browser. `goto` opens its table. */
 const region = (code: string, name: string, more: object) => ({ format: 'setting-tabletop', version: 3, setting: 'the-isle', title: 'The Isle', region: code, name, rating: 'WILD', die: 'd6', ...more });
 const hero = { id: 'one', class: 'Fighter', name: 'Brannoc', level: 2, wounds: 0, madness: 0, luck: 0, coins: 40, armorType: {}, conditions: [], weapons: [], features: [], dice: Object.fromEntries(['combat', 'skill', 'magic'].map((k) => [k, { size: 'd6', pool: 2, ready: 2 }])) };
-async function bookOf(page: Page, regions: () => any[], party: object[] = [hero]) {
+async function bookOf(page: Page, regions: () => any[], party: object[] = [hero], cites: object = {}) {
   await page.context().route((u) => u.pathname.startsWith('/book/'), (r) => {
     const all = regions(), name = decodeURIComponent(new URL(r.request().url()).pathname.split('/').pop()!).replace('.json', ''), one = all.find((x) => x.region === name);
+    if (name === 'cites') return r.fulfill({ json: cites });
     if (name.includes('.html')) return r.fulfill({ contentType: 'text/html', body: `<title>${name}</title>` });
     return r.fulfill({ json: one ?? { format: 'setting-tabletop-list', setting: 'the-isle', regions: all.map((x) => ({ code: x.region, name: x.name, maps: x.maps.map((m: any) => ({ id: m.id, name: m.name, ...(m.map.look?.hexes ? { hexes: true } : {}) })) })) } });
   });
@@ -303,6 +304,22 @@ test('a book\'s table has every map of it, opens on the first, and hears where t
   await toast.getByRole('button', { name: 'Move them back' }).click(); await expect.poll(kept).toMatchObject({ region: 'E' }); await saved(page);
   // Opening the table again from the book finds the same one, as it was left.
   await page.goto(TABLE); await expect(maps).toContainText('E The Jungle'); await maps.click(); await expect(page.getByTestId('book-maps').getByRole('button')).toHaveCount(2);
+});
+
+test('what a location names opens below it, and a code goes to its place and back', async ({ page }) => {
+  const key = (code: string, name: string, note: string) => ({ code, name, note, to: [] }), link = (name: string) => page.locator('.part').getByRole('link', { name, exact: true });
+  const vault = region('HA', 'The Vault', { maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(), keys: [key('HA.1', 'The Gate Room', '**Cole:** Groom (Quest: The Barge).\n- Knows: The hill (E.1).\n\n**The box:** Coins (Magic, d12).'), key('HA.2', 'The Back Room', 'Dust.')] }] });
+  const jungle = region('E', 'The Jungle', { die: 'd6', maps: [{ id: 'E', name: 'The Jungle', map: country('E', 'E.1'), keys: [key('E.1', 'The Foot', 'A stair.')] }] });
+  await bookOf(page, () => [vault, jungle], [hero], { entry: { Quests: { 'The Barge': { html: '<h4>The Barge</h4><script>document.title = "ran"</script><table><tr><th>At</th><td onclick="document.title = 1"><a href="region/E/1.html">E.1</a></td></tr></table>', page: 'quests.html#the-barge' } } }, roll: { Magic: { 1: '<table><tr><th>Item</th><td>A brass ring</td></tr></table>' } }, who: { 'HA.1': { Cole: { role: 'groom', html: '<table><tr><th>Quest</th><td><a href="quests.html" data-cite="entry" data-table="Quests" data-title="The Barge">The Barge</a></td></tr></table>' } } }, pages: {} });
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto(TABLE); await page.getByRole('tab', { name: 'Keys' }).click(); await page.getByRole('button', { name: /^HA\.1/ }).click();
+  const cole = page.getByRole('group', { name: 'Cole, groom' }), quest = page.getByRole('group', { name: 'Quests' });
+  await link('Cole').click(); await expect(cole).toBeVisible(); await cole.getByRole('link', { name: 'The Barge' }).click(); await expect(cole).toHaveCount(0); await expect(quest.getByRole('heading')).toHaveText('The Barge');
+  expect(await quest.locator('script, [onclick]').count()).toBe(0);
+  await link('The Barge').click(); await expect(quest).toHaveCount(0);
+  await link('Magic').click(); await expect(page.getByRole('group', { name: /^Magic: rolled \d+ on d12$/ })).toContainText('A brass ring');
+  await link('E.1').click(); await expect(page.getByRole('button', { name: 'Maps' })).toContainText('E The Jungle'); await expect(page.getByLabel('Name', { exact: true })).toHaveValue('The Foot');
+  await page.getByTestId('toast').getByRole('button', { name: 'Go back' }).click(); await expect(page.getByRole('button', { name: 'Maps' })).toContainText('HA The Vault'); await expect(page.getByLabel('Name', { exact: true })).toHaveValue('The Gate Room');
+  await page.getByText('Dust.').or(page.getByText('Coins')).first().click(); await expect(page.getByRole('textbox', { name: 'Notes for The Gate Room' })).toBeFocused();
 });
 
 test('a map in hexes has the hexagon in the list and at the top, before and after it is opened', async ({ page }) => {
