@@ -1,24 +1,24 @@
 <script lang="ts">
-  // Notes read as set text and turn into a plain box when clicked. Marks: # heading, **bold**, *italic*, - list.
+  // Notes read as set text and turn into a plain box when clicked.
+  import { noteHtml } from '../lib/notes';
   let { value, label, placeholder, save }: { value: string; label: string; placeholder: string; save: (v: string) => void } = $props();
   let editing = $state(false), box = $state<HTMLTextAreaElement>();
-  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  const inline = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
-  const html = $derived(value.split(/\n{2,}/).map((b) => {
-    const h = /^#{1,3} (.+)$/.exec(b); if (h) return `<h4>${inline(h[1]!)}</h4>`;
-    const lines = b.split('\n'); if (lines.every((l) => /^[-*] /.test(l))) return `<ul>${lines.map((l) => `<li>${inline(l.slice(2))}</li>`).join('')}</ul>`;
-    return `<p>${lines.map(inline).join('<br>')}</p>`;
-  }).join(''));
+  const html = $derived(noteHtml(value));
   function edit() { editing = true; queueMicrotask(() => { box?.focus(); fit(); }); }
   const fit = () => { if (box) { box.style.height = 'auto'; box.style.height = `${box.scrollHeight + 2}px`; } };
 </script>
 {#if editing || !value}
   <textarea bind:this={box} aria-label={label} {placeholder} {value} oninput={(e) => { save(e.currentTarget.value); fit(); }} onfocus={() => (editing = true)} onblur={() => (editing = false)} onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); box?.blur(); } }}></textarea>
 {:else}
-  <!-- Every character of the note is escaped above before any mark is turned into a tag. -->
+  <!-- noteHtml escapes every character of the note before any mark is turned into a tag. -->
   <button class="text" aria-label="{label}. Edit" title="Click to edit" onclick={edit}>{@html html}</button>
 {/if}
 <style>
   .text { display: block; width: 100%; text-align: left; border: 1px solid transparent; border-radius: var(--r); background: none; padding: 5px 6px; margin: 0 -6px; line-height: 1.5; } .text:hover { border-color: var(--line); }
-  .text :global(p + *), .text :global(ul + *), .text :global(h4 + *) { margin-top: .5em; } .text :global(ul) { padding-left: 1.1em; } .text :global(h4) { margin: 0; font-size: 1rem; }
+  .text :global(* + :is(p, ul, h4)) { margin-top: .5em; } .text :global(ul) { padding-left: 1.1em; list-style: disc; } .text :global(h4) { margin: 0; font-size: 1rem; }
+  /* As a location's page in the book: tools/site_assets/style.css in setting_builder. */
+  .text :global(:is(.tags, .aside)) { color: var(--dim); } .text :global(.kind) { display: inline-block; background: var(--dim); color: var(--panel); border-radius: 999px; padding: 0 8px; font-size: .8rem; font-weight: 600; }
+  .text :global(blockquote) { margin: 0; background: var(--panel); border-left: 3px solid var(--accent); border-radius: 4px; padding: 7px 10px; }
+  .text :global(* + blockquote) { margin-top: .5em; } .text :global(.label) { color: var(--accent); } .text :global(p + ul) { margin-top: .2em; }
+  .text :global(.exit) { list-style: none; margin: .35em 0 0 -1.1em; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
 </style>

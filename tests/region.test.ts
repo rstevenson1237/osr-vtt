@@ -91,6 +91,11 @@ describe('regions from a setting', () => {
     const late = newCampaign('x', r.maps[0]!); late.maps = []; joinRegion(late, readRegion(vault())); keyed(late.maps[0]!)[0]!.note = 'Mine.'; joinRegion(late, readRegion(held));
     expect(keyed(late.maps[0]!)[0]).toMatchObject({ note: 'Mine.', who: [{ count: '3-6' }, { count: '1' }] });
   });
+  test('a note nobody changed takes the marks its setting has now, and a changed one stays', () => {
+    const noted = (note: string) => readRegion(vault({ maps: [{ ...vault().maps[0]!, keys: ['HA.1', 'HA.2'].map((code) => ({ ...key(code), note })) }] }));
+    const c = newCampaign('x', readRegion(vault()).maps[0]!); c.maps = []; joinRegion(c, noted('A lamp.\n\n**Cole:** Loud.\n\n**Sells:** Ale.')); keyed(c.maps[0]!)[1]!.note += ' Mine.';
+    const now = '> A lamp.\n\n**Cole:** Loud.\n- Sells: Ale.'; joinRegion(c, noted(now)); expect(keyed(c.maps[0]!).map((k) => k.note)).toEqual([now, 'A lamp.\n\n**Cole:** Loud.\n\n**Sells:** Ale. Mine.']);
+  });
   test('damaged and foreign files are refused, and what is sound is kept', () => {
     for (const bad of [null, {}, { format: 'solo-vtt' }]) { expect(isRegion(bad)).toBe(false); expect(() => readRegion(bad)).toThrow(); }
     expect(() => readRegion(vault({ version: 4 }))).toThrow('newer version'); expect(() => readRegion(vault({ version: 2 }))).toThrow('Open the region again'); expect(() => readRegion(vault({ maps: [{ id: 'x', picture: 'https://example.com/a.svg' }] }))).toThrow('no map');
