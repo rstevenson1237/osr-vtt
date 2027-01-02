@@ -134,8 +134,10 @@ export function paint(c: Ctx, whole: GameMap, o: PaintOptions) {
   if (notes.length) drawNotes(c, notes, k);
   if (o.tokens) drawTokens(c, map, o, px);
   if (sel.size) {
+    c.save(); if ((o.fog ?? 1) === 1) toSeen(c, map);
     c.strokeStyle = col.select; c.lineWidth = 2 * px; c.lineJoin = 'round';
     for (const i of whole.items) if (sel.has(i.id)) outline(c, i, px);
+    c.restore();
   }
   screen();
 }
@@ -189,14 +191,19 @@ function cover(c: Ctx, map: GameMap, o: PaintOptions, dpr: number) {
   g.fillStyle = o.look.map.fog; g.fillRect(0, 0, W, H);
   if ((o.fog ?? 1) < 1) stripes(g, o, dpr);
   g.globalCompositeOperation = 'destination-out'; g.setTransform(k, 0, 0, k, o.view.x * dpr, o.view.y * dpr);
-  g.beginPath();
-  for (const s of Object.keys(map.fog.seen)) {
-    const [x, y] = hexOf(s);
-    if (map.kind === 'hex') trace(g, hexCorners(x, y, 1.04), true); else g.roundRect(x - .42, y - .42, 1.84, 1.84, .3);
-  }
-  g.fill();
+  found(g, map); g.fill();
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = o.fog ?? 1; c.drawImage(f, 0, 0); c.globalAlpha = 1;
 }
+/** The outline of what is explored. */
+function found(c: Ctx, map: GameMap) {
+  c.beginPath();
+  for (const s of Object.keys(map.fog.seen)) {
+    const [x, y] = hexOf(s);
+    if (map.kind === 'hex') trace(c, hexCorners(x, y, 1.04), true); else c.roundRect(x - .42, y - .42, 1.84, 1.84, .3);
+  }
+}
+/** Draws only on explored ground from here on, so that a line round a thing does not give away the rest of it. */
+export function toSeen(c: Ctx, map: GameMap) { if (map.fog.on) { found(c, map); c.clip(); } }
 /** Slanting lines as far apart at any zoom, which move with the map. */
 function stripes(g: Ctx, o: PaintOptions, dpr: number) {
   const gap = 12, at = (((o.view.x + o.view.y) % gap) + gap) % gap;
