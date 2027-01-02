@@ -5,6 +5,7 @@
 
 :root {
   /* Colours and type come from content/looks.kdl; App.svelte sets them. */
+  --dice: var(--accent); /* the accent itself, also where a side of the play bar has put its own colour in its place */
   --hit: 36px; --r: 6px; --lift: 0 1px 2px rgb(0 0 0 / .14), 0 4px 14px rgb(0 0 0 / .1);
   --font: Jost, "Century Gothic", system-ui, sans-serif; font: 400 15px/1.4 var(--font); color: var(--text); background: var(--bg);
   -webkit-text-size-adjust: 100%;

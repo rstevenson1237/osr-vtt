@@ -223,6 +223,14 @@ test('Action Dice: a sheet has the Party page\'s dots, and a die that fails can 
   for (let i = 0; i < 40 && !(await lose.isVisible()); i++) { await roll.click(); await expect(page.getByTestId('result')).toContainText(/SUCCESS|COMPLICATION|FAILURE/); }
   await lose.click(); await expect(maren.getByLabel('Skill dice of Maren')).toHaveValue('0/1d6'); await roll.click(); await expect(page.getByTestId('toast')).toContainText('no Skill dice ready');
 });
+test('a creature\'s dice have the colour of its token, and each side of the play bar its own', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await bookOf(page, () => [region('HA', 'The Vault', { maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(), keys: [] }] })]); await page.goto(TABLE);
+  await page.getByLabel('Kind of foe').fill('Tyrant'); await page.getByLabel('Action Dice each, a number or dice').fill('4d6'); await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const tyrant = page.locator('li', { hasText: 'Tyrant' }); await tyrant.getByRole('button', { name: 'Colour 5', exact: true }).click(); await tyrant.getByRole('button', { name: 'Roll Action Dice for Tyrant' }).click();
+  await expect(page.getByTestId('result').locator('.chip')).toHaveCSS('background-color', 'rgb(109, 74, 153)');
+  await page.getByTestId('d6').dblclick(); await expect(page.getByTestId('result')).not.toContainText('Tyrant'); await expect(page.getByTestId('result').locator('.chip')).toHaveCount(0);
+  const seen = new Set<string>(); for (const id of ['dice', 'time', 'timers']) { await page.getByTestId(`side-${id}`).click(); seen.add(await page.getByTestId(`side-${id}`).evaluate((e) => getComputedStyle(e).backgroundColor)); } expect(seen.size).toBe(3);
+});
 test('success, complication and failure belong to Action Dice, not to D&D', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/?scene=blank');
   const two = async () => { await page.getByTestId('d6').click(); await page.getByTestId('d6').click(); await page.getByRole('button', { name: 'Read the dice one by one' }).click(); await page.getByTestId('roll').click(); };

@@ -195,6 +195,14 @@ class App {
   #mine(sheet: string) { const s = this.characters.find((c) => c.id === sheet); return !!s?.owner && s.owner === this.room?.me; }
   /** A player at a book's table: the sheets, the maps and the time are kept by others there. */
   get guest() { return !this.referee && !!this.bookId; }
+  /** The colour of this player's dice: that of their own token, the one picked where they have several. In a room without a book nobody owns a token, so the one of the party they picked counts. The referee's dice have none. */
+  get hand(): string | undefined {
+    if (!this.room || this.referee) return undefined;
+    const party = this.doc.actors.filter((a) => a.side === 'party'), own = party.filter((a) => !!a.sheet && this.#mine(a.sheet)), picked = (own.length ? own : party.filter((a) => this.may(a))).find((a) => a.id === this.actorId);
+    return (picked ?? own[0])?.color;
+  }
+  /** Dice that are nobody's in particular are in the hand of whoever throws them here. */
+  #inHand(throws: Throw[]): Throw[] { const colour = this.hand; return colour ? throws.map((t) => ({ ...t, parts: t.parts.map((p) => ({ colour, ...p })) })) : throws; }
   /** Who plays somebody, where the book or the room says. */
   playerOf(a: Actor) { return this.characters.find((c) => c.id === a.sheet)?.player ?? ''; }
   /** Whether this person may change somebody's numbers. Another player's character is theirs. */
@@ -795,7 +803,7 @@ class App {
   }
   /** Throws dice and writes down what came of it, which shows both to everybody in the room. `what` holds the Journal's type, title and text. */
   toss([type, title, text = '']: [Entry['type'], string, string?], throws: Throw[]): Promise<void> {
-    const landed = this.throwDice(...throws); this.log(type, title, text, throws); return landed;
+    const held = this.#inHand(throws), landed = this.throwDice(...held); this.log(type, title, text, held); return landed;
   }
   /** Shows the dice that others in the room have thrown, once those in the air here have landed. */
   #hear(news: Entry[]) {
@@ -815,10 +823,11 @@ class App {
 
   /** Whether this campaign is played with Action Dice. */
   get action() { return usesActionDice(this.doc); }
-  rollPool(asked: Pool, why = ''): Result {
+  /** `of` is whoever the roll is for, and gives the dice the colour of their token. */
+  rollPool(asked: Pool, why = '', of?: Actor): Result {
     // With Action Dice every die is read by itself, so a lone die or dice read one by one show how they came out.
     const pool: Pool = this.action && (asked.dice.length === 1 || asked.mode === 'each') ? { ...asked, mode: 'each', banded: true } : asked, r = roll(pool);
-    void this.toss(['roll', `${why || r.text} → ${r.title}`, r.dice.map((d) => `${d.dropped ? '(' : ''}${d.value}${d.dropped ? ')' : ''}`).join(' ')], [{ parts: [why ? { ...r, text: `${why}: ${r.text}` } : r], say: '' }]);
+    void this.toss(['roll', `${why || r.text} → ${r.title}`, r.dice.map((d) => `${d.dropped ? '(' : ''}${d.value}${d.dropped ? ')' : ''}`).join(' ')], [{ parts: [{ ...r, ...(why ? { text: `${why}: ${r.text}` } : {}), ...(of ? { colour: of.color } : {}) }], say: '' }]);
     return r;
   }
   /** Rolls one of somebody's Action Dice. When it comes at a cost or fails, offers to take the die; keeping it is up to you. */
@@ -826,7 +835,7 @@ class App {
     const f = this.doc.fields.find((x) => x.id === fieldId), d = readDice(a.fields[fieldId]);
     if (!f || !d) { this.say(`“${a.fields[fieldId] ?? ''}” is not Action Dice. Try 2/3d6.`); return; }
     if (!d.ready) { this.say(`${a.name} has no ${f.label} dice ready.`); return; }
-    const r = this.rollPool({ dice: [d.sides], bonus: 0, mode: 'each', edge }, `${a.name}, ${f.label}`), id = this.doc.id;
+    const r = this.rollPool({ dice: [d.sides], bonus: 0, mode: 'each', edge }, `${a.name}, ${f.label}`, a), id = this.doc.id;
     if (r.bands[0] === 'success') return;
     await this.dry();
     if (this.doc.id === id) this.say(`${a.name} rolled ${r.title}, a ${r.bands[0]!.toUpperCase()}.`, { label: 'Lose the die', run: () => this.edit((c) => { const x = c.actors.find((y) => y.id === a.id); if (x) x.fields[fieldId] = bumped(f, x.fields[fieldId] ?? '', -1); }) });
@@ -894,7 +903,7 @@ class App {
   /** Throws one die for the region and gives what it shows once it lies still, unless another campaign was opened or the party moved meanwhile. */
   async #forRegion(who: string, sides: number, over: Partial<Pool> = {}): Promise<{ n: number; dice: Throw[] } | null> {
     if (this.busy) return null;
-    const id = this.doc.id, map = this.table.id, r = roll({ dice: [sides], bonus: 0, mode: 'each', edge: '', ...over }), dice: Throw[] = [{ parts: [{ ...r, text: `${who}: ${r.text}` }], say: '' }];
+    const id = this.doc.id, map = this.table.id, r = roll({ dice: [sides], bonus: 0, mode: 'each', edge: '', ...over }), dice = this.#inHand([{ parts: [{ ...r, text: `${who}: ${r.text}` }], say: '' }]);
     await this.throwDice(...dice);
     return this.doc.id === id && this.table.id === map ? { n: r.total, dice } : null;
   }

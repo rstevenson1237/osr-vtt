@@ -22,7 +22,7 @@ describe('content', () => {
     expect(TERRAIN.size).toBeGreaterThan(40); expect(DOORS.length).toBeGreaterThan(5); expect(STARTER_TABLES.every((t) => t.rows.length)).toBe(true);
   });
   test.each(LOOKS)('$label is readable', ({ ui }) => {
-    for (const [a, b] of [['text', 'panel'], ['text', 'inset'], ['dim', 'panel'], ['dim', 'inset'], ['accent-text', 'accent'], ['panel', 'text']] as const) expect(contrast(ui[a]!, ui[b]!), `${a} on ${b}`).toBeGreaterThanOrEqual(4.5);
+    for (const [a, b] of [['text', 'panel'], ['text', 'inset'], ['dim', 'panel'], ['dim', 'inset'], ['accent-text', 'accent'], ['panel', 'text'], ...['time', 'timers', 'danger'].flatMap((k) => [[k, 'panel'], [k, 'inset'], ['accent-text', k]])] as [string, string][]) expect(contrast(ui[a]!, ui[b]!), `${a} on ${b}`).toBeGreaterThanOrEqual(4.5);
   });
 });
 
