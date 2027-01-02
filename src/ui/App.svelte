@@ -107,7 +107,8 @@
   @media (max-width: 719px) {
     main { flex-direction: column; } .side { left: 0; width: auto; border: 0; } .stage { display: flex; flex-direction: column; }
     .stage > :global(.host) { position: relative !important; inset: auto !important; flex: 1; }
-    .dock, .opts, .playbar { position: static; pointer-events: auto; } .dock { order: 3; border-top: 1px solid var(--line); background: var(--panel); } .opts { order: 2; flex-direction: column; } .playbar { order: 4; position: relative; inset: 0; background: var(--panel); border-top: 1px solid var(--line); } .off { display: none; }
+    .dock, .playbar { position: static; pointer-events: auto; } .dock { order: 3; border-top: 1px solid var(--line); background: var(--panel); } /* Lies over the foot of the map, so the map keeps its size and place as the bar comes and goes. */
+    .opts { order: 2; position: relative; inset: auto; height: 0; flex: none; flex-direction: column; justify-content: flex-end; } .playbar { order: 4; position: relative; inset: 0; background: var(--panel); border-top: 1px solid var(--line); } .off { display: none; }
     .zoom { display: none; } .where { max-width: calc(100% - 16px); top: 8px; } .news { left: 8px; right: 8px; bottom: calc(var(--bar) + 60px); } .news.pooled { bottom: calc(var(--bar) + 150px); }
     .lowtabs { order: 5; display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); } .lowtabs button { min-height: 44px; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 500; color: var(--dim); } .lowtabs button[aria-pressed='true'] { color: var(--text); box-shadow: inset 0 3px var(--accent); }
   }
