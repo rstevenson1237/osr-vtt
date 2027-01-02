@@ -13,7 +13,7 @@
   const hex = app.map.kind === 'hex', close = () => (app.dialog = '');
   const all: Hit[] = [
     ...app.tools.flat().map((t) => ({ icon: t.id, label: t.label, what: 'Tool', key: t.key, run: () => app.pick(t.id) })),
-    ...app.shown.flatMap((i): Hit[] => (i.t === 'key' && (app.through || isSeen(app.map, i.x, i.y)) ? [{ icon: 'key', label: i.n ? `${i.n}. ${i.name || 'Unnamed'}` : i.name, what: 'Place', run: () => { app.selected = [i.id]; app.tool = 'select'; if (app.keyed) app.show('keys'); app.lookAt(i.x, i.y); } }] : [])),
+    ...app.shown.flatMap((i): Hit[] => (i.t === 'key' && (app.referee || isSeen(app.map, i.x, i.y)) ? [{ icon: 'key', label: i.n ? `${i.n}. ${i.name || 'Unnamed'}` : i.name, what: 'Place', run: () => { app.selected = [i.id]; app.tool = 'select'; if (app.keyed) app.show('keys'); app.lookAt(i.x, i.y); } }] : [])),
     ...app.doc.actors.filter((a) => app.known(a)).map((a) => ({ icon: 'party', label: a.name, what: a.side === 'party' ? 'Party' : 'Foe', run: () => { app.show('party'); app.actorId = a.id; if (a.mapId === app.map.id) app.lookAt(a.x, a.y); } })),
     ...(app.guest ? [] : app.doc.tables).map((t) => ({ icon: 'table', label: `Roll ${t.name}`, what: 'Table', run: async () => { app.show('journal'); app.say(await app.rollOn(t.id)); } })),
     ...app.maps.filter((m) => m.id !== app.map.id).map((m) => ({ icon: onHexes(m) ? 'hexagon' : 'map', label: app.titleOf(m), what: m.drawn !== undefined ? 'Only yours' : m.players ? "Players' map" : 'Map', run: () => app.goTo(m.id) })),
