@@ -4,6 +4,7 @@ import { creatures, map as clean, place, scales } from './backup';
 import { isMapFile, open as openMap } from '../map/file';
 import { boxOf, type Box } from './geo';
 import { newMap, uid, type Campaign, type Creature, type GameMap, type Item, type Key, type Place, type Pt, type Scales } from './model';
+import { unmarked } from './notes';
 import { ratio, regrid, sightOf } from './scale';
 import { entranceOf } from './walk';
 
@@ -71,7 +72,7 @@ function movedBy(old: GameMap, now: GameMap, f: number): Pt {
  * Returns the region's first map, how many came in, and the maps whose squares changed, and those that only opening them anew can bring up to date. */
 export function joinRegion(c: Campaign, r: Region): { first: string; added: number; regridded: GameMap[]; stale: GameMap[] } {
   const fresh = r.maps.filter((m) => !c.maps.some((x) => x.source === m.source));
-  // A map already here stays as it was left; its keys only learn who is met there now, and it which region it is in.
+  // A map already here stays as it was left; its keys only learn who is met there now, a note nobody changed is set as it is now, and it learns which region it is in.
   for (const m of r.maps) { const old = c.maps.find((x) => x.source === m.source); if (old && m.region) old.region = m.region; }
   const regridded: GameMap[] = [], stale: GameMap[] = [];
   for (const m of r.maps) {
@@ -85,7 +86,7 @@ export function joinRegion(c: Campaign, r: Region): { first: string; added: numb
   }
   c.scales = { ...c.scales, ...r.scales };
   if (r.place) c.places = [...(c.places ?? []).filter((p) => p.id !== r.place!.id), r.place];
-  for (const m of r.maps) for (const k of keysOf(m)) { const old = c.maps.find((x) => x.source === m.source)?.items.find((i): i is Key => i.t === 'key' && i.n === k.n); if (old && k.who) old.who = k.who; if (old && k.hid && old.hid === undefined) old.hid = true; }
+  for (const m of r.maps) for (const k of keysOf(m)) { const old = c.maps.find((x) => x.source === m.source)?.items.find((i): i is Key => i.t === 'key' && i.n === k.n); if (old && k.who) old.who = k.who; if (old && old.note !== k.note && old.note === unmarked(k.note)) old.note = k.note; if (old && k.hid && old.hid === undefined) old.hid = true; }
   c.maps.push(...fresh);
   if (r.creatures.length) c.creatures = [...(c.creatures ?? []).filter((x) => !r.creatures.some((y) => y.name === x.name)), ...r.creatures];
   const book = c.maps.filter((m) => m.source?.startsWith(`${r.book}/`));
