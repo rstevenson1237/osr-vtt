@@ -61,7 +61,7 @@
   .result { display: flex; gap: 14px; align-items: center; padding: 10px 8px 10px 16px; min-width: 250px; max-width: min(520px, 100%); pointer-events: auto; }
   .total { font-size: 2.6rem; line-height: 1; font-weight: 600; max-width: 11rem; overflow-wrap: anywhere; } .faces { flex-wrap: wrap; gap: 4px; margin-top: 2px; }
   .face { border: 1px solid var(--line); background: var(--inset); border-radius: 4px; padding: 0 6px; font-weight: 600; } .face small { font-weight: 400; color: var(--dim); margin-left: 3px; } .dropped { opacity: .5; text-decoration: line-through; }
-  .band { font-size: .85rem; font-weight: 600; margin-top: 4px; padding: 0 7px; border-radius: 4px; } .success { background: #bfe8cc; color: #174f2b; } .complication { background: #f0dfa8; color: #574205; } .failure { background: #f2b9bd; color: #6f1d25; }
+  .band { font-size: .85rem; font-weight: 600; margin-top: 4px; padding: 0 7px; border-radius: 4px; } .success { background: light-dark(#bfe8cc, #1f5234); color: light-dark(#174f2b, #c9f0d6); } .complication { background: light-dark(#f0dfa8, #5c4a12); color: light-dark(#574205, #f7e8b8); } .failure { background: light-dark(#f2b9bd, #6b2229); color: light-dark(#6f1d25, #fbd3d6); }
   .many { display: grid; gap: 6px; } .say { font-weight: 600; max-height: 6rem; overflow: auto; }
   ul { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; max-height: 30vh; overflow: auto; } li { display: flex; align-items: center; gap: 6px; min-width: 0; } .chip { width: 11px; height: 11px; border-radius: 3px; flex: none; } .own { display: inline-block; margin-right: 6px; } .who { max-width: 11rem; } b { font-size: 1.15rem; } .pair b { font-size: 1.9rem; line-height: 1.1; } li .faces { margin: 0; }
 </style>

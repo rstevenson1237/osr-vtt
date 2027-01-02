@@ -21,7 +21,7 @@
   {#if all.length > limit}<button class="btn plain" onclick={() => (limit += 400)}>Show older</button>{/if}
   {#each shown as e, i (e.id)}
     {#if !i || shown[i - 1]!.clock !== e.clock}<p class="when small dim num">{app.clockText(e.clock)}</p>{/if}
-    <div class="e {e.type}">{#if e.type !== 'note'}<Icon name={ICON[e.type]} size={16} />{/if}<p>{#if e.by && e.type !== 'time'}<span class="dim">{e.by}{e.secret ? ', in secret' : ''}: </span>{:else if e.secret}<span class="dim">In secret: </span>{/if}<span class="t">{app.words(e.title)}</span>{#if e.text}<span class:dim={e.type === 'roll'}>{e.type !== 'roll' ? ` ${app.words(e.text)}` : e.text.includes(' ') ? ` (${e.text})` : ''}</span>{/if}</p>
+    <div class="e {e.type}">{#if e.type !== 'note'}<Icon name={ICON[e.type]} size={16} />{/if}<p>{#if e.colour}<span class="chip" style:background={e.colour}></span>{/if}{#if e.by && e.type !== 'time'}<span class="dim">{e.by}{e.secret ? ', in secret' : ''}: </span>{:else if e.secret}<span class="dim">In secret: </span>{/if}<span class="t">{app.words(e.title)}</span>{#if e.text}<span class:dim={e.type === 'roll'}>{e.type !== 'roll' ? ` ${app.words(e.text)}` : e.text.includes(' ') ? ` (${e.text})` : ''}</span>{/if}</p>
       <button class="icon tight del" aria-label="Delete entry" title="Delete entry" onclick={() => app.unlog(e.id)}><Icon name="x" size={14} /></button></div>
   {:else}<p class="empty">Rolls, tables and time land here by themselves. Write what happened between them.</p>{/each}
 </div>
@@ -29,5 +29,6 @@
 <style>
   .list { flex: 1; min-height: 120px; overflow: auto; display: flex; flex-direction: column; gap: 4px; } .when { border-top: 1px solid var(--line); padding-top: 5px; margin-top: 5px; }
   .e { display: flex; gap: 8px; align-items: flex-start; line-height: 1.45; } .e > :global(svg) { margin-top: 3px; color: var(--dim); } .e p { flex: 1; min-width: 0; overflow-wrap: anywhere; } .e:not(.note) .t { font-weight: 600; } .note p { white-space: pre-wrap; }
+  .chip { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; }
   .del { opacity: 0; } .e:hover .del, .del:focus-visible { opacity: 1; } @media (pointer: coarse) { .del { opacity: .5; } } .end { align-items: flex-end; } textarea { min-height: 58px; }
 </style>

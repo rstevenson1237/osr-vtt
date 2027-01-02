@@ -119,7 +119,7 @@
   .options { display: grid; justify-items: center; gap: 6px; max-width: 100%; }
   .hint { font-size: .9rem; font-weight: 500; padding: 1px 10px; border-radius: 99px; background: var(--panel); color: var(--dim); opacity: .94; }
   .left { justify-content: flex-start; font-weight: 400; }
-  .tray { display: flex; gap: 2px; min-width: 0; } .chip { padding: 0 9px; border-color: transparent; font-weight: 400; } .pick[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); }
+  .tray { display: flex; gap: 2px; min-width: 0; } .chip { padding: 0 9px; border-color: transparent; font-weight: 400; }
   .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; } .grid.two { grid-template-columns: 1fr 1fr; }
   .cell { display: grid; justify-items: center; gap: 3px; padding: 6px 2px; border: 1px solid transparent; border-radius: var(--r); background: none; font-size: .82rem; line-height: 1.15; min-height: 60px; }
   .cell.side { display: flex; min-height: 34px; text-align: left; gap: 7px; padding: 3px 6px; } .cell:hover { background: var(--inset); } .cell[aria-pressed='true'] { border-color: var(--accent); background: var(--inset); }
