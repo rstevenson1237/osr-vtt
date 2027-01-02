@@ -123,7 +123,9 @@ export interface Timer { id: string; name: string; left: number; every: number; 
   chance?: number }
 export interface Entry { id: string; at: number; clock: number; type: 'note' | 'roll' | 'table' | 'time' | 'fight'; title: string; text?: string;
   /** In a room: whose it is, the dice thrown for it, and whether only the referee is to see it. */
-  by?: string; dice?: Throw[]; secret?: boolean }
+  by?: string; dice?: Throw[]; secret?: boolean;
+  /** The colour of the dice, when one person or creature threw them all. */
+  colour?: string }
 /** A setting's region, and what passing time rolls there: rows is its d6 table of Events, Encounters or Danger. */
 export interface Place { id: string; name: string; rating: 'SAFE' | 'WILD' | 'DANGEROUS'; die: number; rows: Record<string, string>; weather: Record<string, string>; distance: Record<string, string> }
 /** How things stand in the region the party is in. `events` is the day Events was last rolled in this stay, and `met` what a FAILURE in the wild has still to roll. */
@@ -183,6 +185,10 @@ export function titleOf(m: GameMap, referee = true): string {
 }
 export const uid = () => Math.random().toString(36).slice(2, 9);
 export const COLOURS = ['#b3331f', '#c77812', '#2f7d4a', '#23598f', '#6d4a99', '#a8325e', '#3d4a55'];
+/** What a foe comes in. No look has an accent near it, so a foe's dice are never taken for the referee's own. */
+export const FOE = COLOURS[4]!;
+/** What somebody new of the party comes in: a colour nobody here has, with the foes' left out and red, an accent, last. */
+export const partyColour = (here: { color: string }[]): string => { const own = [...COLOURS.slice(1), COLOURS[0]!].filter((c) => c !== FOE); return own.find((c) => !here.some((a) => a.color === c)) ?? own[0]!; };
 
 export const newMap = (kind: MapKind, name: string): GameMap => ({
   id: uid(), name, kind, items: [], hexes: {},
