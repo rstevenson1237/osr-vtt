@@ -92,6 +92,15 @@ test('nothing hangs off the side of a phone', async ({ browser }) => {
   for (const n of ['Dice and time', 'Clear the dice']) { const b = (await (n === 'Clear the dice' ? page.getByRole('button', { name: n }) : page.getByRole('toolbar', { name: n })).boundingBox())!; expect(b.x, n).toBeGreaterThanOrEqual(0); expect(b.x + b.width, n).toBeLessThanOrEqual(360); }
 });
 
+test('on a phone the map keeps its size and place as things are picked', async ({ browser }) => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 800 }, hasTouch: true, baseURL: 'http://localhost:4174' });
+  await page.goto('/?scene=blank'); await drag(page, 120, 200, 280, 400); await page.getByTestId('tool-select').tap();
+  const map = page.getByTestId('map'), options = page.getByTestId('options'); await expect(options).toHaveCount(0);
+  const before = await map.boundingBox();
+  await page.touchscreen.tap(200, 300); await expect(options).toBeVisible(); expect(await map.boundingBox()).toEqual(before);
+  await page.touchscreen.tap(30, 130); await expect(options).toHaveCount(0); expect(await map.boundingBox()).toEqual(before);
+});
+
 test('the whole party goes down the stairs and into a fight', async ({ page }) => {
   const goes = async (key: RegExp) => { await page.getByRole('tab', { name: 'Keys' }).click(); await page.getByRole('button', { name: key }).click(); if (key.test('The Broken Stair')) await page.getByLabel('Leads to').selectOption({ index: 1 }); await page.getByRole('button', { name: 'Take the party', exact: true }).click(); await expect(page.getByTestId('toast')).toContainText('The party is on'); };
   // Out by the stair to the country above, and back down it.
