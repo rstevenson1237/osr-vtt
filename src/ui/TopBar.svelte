@@ -2,7 +2,7 @@
   import { app } from '../lib/store.svelte';
   import { LOOKS } from '../lib/content';
   import { newMap, uid, type GameMap } from '../lib/model';
-  import { inHexes, rect } from '../lib/geo';
+  import { onHexes, rect } from '../lib/geo';
   import { measured } from '../lib/scale';
   import { decode, fitted, packed, readAsUrl, ROOM_PICTURE } from '../lib/pictures';
   import { backup, takeFile } from '../lib/files';
@@ -10,7 +10,7 @@
   import Icon from './Icon.svelte';
   import Menu from './Menu.svelte';
   let picker: HTMLInputElement, imagePicker: HTMLInputElement, mapPicker: HTMLInputElement;
-  const map = $derived(app.map), unit = $derived(map.kind === 'hex' || inHexes(map) ? 'hex' : 'square');
+  const map = $derived(app.map), unit = $derived(onHexes(map) ? 'hex' : 'square');
   const others = (kind: string) => app.doc.maps.filter((m) => m.kind === kind).length + 1;
   function addBlank(kind: 'square' | 'hex') { app.addMap(measured(newMap(kind, kind === 'hex' ? `Region ${others('hex')}` : `Level ${others('square')}`), app.doc.scales?.[kind])); }
   const own = $derived(app.maps.filter((m) => !m.source && !m.players)), theirs = $derived(app.maps.filter((m) => !m.source && m.players));
@@ -40,8 +40,8 @@
 </script>
 
 {#snippet where(m: GameMap)}{#if m.drawn !== undefined}<span class="small whose">Players draw it</span>{/if}{#if m.id === app.table.id || m.drawn === app.table.id}<span class="small whose here">Party</span>{/if}{/snippet}
-{#snippet one(m: GameMap, close: () => void, go = () => app.goTo(m.id))}<button class="btn plain item" aria-pressed={m.id === map.id} onclick={() => { go(); close(); }}><Icon name={m.kind === 'hex' || inHexes(m) ? 'hexagon' : 'map'} /><span class="cut grow">{app.titleOf(m)}</span>{@render where(m)}</button>{/snippet}
-{#snippet from(r: { code: string }, m: { id: string; name: string; map?: GameMap }, close: () => void)}{#if m.map}{@render one(m.map, close, () => void app.openFrom(r.code, m.id))}{:else}<button class="btn plain item" onclick={() => { close(); void app.openFrom(r.code, m.id); }}><Icon name="map" /><span class="cut grow">{m.id} {m.name}</span></button>{/if}{/snippet}
+{#snippet one(m: GameMap, close: () => void, go = () => app.goTo(m.id))}<button class="btn plain item" aria-pressed={m.id === map.id} onclick={() => { go(); close(); }}><Icon name={onHexes(m) ? 'hexagon' : 'map'} /><span class="cut grow">{app.titleOf(m)}</span>{@render where(m)}</button>{/snippet}
+{#snippet from(r: { code: string }, m: { id: string; name: string; hexes?: boolean; map?: GameMap }, close: () => void)}{#if m.map}{@render one(m.map, close, () => void app.openFrom(r.code, m.id))}{:else}<button class="btn plain item" onclick={() => { close(); void app.openFrom(r.code, m.id); }}><Icon name={m.hexes ? 'hexagon' : 'map'} /><span class="cut grow">{m.id} {m.name}</span></button>{/if}{/snippet}
 <header>
   <Menu label="Campaign menu" cls="btn plain name">
     {#snippet button()}<Icon name="menu" /><span class="cut camp">{app.doc.name}</span>{/snippet}
@@ -66,7 +66,7 @@
   <span class="sep hide"></span>
 
   <Menu label="Maps" title="Maps and map settings" cls="btn plain name">
-    {#snippet button()}<Icon name={map.kind === 'hex' ? 'hexagon' : 'map'} /><strong class="cut mapname">{app.titleOf(map)}</strong><Icon name="down" size={16} />{/snippet}
+    {#snippet button()}<Icon name={onHexes(map) ? 'hexagon' : 'map'} /><strong class="cut mapname">{app.titleOf(map)}</strong><Icon name="down" size={16} />{/snippet}
     {#snippet children(close)}
       {#if app.atlas.length}<h3>From the book</h3><div class="list book" data-testid="book-maps">{#each app.atlas as r (r.code)}
         {#if r.maps.length === 1}{@render from(r, r.maps[0]!, close)}{:else}<details open={r.maps.some((m) => m.map && [map.id, app.table.id].includes(m.map.id))}><summary class="cut">{app.referee ? `${r.code} ` : ''}{r.name}</summary>{#each r.maps as m (m.id)}{@render from(r, m, close)}{/each}</details>{/if}{/each}</div>{/if}

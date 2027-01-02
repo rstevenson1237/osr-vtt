@@ -286,6 +286,8 @@ export function hexAt(x: number, y: number): Pt {
 export const COUNTRY_HEX = 1 / R3;
 /** Whether a map of open country is drawn in hexes. Its places are still counted in squares. */
 export const inHexes = (map: GameMap) => !!map.land && !map.land.town && !!map.look?.hexes;
+/** Whether a map is measured in hexes, painted or drawn as open country: its icon is then a hexagon. */
+export const onHexes = (map: GameMap) => map.kind === 'hex' || inHexes(map);
 /** The hex of such a map that a point is in, and the middle of one. */
 export const countryHex = (p: Pt): Pt => hexAt(p[0] / COUNTRY_HEX, p[1] / COUNTRY_HEX);
 export const countryMid = (h: Pt): Pt => { const [x, y] = hexCentre(h[0], h[1]); return [x * COUNTRY_HEX, y * COUNTRY_HEX]; };

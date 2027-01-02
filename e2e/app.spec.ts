@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => { page.on('pageerror', (e) => { throw e; }); });
 const drag = async (page: Page, x: number, y: number, X: number, Y: number) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move((x + X) / 2, (y + Y) / 2, { steps: 4 }); await page.mouse.move(X, Y, { steps: 4 }); await page.mouse.up(); };
@@ -20,7 +20,7 @@ async function bookOf(page: Page, regions: () => any[], party: object[] = [hero]
   await page.context().route((u) => u.pathname.startsWith('/book/'), (r) => {
     const all = regions(), name = decodeURIComponent(new URL(r.request().url()).pathname.split('/').pop()!).replace('.json', ''), one = all.find((x) => x.region === name);
     if (name.includes('.html')) return r.fulfill({ contentType: 'text/html', body: `<title>${name}</title>` });
-    return r.fulfill({ json: one ?? { format: 'setting-tabletop-list', setting: 'the-isle', regions: all.map((x) => ({ code: x.region, name: x.name, maps: x.maps.map((m: any) => ({ id: m.id, name: m.name })) })) } });
+    return r.fulfill({ json: one ?? { format: 'setting-tabletop-list', setting: 'the-isle', regions: all.map((x) => ({ code: x.region, name: x.name, maps: x.maps.map((m: any) => ({ id: m.id, name: m.name, ...(m.map.look?.hexes ? { hexes: true } : {}) })) })) } });
   });
   await page.goto('/tour.html'); await page.evaluate((party) => localStorage.setItem('referee:the-isle', JSON.stringify({ version: 1, day: 1, time: null, notes: {}, party })), party);
 }
@@ -290,6 +290,16 @@ test('a book\'s table has every map of it, opens on the first, and hears where t
   await toast.getByRole('button', { name: 'Move them back' }).click(); await expect.poll(kept).toMatchObject({ region: 'E' }); await saved(page);
   // Opening the table again from the book finds the same one, as it was left.
   await page.goto(TABLE); await expect(maps).toContainText('E The Jungle'); await maps.click(); await expect(page.getByTestId('book-maps').getByRole('button')).toHaveCount(2);
+});
+
+test('a map in hexes has the hexagon in the list and at the top, before and after it is opened', async ({ page }) => {
+  const vale = region('A', 'The Vale', { maps: [{ id: 'A', name: 'The Vale', map: { ...country('A', 'A.1'), look: { hexes: true } }, keys: [] }] });
+  await bookOf(page, () => [region('HA', 'The Vault', { maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(), keys: [] }] }), vale]);
+  const maps = page.getByRole('button', { name: 'Maps' }), list = page.getByTestId('book-maps').getByRole('button'), hexagon = /^M8 4\.5h8/, folded = /^M3 6l6-2/, icon = (of: Locator) => expect(of.locator('svg path').first());
+  await page.goto(TABLE); await expect(maps).toContainText('HA The Vault'); await icon(maps).toHaveAttribute('d', folded);
+  await maps.click(); await icon(list.nth(0)).toHaveAttribute('d', folded); await icon(list.nth(1)).toHaveAttribute('d', hexagon);
+  await list.nth(1).click(); await expect(maps).toContainText('A The Vale'); await icon(maps).toHaveAttribute('d', hexagon);
+  await maps.click(); await icon(list.nth(1)).toHaveAttribute('d', hexagon);
 });
 
 test('a book\'s map takes the scale its book has now, and a new map starts from it', async ({ page }) => {
