@@ -108,7 +108,7 @@ rules "content/rules.kdl" {
 rolls {
     rule "one roller"  "Every die the app rolls is thrown on the map: initiative, checks, foes' hit points, tables that fit a die, dice inside a table's rows."
     rule "together"    "Everybody who rolls at the same moment throws at once, each in their own colour with their letters beside the dice."
-    rule "colour"      "Dice rolled for somebody have the colour of their token, and any other dice a player rolls have that of the player's own. The referee's other dice have the look's accent."
+    rule "colour"      "Dice rolled for somebody have the colour of their token, and any other dice a player rolls have that of the player's own. The referee's other dice have the look's accent. The Journal marks each roll with its colour."
     rule "ties"        "Sides that tie throw again, and the tie is shown."
     rule "no spoilers" "The panel, the turn marker and the journal wait until the dice lie still. The result is saved before that."
 }

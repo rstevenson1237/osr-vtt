@@ -53,7 +53,7 @@
             {#if now.last.title}<p><strong>{now.last.title}.</strong> {now.last.text}</p>{/if}
             {#if weather && !now.last.title.startsWith('Weather')}<p class="small dim">{weather}</p>{/if}
             {#if spot.rating === 'DANGEROUS'}{#if !now.last.text.startsWith(`Danger ${now.danger}`) && !now.last.title.startsWith('Danger')}<p>{spot.rows[now.danger] ?? ''}</p>{/if}
-              <div class="row"><span class="small dim">Danger die</span><div class="seg" role="group" aria-label="Danger die">{#each [6, 5, 4, 3, 2, 1] as n}<button class="num" aria-pressed={n === now.danger} aria-label="Set Danger to {n}" onclick={() => app.setDanger(n)}>{n}</button>{/each}</div></div>
+              <div class="row"><span class="small dim">Danger die</span><div class="seg faces" role="group" aria-label="Danger die">{#each [6, 5, 4, 3, 2, 1] as n}<button class="num" aria-pressed={n === now.danger} aria-label="Set Danger to {n}" onclick={() => app.setDanger(n)}>{n}</button>{/each}</div></div>
             {:else}<div class="row wrap">{#each offered as name}<button class="btn" disabled={app.busy} onclick={() => { close(); void app.rollDue(name); }}>Roll {name}</button>{/each}</div>{/if}
           {/snippet}
         </Menu>
@@ -107,6 +107,7 @@
   .side { position: relative; width: 40px; height: 34px; border: 0; border-radius: 17px; background: none; color: var(--hue); display: grid; place-items: center; } .side:hover { background: var(--panel); } .side[aria-pressed='true'] { background: var(--hue); color: var(--accent-text); }
   .dot { position: absolute; right: 5px; top: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }
   .clock { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; padding: 0 6px; white-space: nowrap; } .play :global(.danger) { background: var(--danger); color: var(--accent-text); }
+  .faces button[aria-pressed='true'] { background: var(--danger); }
   .timer { font-weight: 400; padding: 0 7px; max-width: 9.5rem; min-width: 0; } .timer b { font-weight: 700; } .timer.low { color: var(--danger); }
   .pool { position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; }
   .pool { display: flex; gap: 6px; padding: 6px; align-items: center; width: max-content; max-width: calc(100vw - 16px); }

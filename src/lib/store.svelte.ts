@@ -359,8 +359,9 @@ class App {
   /** Writes in the Journal. In a room it says who, takes the dice along for the others to see, and keeps the referee's secret rolls secret. A fight's order is on everybody's screen, so its rolls are never secret. */
   log(type: Entry['type'], title: string, text = '', dice: Throw[] = []) {
     this.#group = '';
+    const hands = new Set(dice.flatMap((t) => t.parts.map((p) => p.colour))), colour = hands.size === 1 ? [...hands][0] : undefined;
     const secret = this.hides && type !== 'note' && type !== 'fight', more = !this.room ? {} : { by: this.myName || (this.referee ? 'Referee' : 'Somebody'), ...(secret ? { secret } : {}), ...(dice.some((t) => t.parts.length) && !secret ? { dice } : {}) };
-    this.#put(produce(this.doc, (d) => { d.log.push({ id: uid(), at: Date.now(), clock: d.clock, type, title, text, ...more }); }));
+    this.#put(produce(this.doc, (d) => { d.log.push({ id: uid(), at: Date.now(), clock: d.clock, type, title, text, ...(colour ? { colour } : {}), ...more }); }));
   }
 
   unlog(id: string) { this.#put(produce(this.doc, (d) => { d.log = d.log.filter((e) => e.id !== id); })); }

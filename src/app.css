@@ -30,7 +30,8 @@ button { cursor: pointer; } button:disabled { cursor: default; opacity: .4; }
 .btn:hover:not(:disabled), .icon:hover:not(:disabled) { background: var(--inset); }
 .btn.main { background: var(--accent); border-color: var(--accent); color: var(--accent-text); } .btn.main:hover:not(:disabled) { filter: brightness(1.1); background: var(--accent); }
 .btn.plain { border-color: transparent; background: none; color: inherit; } .btn.plain:hover:not(:disabled) { background: var(--inset); }
-[aria-pressed='true'].btn, [aria-pressed='true'].icon, [aria-checked='true'].icon { background: var(--text); color: var(--panel); border-color: var(--text); }
+/* What is chosen has the accent, here, in .seg and in setting_builder's pill. */
+:is(.btn, .icon):is([aria-pressed='true'], [aria-checked='true']), :is(.btn, .icon):is([aria-pressed='true'], [aria-checked='true']):hover:not(:disabled) { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 .float { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; box-shadow: var(--lift); }
 .sep { width: 1px; align-self: stretch; background: var(--line); margin: 5px 3px; flex: none; }
 
@@ -45,7 +46,7 @@ input[type='range'] { accent-color: var(--accent); width: 100%; min-height: 28px
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--panel); flex: none; }
 .seg button { min-height: calc(var(--hit) - 4px); min-width: calc(var(--hit) - 4px); padding: 0 9px; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
 .seg button + button { border-left: 1px solid var(--line); }
-.seg button:hover { background: var(--inset); } .seg button[aria-pressed='true'] { background: var(--text); color: var(--panel); }
+.seg button:hover { background: var(--inset); } .seg button[aria-pressed='true'] { background: var(--accent); color: var(--accent-text); }
 .seg button:focus-visible { outline-offset: -3px; }
 
 .art { width: 28px; height: 28px; display: block; }

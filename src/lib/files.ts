@@ -4,7 +4,7 @@ import { readBook, sharedTime } from './book';
 import { isRegion } from './region';
 import { bookCampaign } from './shelf';
 import { readBackup } from './backup';
-import { COLOURS, newCampaign, nextLetter, uid, type Actor } from './model';
+import { newCampaign, nextLetter, partyColour, uid, type Actor } from './model';
 import { fitted, packed, ROOM_PICTURE } from './pictures';
 import type { Seat } from './cloud';
 import { isSheetFile, readSheet, tokenOf, type Sheet } from './sheets';
@@ -88,7 +88,7 @@ export function takeSheets(sheets: Sheet[]) {
       const old = tokenOf(d.actors, s);
       if (old) { old.name = s.name; Object.assign(old.fields, s.fields); again.push(s.name); continue; }
       const first = s.name[0]!.toUpperCase(), letter = letters.includes(first) ? nextLetter(letters) : first; letters.push(letter);
-      const color = COLOURS.slice(1).find((c) => ![...d.actors, ...made].some((a) => a.color === c)) ?? COLOURS[1]!;
+      const color = partyColour([...d.actors, ...made]);
       made.push({ id: shared.has(s.ref) ? `c-${s.ref}` : uid(), name: s.name, letter, color, side: 'party', fields: { ...startFields(d.fields, 'party'), ...s.fields }, note: s.note, x: 0, y: 0, ...(s.ref ? { sheet: s.ref } : {}) });
     }
     d.actors.push(...made);

@@ -59,8 +59,8 @@ export function sampleCampaign(): Campaign {
   c.actors = [
     who('Maren', 'M', '#23598f', 'party', [16.5, 12.5], { hp: '7/8', ac: '14', hit: 'd20+1', init: 'd6' }, 'Fighter 1. Carries the torch.'),
     who('Osric', 'O', '#2f7d4a', 'party', [15.5, 11.5], { hp: '4/4', ac: '11', hit: 'd20', init: 'd6' }, 'Thief 1. Ten iron spikes left.'),
-    who('Sister Bell', 'S', '#6d4a99', 'party', [14.5, 12.5], { hp: '5/6', ac: '13', hit: 'd20', init: 'd6' }, 'Cleric 1. Holy water, one flask.'),
-    ...[1, 2, 3].map((n) => who(`Goblin ${n}`, `G${n}`, '#b3331f', 'foe', [[26.5, 13.5], [26.5, 10.5], [23.5, 10.5]][n - 1] as Pt, { hp: '3/3', ac: '12', hit: 'd20', init: 'd6' })),
+    who('Sister Bell', 'S', '#c77812', 'party', [14.5, 12.5], { hp: '5/6', ac: '13', hit: 'd20', init: 'd6' }, 'Cleric 1. Holy water, one flask.'),
+    ...[1, 2, 3].map((n) => who(`Goblin ${n}`, `G${n}`, '#6d4a99', 'foe', [[26.5, 13.5], [26.5, 10.5], [23.5, 10.5]][n - 1] as Pt, { hp: '3/3', ac: '12', hit: 'd20', init: 'd6' })),
   ];
   c.clock = 9 * 60 + 40;
   c.timers = [

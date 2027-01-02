@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import type { Draft } from 'immer';
   import { app } from '../lib/store.svelte';
-  import { COLOURS, kindOf, nextLetter, tableOf, turnOrder, type Actor, type Campaign, type Creature, type Field } from '../lib/model';
+  import { COLOURS, FOE, kindOf, nextLetter, tableOf, turnOrder, type Actor, type Campaign, type Creature, type Field } from '../lib/model';
   import { bumped, declared, diceFields, diceText, fieldsFor, readDice, roundTurns, settle, turnAfter, vital, type Turn } from '../lib/rules';
   import { tokenOf } from '../lib/sheets';
   import { sheetOf, takeSheets } from '../lib/files';
@@ -65,7 +65,7 @@
     const all = rollSides(), { party: p, foe: f } = all[all.length - 1]!, first = p.total > f.total ? 'party' as const : 'foe' as const;
     const goes = first === 'party' ? 'The party goes first.' : 'The foes go first.';
     return {
-      throws: all.map((t, i) => ({ parts: [{ ...t.party, who: 'Party', tag: 'Party', colour: COLOURS[3] }, { ...t.foe, who: 'Foes', tag: 'Foes', colour: COLOURS[0] }], say: i < all.length - 1 ? 'A tie. Both roll again.' : goes })),
+      throws: all.map((t, i) => ({ parts: [{ ...t.party, who: 'Party', tag: 'Party', colour: COLOURS[3] }, { ...t.foe, who: 'Foes', tag: 'Foes', colour: FOE }], say: i < all.length - 1 ? 'A tie. Both roll again.' : goes })),
       text: `${all.slice(0, -1).map((t) => `Tied at ${t.party.total}. `).join('')}Party ${p.total}, foes ${f.total}. ${goes}`,
       set: (d) => { for (const a of d.actors) if (a.mapId === tableOf(d as Campaign)) a.init = a.side === 'party' ? p.total : f.total; d.fight!.first = first; },
     };

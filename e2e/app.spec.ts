@@ -227,9 +227,11 @@ test('Action Dice: a sheet has the Party page\'s dots, and a die that fails can 
 test('a creature\'s dice have the colour of its token, and each side of the play bar its own', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await bookOf(page, () => [region('HA', 'The Vault', { maps: [{ id: 'HA', name: 'The Vault', map: twoRooms(), keys: [] }] })]); await page.goto(TABLE);
   await page.getByLabel('Kind of foe').fill('Tyrant'); await page.getByLabel('Action Dice each, a number or dice').fill('4d6'); await page.getByRole('button', { name: 'Add', exact: true }).click();
-  const tyrant = page.locator('li', { hasText: 'Tyrant' }); await tyrant.getByRole('button', { name: 'Colour 5', exact: true }).click(); await tyrant.getByRole('button', { name: 'Roll Action Dice for Tyrant' }).click();
-  await expect(page.getByTestId('result').locator('.chip')).toHaveCSS('background-color', 'rgb(109, 74, 153)');
+  const tyrant = page.locator('li', { hasText: 'Tyrant' }); await expect(tyrant.getByRole('button', { name: 'Colour 5', exact: true })).toHaveAttribute('aria-pressed', 'true'); await tyrant.getByRole('button', { name: 'Colour 6', exact: true }).click(); await tyrant.getByRole('button', { name: 'Roll Action Dice for Tyrant' }).click();
+  await expect(page.getByTestId('result').locator('.chip')).toHaveCSS('background-color', 'rgb(168, 50, 94)');
+  await page.getByRole('tab', { name: 'Journal' }).click(); const mark = page.getByRole('log').locator('.e.roll .chip'); await expect(mark).toHaveCSS('background-color', 'rgb(168, 50, 94)');
   await page.getByTestId('d6').dblclick(); await expect(page.getByTestId('result')).not.toContainText('Tyrant'); await expect(page.getByTestId('result').locator('.chip')).toHaveCount(0);
+  await expect(mark).toHaveCount(1); await saved(page); await page.reload(); await page.getByRole('tab', { name: 'Journal' }).click(); await expect(mark).toHaveCount(1);
   const seen = new Set<string>(); for (const id of ['dice', 'time', 'timers']) { await page.getByTestId(`side-${id}`).click(); seen.add(await page.getByTestId(`side-${id}`).evaluate((e) => getComputedStyle(e).backgroundColor)); } expect(seen.size).toBe(3);
 });
 test('success, complication and failure belong to Action Dice, not to D&D', async ({ page }) => {

@@ -244,6 +244,7 @@ test('a player\'s dice have the colour of their own character, for everybody', a
   await guest.getByTestId('d8').dblclick(); for (const page of [guest, referee]) { await expect(page.getByTestId('result')).toContainText('d8'); await expect(chip(page)).toHaveCSS('background-color', 'rgb(47, 125, 74)'); }
   await guest.getByRole('button', { name: 'Time', exact: true }).click(); await guest.getByRole('button', { name: 'Move d6' }).click(); await expect(referee.getByTestId('result')).toContainText('Difficulty'); await expect(chip(referee)).toHaveCSS('background-color', 'rgb(47, 125, 74)');
   await referee.getByTestId('d4').dblclick(); await expect(guest.getByTestId('result')).toContainText('d4'); await expect(chip(guest)).toHaveCount(0);
+  await referee.getByRole('tab', { name: 'Journal' }).click(); await expect(referee.getByRole('log').locator('.chip')).toHaveCount(2);
 });
 
 test('a player takes only a free character, and the referee frees it and deletes the room', async ({ browser }) => {

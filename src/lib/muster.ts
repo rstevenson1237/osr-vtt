@@ -1,6 +1,6 @@
 // Newcomers: heroes, foes typed in by name, and creatures from a setting's Bestiary, each with a token on the open map.
 import { app } from './store.svelte';
-import { batchNames, COLOURS, kindOf, nextLetter, uid, type Actor, type Creature, type Pt } from './model';
+import { batchNames, FOE, kindOf, nextLetter, partyColour, uid, type Actor, type Creature, type Pt } from './model';
 import { diceText, readDice, startFields, vital } from './rules';
 import { D6, parsePool, roll, type Part } from './dice';
 import { isSeen } from './draw';
@@ -26,7 +26,7 @@ function round(at: Pt, n: number) {
 /** Adds somebody, or several of a kind. `each` is what each has of the field shown on its line: a number, dice to roll for it, or Action Dice. */
 export function muster(side: 'party' | 'foe', name: string, count = 1, { each = '', creature, at }: { each?: string; creature?: Creature; at?: Pt } = {}): { made: Actor[]; rolled: boolean } {
   const all = app.doc.actors, fight = app.doc.fight, counter = vital(app.doc.fields, 'foe'), fields = { ...startFields(app.doc.fields, side), ...(creature ? creatureFields(creature) : {}) };
-  const letters = all.map((a) => a.letter), made: Actor[] = [], colour = side === 'foe' ? COLOURS[0]! : COLOURS.slice(1).find((c) => !all.some((a) => a.color === c)) ?? COLOURS[1]!;
+  const letters = all.map((a) => a.letter), made: Actor[] = [], colour = side === 'foe' ? FOE : partyColour(all);
   const pool = counter?.type === 'dice' ? readDice(each) : null, dice = pool ? null : parsePool(each), life: Part[] = [], turn: Part[] = [], pic = all.find((a) => a.side === side && a.pic && kindOf(a.name) === kindOf(name))?.pic;
   const sideHas = fight?.mode === 'side' ? app.here.find((a) => a.side === side)?.init : undefined;
   for (const n of batchNames(name, count, all.map((a) => a.name))) {
