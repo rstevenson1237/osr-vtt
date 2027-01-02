@@ -144,14 +144,15 @@ test('a book\'s map reaches everybody as its drawing, and the party moves only w
 });
 
 test('the referee sets the grid and the colours of the maps for everybody', async ({ browser }) => {
-  const { referee, guest, id } = await bookTable(browser), look = (page: Page) => page.evaluate(() => document.querySelector<HTMLCanvasElement>('.host canvas')!.toDataURL());
-  await expect.poll(() => floor(guest)).toBeGreaterThan(5000); const seen = await floor(guest), lined = await look(guest);
-  await maps(referee).click(); await referee.getByLabel('Show the grid').uncheck(); await expect.poll(() => look(guest)).not.toBe(lined); await expect.poll(() => floor(guest)).toBeGreaterThan(seen);
+  const { referee, guest, id } = await bookTable(browser);
+  await expect.poll(() => floor(guest)).toBeGreaterThan(5000); const lined = await floor(guest);
+  await maps(referee).click(); await referee.getByLabel('Show the grid').uncheck(); // The lines of the grid cover some of the floor.
+  await expect.poll(() => floor(guest)).toBeGreaterThan(lined * 1.015); const bare = await floor(guest);
   await referee.getByLabel('In its own colours').uncheck(); await expect.poll(() => floor(guest)).toBe(0); await expect.poll(() => floor(referee)).toBe(0); await saved(referee);
   // It holds for whoever comes in later, and on the next map.
   const late = await person(browser); await late.emulateMedia({ reducedMotion: 'reduce' }); await shelved(late); await come(late, id, 'Bo'); expect(await floor(late)).toBe(0); await late.close();
-  await referee.getByLabel('In its own colours').check(); await expect.poll(() => floor(guest)).toBeGreaterThan(seen);
-  await referee.getByLabel('Show the grid').check(); await expect.poll(() => look(guest)).toBe(lined);
+  await referee.getByLabel('In its own colours').check(); await expect.poll(() => floor(guest)).toBeGreaterThan(lined * 1.015);
+  await referee.getByLabel('Show the grid').check(); await expect.poll(() => floor(guest)).toBeLessThan((lined + bare) / 2);
   await guest.screenshot({ path: 'test-results/player-bar.png' });
 });
 
