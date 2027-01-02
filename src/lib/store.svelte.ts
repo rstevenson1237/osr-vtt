@@ -73,7 +73,7 @@ class App {
   demo = $state(false);
   /** The look a tour scene asks for. The reader's own choice is left alone. */
   demoLook = $state('');
-  /** The map this person has open, where that is not the one the party is on. */
+  /** The map the referee has open, where that is not the one the party is on. */
   looking = $state('');
   /** What is half written in the journal, kept while other pages are open. */
   writing = $state('');
@@ -103,7 +103,7 @@ class App {
   size = $state.raw({ w: 800, h: 600 });
 
   set = $state(saved('solo-vtt:settings', {
-    side: 'dice' as 'dice' | 'time' | 'timers', look: dark ? 'parchment' : 'graph', rules: 'dnd', grid: true, plain: false, dice3d: true,
+    side: 'dice' as 'dice' | 'time' | 'timers', look: dark ? 'parchment' : 'graph', rules: 'dnd', dice3d: true,
     snap: 'cell' as 'cell' | 'half' | 'free',
     sides: 0, width: 1, brush: 2, autoDoors: false, autoKey: false, eraseBrush: false, together: true,
     door: 'door', symbol: 'chest', symbolAngle: 0, terrain: 'forest', site: 'village', lineOf: 0,
@@ -178,8 +178,8 @@ class App {
   /** Saves in a moment. */
   #later() { this.status = 'saving'; clearTimeout(this.#timer); this.#timer = window.setTimeout(() => this.save(), 500); }
 
-  /** The map this person has open. */
-  get map(): GameMap { return this.doc.maps.find((m) => m.id === this.looking) ?? this.#home; }
+  /** The map this person has open. A player's is always the party's. */
+  get map(): GameMap { return (this.referee && this.doc.maps.find((m) => m.id === this.looking)) || this.#home; }
   /** The party's map as this person sees that place: the referee's own, where the players draw it. */
   get #home(): GameMap { const t = this.table; return (this.referee && ownOf(this.doc, t)) || t; }
   /** Whether the open map is another place than the party's. */
@@ -208,7 +208,7 @@ class App {
   get here(): Actor[] { const id = this.table.id; return this.doc.actors.filter((a) => a.mapId === id); }
   /** Everybody on the open map, and the party's marker on a map of the referee's own. */
   get tokens(): Actor[] { const m = this.map, mark = markerOf(m), on = this.doc.actors.filter((a) => a.mapId === m.id); return mark ? [...on, mark] : on; }
-  /** The maps this person may open. */
+  /** The maps this person may know of. */
   get maps(): GameMap[] { return this.referee ? this.doc.maps : this.doc.maps.filter((m) => m.drawn === undefined && this.named(m)); }
   /** Whether this person may know that a map is there: a player hears of one when the party goes to it. */
   named(m: GameMap) { return this.referee || m.id === this.table.id || visited(this.doc, m); }
@@ -239,6 +239,8 @@ class App {
   get locked() { return isLocked(this.map); }
   /** Locks the open map as it is drawn, or lets its drawing be changed. */
   setLocked(on: boolean) { const id = this.map.id; this.edit((d) => { d.maps.find((m) => m.id === id)!.locked = on; }); this.selected = []; this.tool = 'select'; }
+  /** Turns the grid, or the maps' own colours, on or off for everybody at the table. That is no step to undo. */
+  display(what: 'gridless' | 'plain', on: boolean) { this.#group = ''; this.#put(produce(this.doc, (d) => { if (on) d[what] = true; else delete d[what]; })); }
   get tools() { return toolsFor(this.map.kind).map((g) => g.filter((t) => (t.id === 'fog' ? this.referee : !this.locked || ['select', 'measure', ...NOTES].includes(t.id)))).filter((g) => g.length); }
   /** The book's maps by region, each with what this table has of it. A map that nobody has opened yet is fetched when it is. */
   get atlas(): { code: string; name: string; maps: { id: string; name: string; map?: GameMap }[] }[] {
@@ -605,7 +607,7 @@ class App {
   }
   /** Whether there is no party to be anywhere yet. Then a map that is opened is the one in play. */
   get #adrift() { return !this.room && !this.bookId && !this.doc.actors.some((a) => a.side === 'party' && a.mapId); }
-  /** Opens a map for this person alone. */
+  /** Opens a map for the referee alone. */
   goTo(mapId: string) {
     if (mapId === this.map.id || !this.doc.maps.some((m) => m.id === mapId)) return;
     this.#group = '';
@@ -704,7 +706,7 @@ class App {
     }
     if (got.stale[0]) this.say(`The book now draws ${this.titleOf(got.stale[0])} another way. “Start this map again” in the Maps menu matches it.`);
   }
-  /** Opens one of the book's maps for this person, and brings in what the book has added to its region since. */
+  /** Opens one of the book's maps for the referee, and brings in what the book has added to its region since. */
   async openFrom(region: string, map: string) {
     const find = () => this.doc.maps.find((m) => codeOf(m) === map && (!this.shelf || m.source === `${this.shelf.book}/${map}`)), here = find();
     if (here) { this.goTo(here.id); if (this.shelf) void this.#fetch(region).catch(() => {}); return; }
@@ -729,10 +731,10 @@ class App {
       if (!m.image) d.scales = { ...d.scales, [m.kind]: scale };
     });
   }
-  /** Adds a map and opens it for whoever did. What a player adds is the players' own. */
+  /** Adds a map and opens it for the referee. */
   addMap(m: GameMap) {
     const adrift = this.#adrift;
-    this.edit((d) => { d.maps.push((this.referee ? m : { ...m, players: true }) as Draft<GameMap>); if (adrift) d.mapId = m.id; });
+    this.edit((d) => { d.maps.push(m as Draft<GameMap>); if (adrift) d.mapId = m.id; });
     this.looking = adrift ? '' : m.id; this.selected = []; this.tool = 'select'; this.fit();
   }
 

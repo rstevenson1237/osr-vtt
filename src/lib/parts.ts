@@ -10,6 +10,7 @@ const STATE = {
   fight: ['fight'],
   tables: ['tables'],
   setting: ['creatures', 'places', 'scales'],
+  display: ['gridless', 'plain'],
 } as const satisfies Record<string, readonly (keyof Campaign)[]>;
 export type StateName = keyof typeof STATE;
 export const STATES = Object.keys(STATE) as StateName[];

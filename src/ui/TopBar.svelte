@@ -11,6 +11,7 @@
   import Menu from './Menu.svelte';
   let picker: HTMLInputElement, imagePicker: HTMLInputElement, mapPicker: HTMLInputElement;
   const map = $derived(app.map), unit = $derived(map.kind === 'hex' || inHexes(map) ? 'hex' : 'square');
+  const scaled = $derived(`One ${unit} is ${map.scale.per} ${map.scale.unit}.`);
   const others = (kind: string) => app.doc.maps.filter((m) => m.kind === kind).length + 1;
   function addBlank(kind: 'square' | 'hex') { app.addMap(measured(newMap(kind, kind === 'hex' ? `Region ${others('hex')}` : `Level ${others('square')}`), app.doc.scales?.[kind])); }
   const own = $derived(app.maps.filter((m) => !m.source && !m.players)), theirs = $derived(app.maps.filter((m) => !m.source && m.players));
@@ -65,32 +66,32 @@
   </Menu>
   <span class="sep hide"></span>
 
-  <Menu label="Maps" title="Maps and map settings" cls="btn plain name">
+  {#if app.referee}<Menu label="Maps" title="Maps and map settings" cls="btn plain name">
     {#snippet button()}<Icon name={map.kind === 'hex' ? 'hexagon' : 'map'} /><strong class="cut mapname">{app.titleOf(map)}</strong><Icon name="down" size={16} />{/snippet}
     {#snippet children(close)}
       {#if app.atlas.length}<h3>From the book</h3><div class="list book" data-testid="book-maps">{#each app.atlas as r (r.code)}
-        {#if r.maps.length === 1}{@render from(r, r.maps[0]!, close)}{:else}<details open={r.maps.some((m) => m.map && [map.id, app.table.id].includes(m.map.id))}><summary class="cut">{app.referee ? `${r.code} ` : ''}{r.name}</summary>{#each r.maps as m (m.id)}{@render from(r, m, close)}{/each}</details>{/if}{/each}</div>{/if}
+        {#if r.maps.length === 1}{@render from(r, r.maps[0]!, close)}{:else}<details open={r.maps.some((m) => m.map && [map.id, app.table.id].includes(m.map.id))}><summary class="cut">{r.code} {r.name}</summary>{#each r.maps as m (m.id)}{@render from(r, m, close)}{/each}</details>{/if}{/each}</div>{/if}
       {#each [['Added here', own], ["Players' maps", theirs]] as const as [title, some]}{#if some.length}{#if app.atlas.length || theirs.length}<h3>{title}</h3>{/if}<div class="list">{#each some as m (m.id)}{@render one(m, close)}{/each}</div>{/if}{/each}
-      {#if !app.guest}<details class="add"><summary><Icon name="plus" size={16} />Add a map…</summary>
+      <details class="add"><summary><Icon name="plus" size={16} />Add a map…</summary>
         <div class="row wrap">
           <button class="btn" onclick={() => { addBlank('square'); close(); }}>Dungeon</button>
           <button class="btn" onclick={() => { addBlank('hex'); close(); }}>Hex map</button>
-          {#if app.referee}<button class="btn" title="A finished map, or a Universal VTT map from Dungeondraft, Dungeon Alchemist and others: .dd2vtt, .df2vtt or .uvtt" onclick={() => { close(); mapPicker.click(); }}>Map file…</button>{/if}
+          <button class="btn" title="A finished map, or a Universal VTT map from Dungeondraft, Dungeon Alchemist and others: .dd2vtt, .df2vtt or .uvtt" onclick={() => { close(); mapPicker.click(); }}>Map file…</button>
           <button class="btn" title="A new map on squares, with a picture under it to draw over" onclick={() => { traced = 'square'; close(); imagePicker.click(); }}>Picture on squares…</button>
           <button class="btn" title="A new map on hexes, with a picture under it to paint over" onclick={() => { traced = 'hex'; close(); imagePicker.click(); }}>Picture on hexes…</button>
         </div>
-      </details>{/if}
+      </details>
       <hr />
       <span class="small dim">This map</span>
-      {#if app.locked}<p class="small">{app.titleOf(map)}. One {unit} is {map.scale.per} {map.scale.unit}.</p>
+      {#if app.locked}<p class="small">{app.titleOf(map)}. {scaled}</p>
       {:else}<label class="field"><span>Name</span><input value={map.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.editMap((m) => { m.name = v; }); }} /></label>
         <div class="row" title="New maps start at this scale too"><label class="field grow"><span>One {unit} is</span><input type="number" min="0" step="any" value={map.scale.per} onchange={(e) => { const v = +e.currentTarget.value; if (v > 0) app.setScale({ ...map.scale, per: v }); e.currentTarget.value = String(app.map.scale.per); }} /></label>
           <label class="field grow"><span>Unit</span><input value={map.scale.unit} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) app.setScale({ ...map.scale, unit: v }); }} /></label></div>{/if}
-      <label class="check"><input type="checkbox" bind:checked={app.set.grid} />Show the grid</label>
-      {#if map.look}<label class="check"><input type="checkbox" checked={!app.set.plain} onchange={(e) => (app.set.plain = !e.currentTarget.checked)} />In its own colours</label>{/if}
-      {#if app.referee && (app.room || map.players || map.drawn !== undefined)}<div class="field by"><span>Drawn by</span><div class="seg" role="group" aria-label="Drawn by"><button aria-pressed={!map.players && map.drawn === undefined} title="The players see this map, and it opens up as they explore" onclick={() => { if (map.players || map.drawn !== undefined) { app.refereeDraws(); close(); } }}>The referee</button><button aria-pressed={!!map.players || (map.drawn !== undefined && !!app.twin)} title="The players draw what you describe on a map of their own. Yours is kept for you alone" onclick={() => { if (!map.players && !(map.drawn !== undefined && app.twin)) { app.playersDraw(); close(); } }}>The players</button></div></div>{/if}
-      {#if app.referee && !map.players && map.drawn === undefined}<label class="check"><input type="checkbox" checked={map.fog.on} onchange={(e) => { const on = e.currentTarget.checked; app.editMap((m) => { m.fog.on = on; }); }} />Hide what is not explored</label>{/if}
-      {#if app.referee && !map.source && !map.players}<label class="check" title="Nothing drawn on it can be moved, added or deleted until you unlock it"><input type="checkbox" checked={!!map.locked} onchange={(e) => app.setLocked(e.currentTarget.checked)} />Lock this map</label>{/if}
+      <label class="check"><input type="checkbox" checked={!app.doc.gridless} onchange={(e) => app.display('gridless', !e.currentTarget.checked)} />Show the grid</label>
+      {#if map.look}<label class="check"><input type="checkbox" checked={!app.doc.plain} onchange={(e) => app.display('plain', !e.currentTarget.checked)} />In its own colours</label>{/if}
+      {#if app.room || map.players || map.drawn !== undefined}<div class="field by"><span>Drawn by</span><div class="seg" role="group" aria-label="Drawn by"><button aria-pressed={!map.players && map.drawn === undefined} title="The players see this map, and it opens up as they explore" onclick={() => { if (map.players || map.drawn !== undefined) { app.refereeDraws(); close(); } }}>The referee</button><button aria-pressed={!!map.players || (map.drawn !== undefined && !!app.twin)} title="The players draw what you describe on a map of their own. Yours is kept for you alone" onclick={() => { if (!map.players && !(map.drawn !== undefined && app.twin)) { app.playersDraw(); close(); } }}>The players</button></div></div>{/if}
+      {#if !map.players && map.drawn === undefined}<label class="check"><input type="checkbox" checked={map.fog.on} onchange={(e) => { const on = e.currentTarget.checked; app.editMap((m) => { m.fog.on = on; }); }} />Hide what is not explored</label>{/if}
+      {#if !map.source && !map.players}<label class="check" title="Nothing drawn on it can be moved, added or deleted until you unlock it"><input type="checkbox" checked={!!map.locked} onchange={(e) => app.setLocked(e.currentTarget.checked)} />Lock this map</label>{/if}
       {#if app.locked}<p class="small dim">{map.source ? "The book's map. It can't be changed here." : 'Nothing drawn on it can be moved, added or deleted.'} Draw or write on top with Symbols, Text and Pen.</p>
       {:else if map.image}
         <label class="field"><span>Picture strength</span><input type="range" min=".1" max="1" step=".05" value={map.image.opacity} oninput={(e) => { const v = +e.currentTarget.value; app.editMap((m) => { m.image!.opacity = v; }, 'opacity'); }} /></label>
@@ -99,9 +100,10 @@
           {#if map.image.ground}<label class="check"><input type="checkbox" checked={!!map.image.lines} onchange={(e) => { const v = e.currentTarget.checked; app.editMap((m) => { if (v) m.image!.lines = true; else delete m.image!.lines; }); }} />Draw its walls</label>{/if}{/if}
         <div class="row"><label class="check grow"><input type="checkbox" checked={map.image.locked} onchange={(e) => { const v = e.currentTarget.checked; app.editMap((m) => { m.image!.locked = v; }); }} />Lock it</label><button class="btn" onclick={dropImage}>Remove</button></div>
       {/if}
-      {#if app.referee || !app.locked}<button class="btn plain item" disabled={needed} title={map.source ? 'Takes off what was drawn, written and explored on it' : ''} onclick={() => { close(); removeMap(); }}><Icon name={map.source ? 'redo' : 'trash'} />{map.source ? 'Start this map again' : 'Delete this map'}</button>{/if}
+      <button class="btn plain item" disabled={needed} title={map.source ? 'Takes off what was drawn, written and explored on it' : ''} onclick={() => { close(); removeMap(); }}><Icon name={map.source ? 'redo' : 'trash'} />{map.source ? 'Start this map again' : 'Delete this map'}</button>
     {/snippet}
   </Menu>
+  {:else}<div class="here-now" data-testid="map-name" title={scaled}><Icon name={unit === 'hex' ? 'hexagon' : 'map'} /><strong class="cut mapname">{app.titleOf(map)}</strong></div>{/if}
 
   {#if app.bookSide}<a class="btn beside" href={app.bookSide} title={app.guest ? 'Your sheet, in the other tab' : "The setting's book, in the other tab"} data-testid="beside" onclick={(e) => { e.preventDefault(); goTab(app.bookSide, bookTab(app.bookId), true); }}><Icon name="journal" size={17} /><span>{app.guest ? 'Sheet' : 'Book'}</span></a>{/if}
   <span class="grow"></span>
@@ -132,6 +134,6 @@
   a.item { color: inherit; text-decoration: none; }
   hr { border: 0; border-top: 1px solid var(--line); margin: 0 -10px; width: calc(100% + 20px); } fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 2px; }
   .swatch { width: 26px; height: 18px; border: 2px solid; border-radius: 3px; display: grid; place-items: center; } .swatch i { width: 10px; height: 8px; }
-  .beside { margin-left: 6px; color: inherit; text-decoration: none; flex: none; } .status { padding: 0 8px; } .whose { opacity: .75; } .by .seg { justify-self: start; } .people { list-style: none; display: grid; gap: 4px; }
+  .here-now { display: flex; align-items: center; gap: 7px; padding: 0 10px; min-width: 0; } .beside { margin-left: 6px; color: inherit; text-decoration: none; flex: none; } .status { padding: 0 8px; } .whose { opacity: .75; } .by .seg { justify-self: start; } .people { list-style: none; display: grid; gap: 4px; }
   @media (max-width: 719px) { .hide { display: none; } .camp { display: none; } .mapname { max-width: 36vw; } .beside { margin-left: 2px; padding: 0 9px; } .beside :global(svg) { display: none; } }
 </style>

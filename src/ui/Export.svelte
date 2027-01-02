@@ -10,7 +10,7 @@
   import { text, write } from '../map/file';
   import Dialog from './Dialog.svelte';
   const map = $derived(app.map), hex = $derived(app.map.kind === 'hex'), cell = $derived(hex ? 'hex' : 'square');
-  let how = $state<'picture' | 'paper' | 'file'>('picture'), k = $state(70), grid = $state(true), keys = $state(true), tokens = $state(false), explored = $state(app.map.fog.on), look = $state(app.map.look && !app.set.plain ? '' : app.look.id), busy = $state(''), sketch = $state<HTMLCanvasElement>();
+  let how = $state<'picture' | 'paper' | 'file'>('picture'), k = $state(70), grid = $state(true), keys = $state(true), tokens = $state(false), explored = $state(app.map.fog.on), look = $state(app.map.look && !app.doc.plain ? '' : app.look.id), busy = $state(''), sketch = $state<HTMLCanvasElement>();
   const box = $derived((explored && seenBox(map)) || mapBox(map, tokens ? app.tokens.map((a) => [a.x, a.y]) : [])), w = $derived(box ? Math.ceil((box[2] - box[0] + 2.4) * k) : 0), h = $derived(box ? Math.ceil((box[3] - box[1] + 2.4) * k) : 0);
   const say = (e: unknown, or: string) => app.say(e instanceof Error ? e.message : or);
   const paints = $derived({ look: LOOKS.find((l) => l.id === look) ?? app.look, plain: !!look, players: app.blind, grid, keys, tokens: tokens ? app.tokens : [], fog: explored ? 1 : 0 });

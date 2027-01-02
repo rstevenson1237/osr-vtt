@@ -395,7 +395,7 @@
   });
   let frame = 0;
   $effect(() => {
-    const o = { look: app.look, w: app.size.w, h: app.size.h, view: app.view, grid: app.set.grid, plain: app.set.plain, walls, players: app.blind, veils: !!app.room && app.referee && !map.players, selected: app.selected, actorId: app.actorId, turnIds,
+    const o = { look: app.look, w: app.size.w, h: app.size.h, view: app.view, grid: !app.doc.gridless, plain: app.doc.plain, walls, players: app.blind, veils: !!app.room && app.referee && !map.players, selected: app.selected, actorId: app.actorId, turnIds,
       tokens: app.tokens.map((a) => { const p = a.id === ghost?.id ? ghost.at : app.held[a.id]; return p ? { ...a, x: p[0], y: p[1] } : a; }), fog: app.through ? 0.55 : 1, images: image, onImage: () => { pics++; } };
     const state = { map, draft, hover, alt, ghost, handles, tool: app.tool, set: { ...app.set }, pics, touching: touch };
     cancelAnimationFrame(frame);

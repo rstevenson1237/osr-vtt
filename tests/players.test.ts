@@ -48,3 +48,9 @@ test('a key on the referee\'s own map takes the marker and the party to the next
   app.addMap(next); app.playersDraw(); const across = app.doc.maps.find((m) => m.id === 'next')!.drawn!; app.goTo('own'); app.playersDraw();
   app.travel('next'); expect(app.map.id).toBe('next'); expect(app.map.party).toEqual([21.5, 3.5]); expect(hero()).toMatchObject({ mapId: across, x: 21.5, y: 3.5 });
 });
+test('how the maps show is the campaign\'s, is no step to undo, and reaches a room and a backup', () => {
+  start(); const c = app.doc; app.display('gridless', true); app.display('plain', true);
+  const changes = changesIn(c, app.doc); expect(changes).toMatchObject([{ kind: 'state', at: ['display'], now: { gridless: true, plain: true } }]); expect(withChanges(c, changes)).toMatchObject({ gridless: true, plain: true });
+  app.undo(); expect(app.doc.plain).toBe(true); expect(readBackup(JSON.stringify(app.doc))).toMatchObject({ gridless: true, plain: true });
+  const on = app.doc; app.display('plain', false); expect(withChanges(on, changesIn(on, app.doc))).not.toHaveProperty('plain');
+});
