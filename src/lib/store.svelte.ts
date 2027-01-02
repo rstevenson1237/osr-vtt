@@ -222,8 +222,10 @@ class App {
   mapFor(id = ''): GameMap | undefined { const m = this.doc.maps.find((x) => x.id === id); return this.doc.maps.find((x) => x.id === (this.referee ? m?.id : (m?.drawn ?? m?.id)) && (this.referee || x.drawn === undefined)); }
   /** The other map of the open place: the players' own, or the referee's. */
   get twin(): GameMap | undefined { const m = this.map; return this.doc.maps.find((x) => (m.drawn !== undefined ? x.id === m.drawn : x.drawn === m.id)); }
-  /** Unexplored ground shows through: for a moment, or because nobody else sees this map. */
-  get through() { return this.peek || this.map.drawn !== undefined || (this.referee && this.away && !this.map.players); }
+  /** Unexplored ground shows through: for a moment, or for a referee with players, or because nobody else sees this map. */
+  get through() { return this.peek || this.map.drawn !== undefined || (this.referee && (!!this.room || this.away) && !this.map.players); }
+  /** Whether this person chooses when to look past what is explored: alone, where the one screen is the party's view too. */
+  get peeks() { return this.map.fog.on && this.referee && (this.peek || !this.through); }
   /** Whether what the referee has hidden on the open map is kept from this person. */
   get blind() { return !this.referee && !this.map.players; }
   /** Everybody a fight here can reach: foes set waiting out of sight stay out of it until the party finds them. */

@@ -325,3 +325,16 @@ test('a book\'s campaign comes back to the browser whole, and says so to the boo
   await expect(referee.getByTestId('status')).toHaveText('Saved in this browser'); expect(new URL(referee.url()).search).toBe('');
   await referee.reload(); await referee.getByRole('tab', { name: 'Party' }).click(); await expect(referee.getByText('Snag', { exact: true }).first()).toBeVisible();
 });
+
+test('the referee sees under stripes what the players have not explored', async ({ browser }) => {
+  const { referee, guest } = await table(browser, 'start-sample');
+  for (const page of [referee, guest]) await page.getByRole('tab', { name: 'Keys' }).click();
+  const keys = (page: Page) => page.locator('aside li'), hidden = keys(referee).filter({ hasText: 'Not explored' });
+  await expect(hidden.first()).toBeVisible(); const all = await keys(referee).count(), n = await hidden.count(); await expect(keys(guest)).toHaveCount(all - n);
+  await expect(referee.getByRole('button', { name: 'Peek' })).toHaveCount(0);
+  // Most of the screen is one blank colour for the players, and a drawn map for the referee.
+  for (const page of [referee, guest]) await page.getByRole('button', { name: 'Show the whole map' }).click();
+  const shades = (page: Page) => page.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data, got: Record<string, number> = {}; for (let i = 0; i < d.length; i += 4) { const k = `${d[i]},${d[i + 1]},${d[i + 2]}`; got[k] = (got[k] ?? 0) + 1; } return Math.max(...Object.values(got)) / (d.length / 4); });
+  await expect.poll(() => shades(guest)).toBeGreaterThan(.3); const blank = await shades(guest); await expect.poll(() => shades(referee)).toBeLessThan(blank - .1);
+  await hidden.first().locator('button.head').click(); await expect(referee.getByLabel('Players see this place by name')).toBeVisible();
+});

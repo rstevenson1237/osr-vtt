@@ -74,7 +74,7 @@ rooms {
     item "people" region="top" holds="who is here, the link"
     undo "what you drew yourself, and people you removed" never="moves, turns, sheets, time"
     reset "the referee's, on the Party page" does="ends the fight, puts the party at the way in"
-    referee-only "Reveal, Peek, hiding the unexplored, notes on keys, foes not yet found, location numbers, what is not yet shown, renumbering keys, downloading a backup"
+    referee-only "Reveal, seeing through the unexplored, hiding the unexplored, notes on keys, foes not yet found, location numbers, what is not yet shown, renumbering keys, downloading a backup"
     rolls "fall on every screen, under the name of who rolled" unless="Secret is on, by the referee's Roll button" never-secret="initiative"
     maps-menu "a player's names the maps the party has been to; the referee's has every map of the book"
     book-map "annotated on top, by anybody" never="edited"
@@ -120,7 +120,8 @@ tokens { picture "in the ring of the token's colour, letters in the corner"; off
 checks { chance "so many in six"; hit "offers its table"; miss "goes in the journal" }
 explore {
     unseen "plain paper"; blocks "walls, shut doors"; through "windows, portcullises, arches, open doors"
-    keys "stay out of the notebook until seen"; peek "whole map for now, without marking it seen"
+    keys "stay out of the notebook until seen"; peek "whole map for now, without marking it seen; only alone"
+    referee-with-players "always sees what is unexplored, under stripes, and its keys marked Not explored"
 }
 
 // What became of OSR VTT.

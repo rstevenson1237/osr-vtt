@@ -147,7 +147,7 @@ function drawVeils(c: Ctx, map: GameMap, k: number) {
     if (i.over || !canHide(i) || !('x' in i)) continue;
     const hid = isHid(map, i);
     if (i.t !== 'key') { if (hid) { c.beginPath(); c.arc(i.x, i.y, Math.max(.55, 11 / k), 0, TAU); c.stroke(); } continue; }
-    if (hid || !i.name) continue;
+    if (hid || !i.name || !isSeen(map, i.x, i.y)) continue;
     const s = Math.max(1, 24 / k), x = i.x - .62 * s, y = i.y - .42 * s;
     c.beginPath(); c.ellipse(x, y, .24 * s, .15 * s, 0, 0, TAU); c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = .05 * s; c.strokeStyle = '#16232e'; c.stroke();
     c.beginPath(); c.arc(x, y, .08 * s, 0, TAU); c.fillStyle = '#16232e'; c.fill(); c.lineWidth = 2 / k; c.strokeStyle = NOTE;
@@ -180,13 +180,14 @@ function drawKey(alpha: number, c: Ctx, i: Key, k: number, ink: string, paper: s
   c.restore();
 }
 let coverCanvas: HTMLCanvasElement | null = null;
-/** Unexplored ground is plain paper: the map seems to draw itself as the party goes. */
+/** Unexplored ground is plain paper: the map seems to draw itself as the party goes. Where it shows through, stripes tell it from the rest. */
 function cover(c: Ctx, map: GameMap, o: PaintOptions, dpr: number) {
   const f = (coverCanvas ??= document.createElement('canvas')), W = Math.ceil(o.w * dpr), H = Math.ceil(o.h * dpr);
   if (f.width !== W || f.height !== H) { f.width = W; f.height = H; }
   const g = f.getContext('2d')!, k = o.view.k * dpr;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
   g.fillStyle = o.look.map.fog; g.fillRect(0, 0, W, H);
+  if ((o.fog ?? 1) < 1) stripes(g, o, dpr);
   g.globalCompositeOperation = 'destination-out'; g.setTransform(k, 0, 0, k, o.view.x * dpr, o.view.y * dpr);
   g.beginPath();
   for (const s of Object.keys(map.fog.seen)) {
@@ -195,6 +196,12 @@ function cover(c: Ctx, map: GameMap, o: PaintOptions, dpr: number) {
   }
   g.fill();
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = o.fog ?? 1; c.drawImage(f, 0, 0); c.globalAlpha = 1;
+}
+/** Slanting lines as far apart at any zoom, which move with the map. */
+function stripes(g: Ctx, o: PaintOptions, dpr: number) {
+  const gap = 12, at = (((o.view.x + o.view.y) % gap) + gap) % gap;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.strokeStyle = o.look.map.hatch || o.look.map.wall; g.globalAlpha = .5; g.lineWidth = 1;
+  g.beginPath(); for (let s = at; s < o.w + o.h; s += gap) { g.moveTo(s, 0); g.lineTo(s - o.h, o.h); } g.stroke(); g.globalAlpha = 1;
 }
 /** Whether walls are drawn, and so can be picked. */
 export const wallsShow = (map: GameMap, asked = false) => !map.image?.ground || !!map.image.lines || asked;
