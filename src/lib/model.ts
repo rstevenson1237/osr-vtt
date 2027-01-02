@@ -156,6 +156,8 @@ export interface Campaign {
   places?: Place[];
   /** Its setting's scales, or the last ones chosen here. */
   scales?: Scales;
+  /** How its maps show, for everybody at the table: without their grid, and in the look's colours in place of their own. */
+  gridless?: boolean; plain?: boolean;
   passing?: Passing;
   /** The setting's book it is one campaign with in this browser: they share the clock and the party. `brought` has been at the table, and `maps` is where the book lists its maps. No id says that the two were left apart. */
   book?: { id: string; brought: string[]; maps?: string };

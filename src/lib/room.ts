@@ -6,7 +6,7 @@ import {
   collection, deleteField, doc, FieldPath, limitToLast, onSnapshot, orderBy, query, writeBatch,
   type DocumentData, type DocumentReference, type Query,
 } from 'firebase/firestore';
-import { actor, creatures, entry, item, map as readMap, passing, place, readFields, readFight, readTables, readTimers, scales } from './backup';
+import { actor, creatures, display, entry, item, map as readMap, passing, place, readFields, readFight, readTables, readTimers, scales } from './backup';
 import { fromSheet, shown, SHOWN } from './characters';
 import { charactersOf, db, EMULATED, enterRoom, firebase, makeRoom, markBrought, patchCharacter, readSeat, safe, type RoomInfo, type Seat } from './cloud';
 import { newCampaign, newMap, type Actor, type Campaign, type GameMap, type Item, type Passing, type Place, type Pt } from './model';
@@ -92,6 +92,7 @@ function readState(name: StateName, j: any): State {
     case 'fight': { const fight = readFight(j.fight); return fight ? { fight } : {}; }
     case 'tables': return { tables: readTables(j.tables) };
     case 'setting': return { ...(j.creatures ? { creatures: creatures(j.creatures) } : {}), ...(Array.isArray(j.places) ? { places: j.places.map(place).filter((p: Place | null): p is Place => !!p) } : {}), ...(j.scales ? { scales: scales(j.scales) } : {}) };
+    case 'display': return display(j);
   }
 }
 function readHead(j: any, src: string | undefined): MapHead | undefined {

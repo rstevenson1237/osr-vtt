@@ -62,7 +62,7 @@
       {#if one.t === 'door'}
         <button class="btn" onclick={() => act.toggleDoor(one.id)}>{one.open ? 'Shut it' : 'Open it'}</button>
         {#if free}<Menu label="Kind of door">{#snippet button()}{doorKind(one.kind).label}<Icon name="down" size={16} />{/snippet}{#snippet children(close)}{#each DOORS as d}<button class="btn plain left" aria-pressed={one.kind === d.id} onclick={() => { setDoor(d.id); close(); }}>{d.label}</button>{/each}{/snippet}</Menu>{/if}
-      {:else if one.t === 'key'}{#if app.keyed}<button class="btn" onclick={() => act.openItem(one)}>Notes</button>{/if}{#each [app.mapFor(one.link)] as to}{#if to && app.named(to)}<button class="btn" onclick={() => app.travel(to.id)}><Icon name="link" size={16} />{app.leading ? 'Take the party to' : 'Look at'} {app.titleOf(to)}</button>{/if}{/each}
+      {:else if one.t === 'key'}{#if app.keyed}<button class="btn" onclick={() => act.openItem(one)}>Notes</button>{/if}{#each [app.mapFor(one.link)] as to}{#if to && app.referee}<button class="btn" onclick={() => app.travel(to.id)}><Icon name="link" size={16} />{app.leading ? 'Take the party to' : 'Look at'} {app.titleOf(to)}</button>{/if}{/each}
       {:else if one.t === 'text' && free}<button class="btn" onclick={() => act.openItem(one)}>Edit words</button>
         <div class="seg" role="group" aria-label="Text size">{#each [[.4, 'S'], [.6, 'M'], [1, 'L']] as [s, l]}<button aria-pressed={one.size === s} onclick={() => app.editMap((m) => { const i = m.items.find((x) => x.id === one.id); if (i?.t === 'text') i.size = s as number; })}>{l}</button>{/each}</div>
       {:else if one.t === 'symbol' && free}<button class="icon" title="Turn (])" aria-label="Turn" onclick={() => act.turn(1)}><Icon name="turn" /></button>

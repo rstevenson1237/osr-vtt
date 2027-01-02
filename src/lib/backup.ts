@@ -17,6 +17,8 @@ export function creatures(v: unknown): Creature[] {
 }
 /** What new maps start from, by kind. */
 export const scales = (v: any): Scales => Object.fromEntries((['square', 'hex'] as const).filter((k) => v?.[k] && typeof v[k] === 'object').map((k) => [k, scale(v[k], newMap(k, '').scale)]));
+/** How the maps show. */
+export const display = (v: any): Pick<Campaign, 'gridless' | 'plain'> => ({ ...(v.gridless === true ? { gridless: true } : {}), ...(v.plain === true ? { plain: true } : {}) });
 const rows = (v: any): Record<string, string> => Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [n, str(v?.[n], '', 2000)]));
 /** A setting's region, or null when its rating or its die is not one there is. */
 export function place(p: any): Place | null {
@@ -73,5 +75,5 @@ export function readBackup(text: string): Campaign {
   const actors = list(c.actors, 2000).map((a) => { const x = actor(a, own(a.id)); if (x.mapId && !has.has(x.mapId)) delete x.mapId; return x; });
   const timers = readTimers(c.timers, tables, own), log = list(c.log, 100_000).map((e) => entry(e, own(e.id))), fight = readFight(c.fight, actors);
   return { ...base, id: str(c.id, '', 60) || base.id, made: num(c.made, base.made, 0, 1e14), changed: num(c.changed, base.changed, 0, 1e14), ...(RULES.some((r) => r.id === c.rules) ? { rules: c.rules } : {}), ...(Number.isFinite(c.backedUp) ? { backedUp: c.backedUp } : {}),
-    maps, mapId: has.has(c.mapId) ? c.mapId : maps[0]!.id, tables, fields, actors, ...(list(c.creatures).length ? { creatures: creatures(c.creatures) } : {}), ...(list(c.places).length ? { places: list(c.places, 500).map(place).filter((p): p is Place => !!p) } : {}), ...(c.scales && typeof c.scales === 'object' ? { scales: scales(c.scales) } : {}), ...(c.passing && typeof c.passing === 'object' ? { passing: passing(c.passing) } : {}), timers, log, clock: num(c.clock, 480, 0, 1e9), ...(fight ? { fight } : {}) };
+    maps, mapId: has.has(c.mapId) ? c.mapId : maps[0]!.id, tables, fields, actors, ...(list(c.creatures).length ? { creatures: creatures(c.creatures) } : {}), ...(list(c.places).length ? { places: list(c.places, 500).map(place).filter((p): p is Place => !!p) } : {}), ...(c.scales && typeof c.scales === 'object' ? { scales: scales(c.scales) } : {}), ...(c.passing && typeof c.passing === 'object' ? { passing: passing(c.passing) } : {}), ...display(c), timers, log, clock: num(c.clock, 480, 0, 1e9), ...(fight ? { fight } : {}) };
 }

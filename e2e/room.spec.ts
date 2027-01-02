@@ -107,6 +107,8 @@ const hero = (id: string, name: string) => ({ id, class: 'Fighter', name, level:
 const seat = (page: Page, id: string) => page.evaluate((id) => (window as any).seats?.find((s: any) => s.id === id), id);
 
 const maps = (page: Page) => page.getByRole('button', { name: 'Maps', exact: true });
+/** A player has the name of the map, and nothing to open. */
+const mapName = (page: Page) => page.getByTestId('map-name');
 const come = async (page: Page, id: string, name: string) => { await page.goto(`/?room=${id}`); await page.getByTestId('join-name').fill(name); await page.keyboard.press('Enter'); await saved(page); };
 /** The pages of a book with two dungeons, for whoever opens its table. */
 const shelved = (page: Page, all = [book('HA', 'The Vault'), book('HB', 'The Crypt')]) => page.route((u) => u.pathname.startsWith('/book/'), (r) => {
@@ -125,21 +127,33 @@ async function bookTable(browser: Browser, party = [hero('one', 'Brannoc')], all
 
 test('a book\'s map reaches everybody as its drawing, and the party moves only when the referee moves it', async ({ browser }) => {
   const { page, referee, guest, id } = await bookTable(browser);
-  await expect(maps(referee)).toContainText('HA The Vault'); await expect(maps(guest)).toHaveText('The Vault');
+  await expect(maps(referee)).toContainText('HA The Vault'); await expect(mapName(guest)).toHaveText('The Vault');
   await expect.poll(() => floor(referee)).toBeGreaterThan(5000); const seen = await floor(referee); await expect.poll(async () => Math.abs((await floor(guest)) - seen) / seen).toBeLessThan(.02);
   // The referee looks at another map alone.
   await maps(referee).click(); await expect(referee.getByTestId('book-maps').getByRole('button')).toHaveCount(2); await referee.getByRole('button', { name: 'HB The Crypt' }).click(); await expect(maps(referee)).toContainText('HB The Crypt'); await saved(referee);
-  await expect(referee.getByTestId('away')).toContainText('Only you see this map. The party is on HA The Vault.'); await expect(maps(guest)).toHaveText('The Vault');
+  await expect(referee.getByTestId('away')).toContainText('Only you see this map. The party is on HA The Vault.'); await expect(mapName(guest)).toHaveText('The Vault');
   // Then takes the party there: the guest's screen, the token and the book's region go along.
-  await referee.getByTestId('move-party').click(); await expect(maps(guest)).toHaveText('The Crypt'); await expect.poll(() => page.evaluate(() => (window as any).all.time?.passing)).toMatchObject({ region: 'the-isle/HB', map: 'HB', stood: { HA: 'HA', HB: 'HB' } });
+  await referee.getByTestId('move-party').click(); await expect(mapName(guest)).toHaveText('The Crypt'); await expect.poll(() => page.evaluate(() => (window as any).all.time?.passing)).toMatchObject({ region: 'the-isle/HB', map: 'HB', stood: { HA: 'HA', HB: 'HB' } });
   await expect.poll(() => floor(guest)).toBeGreaterThan(5000); await expect(referee.getByTestId('away')).toHaveCount(0);
-  await maps(guest).click(); await expect(guest.getByTestId('book-maps').getByRole('button')).toHaveText([/^The Vault$/, /^The Crypt\s*Party$/]); await guest.keyboard.press('Escape');
   // The book sends them back, and everybody follows.
   await page.evaluate(() => { const w = window as any, t = w.all.time; return w.party.send({ time: { ...t, passing: { ...t.passing, region: 'the-isle/HA', map: 'HA' } } }); });
-  await expect(maps(guest)).toHaveText('The Vault'); await expect(maps(referee)).toContainText('HA The Vault');
+  await expect(mapName(guest)).toHaveText('The Vault'); await expect(maps(referee)).toContainText('HA The Vault');
   // One link for the players, and a way to the other tab on both sides.
   await referee.getByRole('button', { name: 'People in this room' }).click(); await expect(referee.getByTestId('room-link')).toHaveValue(new RegExp(`/book/player\\.html\\?room=${id}$`)); await referee.keyboard.press('Escape');
   await expect(referee.getByTestId('beside')).toHaveAttribute('href', /region\/HA\/index\.html$/); await expect(guest.getByTestId('beside')).toHaveAttribute('href', new RegExp(`player\\.html\\?room=${id}$`));
+});
+
+test('the referee sets the grid and the colours of the maps for everybody', async ({ browser }) => {
+  const { referee, guest, id } = await bookTable(browser);
+  await expect.poll(() => floor(guest)).toBeGreaterThan(5000); const lined = await floor(guest);
+  await maps(referee).click(); await referee.getByLabel('Show the grid').uncheck(); // The lines of the grid cover some of the floor.
+  await expect.poll(() => floor(guest)).toBeGreaterThan(lined * 1.015); const bare = await floor(guest);
+  await referee.getByLabel('In its own colours').uncheck(); await expect.poll(() => floor(guest)).toBe(0); await expect.poll(() => floor(referee)).toBe(0); await saved(referee);
+  // It holds for whoever comes in later, and on the next map.
+  const late = await person(browser); await late.emulateMedia({ reducedMotion: 'reduce' }); await shelved(late); await come(late, id, 'Bo'); expect(await floor(late)).toBe(0); await late.close();
+  await referee.getByLabel('In its own colours').check(); await expect.poll(() => floor(guest)).toBeGreaterThan(lined * 1.015);
+  await referee.getByLabel('Show the grid').check(); await expect.poll(() => floor(guest)).toBeLessThan((lined + bare) / 2);
+  await guest.screenshot({ path: 'test-results/player-bar.png' });
 });
 
 test('a player rolls Move, and a failure waits for the referee to lower the Danger die', async ({ browser }) => {
@@ -166,12 +180,11 @@ test('the players draw a map of their own, and only the referee sees the one it 
   const { referee, guest, id } = await bookTable(browser), link = `/?room=${id}`;
   const mapsIn = async (page: Page) => { await maps(page).click(); const all = await page.locator('.list button:visible').allInnerTexts(); await page.keyboard.press('Escape'); return all.map((t) => t.replace(/\s+/g, ' ').trim()); };
   await expect.poll(() => floor(guest)).toBeGreaterThan(5000);
-  await maps(guest).click(); await expect(guest.getByRole('group', { name: 'Drawn by' })).toHaveCount(0); await guest.keyboard.press('Escape');
   await maps(referee).click(); await referee.getByRole('group', { name: 'Drawn by' }).getByRole('button', { name: 'The players' }).click(); await saved(referee);
   // The guest is on blank paper with the party; the referee stays where they were.
   await expect.poll(() => floor(guest)).toBe(0); expect(await floor(referee)).toBeGreaterThan(5000);
   // Nobody of the party has been in the crypt, so the guest is not told of it.
-  expect(await mapsIn(guest)).toEqual(['The Vault Party']); expect(await mapsIn(referee)).toEqual(['HA The Vault Players draw it Party', 'HB The Crypt', 'The Vault Party']);
+  await expect(mapName(guest)).toHaveText('The Vault'); expect(await mapsIn(referee)).toEqual(['HA The Vault Players draw it Party', 'HB The Crypt', 'The Vault Party']);
   for (const page of [referee, guest]) { await page.getByRole('tab', { name: 'Party' }).click(); await expect(page.locator('aside .who')).toHaveCount(1); }
   // What the guest draws and keys is theirs to read, and the referee's screen does not move.
   await guest.keyboard.press('r'); await drag(guest, 620, 200, 800, 380); await saved(guest);
@@ -179,7 +192,6 @@ test('the players draw a map of their own, and only the referee sees the one it 
   await see("Players' map").click();
   await expect.poll(() => floor(referee)).toBe(0); await see('Your map').click(); await expect.poll(() => floor(referee)).toBeGreaterThan(5000);
   // A room picked on the referee's map goes across, without its key.
-  const items = async () => (await mapsIn(guest)).length; expect(await items()).toBe(1);
   const spot = await referee.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.host canvas')!, r = c.getBoundingClientRect(), k = c.width / r.width, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let x = 1e9, y = 1e9; for (let i = 0; i < d.length; i += 4) if (d[i] === 255 && d[i + 1] === 224 && d[i + 2] === 160) { x = Math.min(x, (i / 4) % c.width); y = Math.min(y, Math.floor(i / 4 / c.width)); } return { x: x / k + r.left + 14, y: y / k + r.top + 14 }; });
   await referee.keyboard.press('v'); await referee.mouse.click(spot.x, spot.y);
   await referee.screenshot({ path: 'test-results/referees-own-map.png' });
@@ -190,10 +202,10 @@ test('the players draw a map of their own, and only the referee sees the one it 
   await referee.getByRole('tab', { name: 'Party' }).click(); await referee.getByLabel('Kind of foe').fill('Goblin'); await referee.keyboard.press('Enter'); await guest.getByRole('tab', { name: 'Party' }).click();
   await expect(guest.locator('aside .who')).toHaveCount(2); await referee.getByRole('button', { name: 'Start a fight' }).click(); await expect(guest.getByText(/^Round 1/)).toBeVisible();
   // Coming back, a guest is on the players' map, and so is the referee until they open their own.
-  await saved(guest); await guest.goto(link); await guest.getByTestId('join-name').waitFor({ timeout: 2000 }).then(() => guest.keyboard.press('Enter')).catch(() => {}); await saved(guest); expect(await floor(guest)).toBe(0); expect(await mapsIn(guest)).toEqual(['The Vault Party']);
+  await saved(guest); await guest.goto(link); await guest.getByTestId('join-name').waitFor({ timeout: 2000 }).then(() => guest.keyboard.press('Enter')).catch(() => {}); await saved(guest); expect(await floor(guest)).toBe(0); await expect(mapName(guest)).toHaveText('The Vault');
   // The referee shows their map after all, and everybody is on it.
   await maps(referee).click(); await referee.getByRole('group', { name: 'Drawn by' }).getByRole('button', { name: 'The referee' }).click();
-  await expect.poll(() => floor(guest)).toBeGreaterThan(1000); expect(await mapsIn(guest)).toHaveLength(2);
+  await expect.poll(() => floor(guest)).toBeGreaterThan(1000);
 });
 
 test('a character is the same one on its sheet and at the table', async ({ browser }) => {
@@ -277,7 +289,7 @@ test('a guest cannot open a room or list the rooms there are, and a stranger can
 
 test('a table set up from its book lists every map of it, and what is laid on one of them never changes it', async ({ browser }) => {
   const { referee, guest } = await bookTable(browser);
-  await maps(guest).click(); await expect(guest.getByRole('button', { name: /Delete this map|Start this map again/ })).toHaveCount(0); await expect(guest.getByText('Add a map…')).toHaveCount(0); await guest.keyboard.press('Escape');
+  await expect(mapName(guest)).toHaveText('The Vault'); await expect(maps(guest)).toHaveCount(0);
   for (const page of [referee, guest]) { await expect(page.getByTestId('tool-room')).toHaveCount(0); await expect(page.getByTestId('tool-erase')).toHaveCount(0); await expect(page.getByTestId('tool-pen')).toBeVisible(); }
   await referee.getByRole('tab', { name: 'Keys' }).click(); await expect(referee.getByRole('button', { name: 'Add a key' })).toHaveCount(0);
   await guest.getByTestId('tool-text').click(); await guest.mouse.click(600, 300); await guest.keyboard.type('Trap here'); await guest.keyboard.press('Enter'); await saved(guest);
@@ -304,17 +316,17 @@ test('a player who comes first waits, and comes in when the referee opens the ta
   await saved(guest); await expect(guest.getByTestId('join-name')).toHaveCount(0); await expect(referee.getByTestId('people')).toHaveText('2');
 });
 
-test('players are told of a place when the referee shows it, and of a map when they get there', async ({ browser }) => {
-  const { referee, guest } = await table(browser, 'start-sample'), menu = (page: Page) => page.getByRole('button', { name: 'Maps', exact: true });
+test('players are told of a place when the referee shows it, and have no other map to open', async ({ browser }) => {
+  const { referee, guest } = await table(browser, 'start-sample');
   await referee.getByTestId('tool-fog').click(); await referee.getByLabel('Hide unexplored').uncheck();
   for (const page of [referee, guest]) await page.getByRole('tab', { name: 'Keys' }).click();
   const keys = guest.locator('aside li'); await expect(keys.first()).toBeVisible(); const n = await referee.locator('aside li').count(); await expect(keys).toHaveCount(n);
   await expect(guest.getByRole('button', { name: /Renumber/ })).toHaveCount(0);
   await referee.locator('aside li button.head').first().click(); await referee.getByLabel('Players see this place by name').uncheck(); await expect(keys).toHaveCount(n - 1);
   await referee.getByLabel('Players see this place by name').check(); await expect(keys).toHaveCount(n);
-  // A map nobody has been to is the referee's to know of.
-  const count = async (page: Page) => { await menu(page).click(); const rows = await page.locator('.item').allInnerTexts(); await page.keyboard.press('Escape'); return rows; };
-  const his = await count(referee), hers = await count(guest); expect(hers.length).toBeLessThan(his.length);
+  // Other maps are the referee's to open, by the finder too.
+  const found = async (page: Page) => { await page.getByRole('button', { name: 'Find anything' }).click(); const box = page.getByRole('dialog'); await box.getByRole('combobox').fill('map'); const n = await box.getByRole('option').filter({ hasText: /Map$/ }).count(); await box.getByRole('combobox').fill(''); await page.keyboard.press('Escape'); return n; };
+  expect(await found(referee)).toBeGreaterThan(0); expect(await found(guest)).toBe(0); await expect(maps(guest)).toHaveCount(0);
   await guest.getByRole('button', { name: 'Campaign', exact: false }).first().click(); await expect(guest.getByRole('button', { name: 'Download a backup' })).toHaveCount(0);
 });
 test('a book\'s campaign comes back to the browser whole, and says so to the book', async ({ browser }) => {
